@@ -19269,6 +19269,12 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     }
    ]
   },
@@ -19402,6 +19408,12 @@
      "t": "s"
     },
     {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
+    },
+    {
      "k": "wh_main_unit_passive_regeneration",
      "e": [
       [
@@ -19481,6 +19493,12 @@
    ],
    "cp": 1450.0,
    "pas": [
+    {
+     "k": "wh2_dlc11_unit_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
+    },
     {
      "k": "wh3_main_unit_passive_single_entity",
      "e": [
@@ -19596,6 +19614,12 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     }
    ]
   },
@@ -19679,6 +19703,12 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     }
    ]
   },
@@ -19763,6 +19793,12 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     }
    ]
   },
@@ -19846,6 +19882,12 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     }
    ]
   },
@@ -19930,6 +19972,12 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     }
    ]
   },
@@ -20013,6 +20061,12 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     }
    ]
   },
@@ -20132,6 +20186,12 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     }
    ]
   },
@@ -20252,6 +20312,12 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     }
    ]
   },
@@ -20371,6 +20437,12 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     }
    ]
   },
@@ -20491,6 +20563,12 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     }
    ]
   },
@@ -20610,6 +20688,12 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     }
    ]
   },
@@ -20730,6 +20814,12 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     }
    ]
   },
@@ -20816,6 +20906,12 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     }
    ]
   },
@@ -20899,6 +20995,12 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     }
    ]
   },
@@ -20981,6 +21083,12 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     }
    ]
   },
@@ -21064,6 +21172,12 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     }
    ]
   },
@@ -21146,6 +21260,12 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     }
    ]
   },
@@ -21229,6 +21349,12 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     }
    ]
   },
@@ -21312,6 +21438,12 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     }
    ]
   },
@@ -21431,6 +21563,12 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     }
    ]
   },
@@ -21702,6 +21840,12 @@
    "cp": 1200.0,
    "pas": [
     {
+     "k": "wh2_dlc11_unit_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
+    },
+    {
      "k": "wh_main_unit_passive_frenzy",
      "e": [
       [
@@ -21794,6 +21938,12 @@
    ],
    "cp": 1300.0,
    "pas": [
+    {
+     "k": "wh2_dlc11_unit_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
+    },
     {
      "k": "wh_main_unit_passive_frenzy",
      "e": [
@@ -21888,6 +22038,12 @@
    ],
    "cp": 1600.0,
    "pas": [
+    {
+     "k": "wh2_dlc11_unit_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
+    },
     {
      "k": "wh_main_unit_passive_frenzy",
      "e": [
@@ -23155,7 +23311,15 @@
     "causes_fear",
     "causes_terror"
    ],
-   "cp": 1000.0
+   "cp": 1000.0,
+   "pas": [
+    {
+     "k": "wh2_dlc11_unit_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
+    }
+   ]
   },
   {
    "id": "wh2_dlc11_cst_mon_mournguls_ror_0",
@@ -23225,6 +23389,12 @@
    ],
    "cp": 1200.0,
    "pas": [
+    {
+     "k": "wh2_dlc11_unit_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
+    },
     {
      "k": "wh_dlc04_unit_passive_chilling_aura",
      "e": [
@@ -24279,6 +24449,12 @@
      "t": "s"
     },
     {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
+    },
+    {
      "k": "wh_main_unit_passive_frenzy",
      "e": [
       [
@@ -24402,6 +24578,12 @@
      "t": "s"
     },
     {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
+    },
+    {
      "k": "wh_main_unit_passive_frenzy",
      "e": [
       [
@@ -24523,6 +24705,12 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     },
     {
      "k": "wh_main_unit_passive_frenzy",
@@ -24660,6 +24848,12 @@
      "t": "e"
     },
     {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
+    },
+    {
      "k": "wh_main_unit_passive_frenzy",
      "e": [
       [
@@ -24765,6 +24959,12 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     }
    ]
   },
@@ -24846,6 +25046,12 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     }
    ]
   },
@@ -24927,6 +25133,12 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     }
    ]
   },
@@ -25020,6 +25232,12 @@
       ]
      ],
      "t": "e"
+    },
+    {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     }
    ]
   },
@@ -25123,6 +25341,12 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     }
    ]
   },
@@ -25215,6 +25439,12 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     }
    ]
   },
@@ -25307,6 +25537,12 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     }
    ]
   },
@@ -25411,6 +25647,12 @@
       ]
      ],
      "t": "e"
+    },
+    {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     }
    ]
   },
@@ -25492,6 +25734,12 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     },
     {
      "k": "wh_main_unit_passive_regeneration",
@@ -25587,6 +25835,12 @@
      "t": "s"
     },
     {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
+    },
+    {
      "k": "wh_main_unit_passive_regeneration",
      "e": [
       [
@@ -25677,6 +25931,12 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     }
    ]
   },
@@ -25758,6 +26018,12 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     }
    ]
   },
@@ -25839,6 +26105,12 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     }
    ]
   },
@@ -25932,6 +26204,12 @@
       ]
      ],
      "t": "e"
+    },
+    {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     }
    ]
   },
@@ -26016,6 +26294,18 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_character_passive_master_of_the_dead",
+     "e": [],
+     "t": "sf",
+     "h": 0.0005,
+     "i": [
+      "nearby_all_deaths",
+      "linear_multiplier",
+      300.0,
+      0.0
+     ]
     }
    ]
   },
@@ -37106,7 +37396,15 @@
    "at": [
     "causes_fear"
    ],
-   "cp": 850.0
+   "cp": 850.0,
+   "pas": [
+    {
+     "k": "wh2_dlc14_unit_passive_crowfeast",
+     "e": [],
+     "t": "s",
+     "h": 0.002
+    }
+   ]
   },
   {
    "id": "wh2_dlc14_def_mon_bloodwrack_medusa_0",
@@ -47988,6 +48286,12 @@
    "cp": 500.0,
    "pas": [
     {
+     "k": "wh2_dlc16_hero_passive_running_with_the_pack",
+     "e": [],
+     "t": "sf",
+     "h": 0.001
+    },
+    {
      "k": "wh2_main_unit_passive_scurry_away",
      "e": [
       [
@@ -48080,6 +48384,12 @@
    ],
    "cp": 1200.0,
    "pas": [
+    {
+     "k": "wh2_dlc16_hero_passive_running_with_the_pack",
+     "e": [],
+     "t": "sf",
+     "h": 0.001
+    },
     {
      "k": "wh2_main_unit_passive_scurry_away",
      "e": [
@@ -49555,6 +49865,15 @@
    ],
    "cp": 1800.0,
    "pas": [
+    {
+     "k": "wh2_dlc16_character_passive_murder_of_spites",
+     "e": [],
+     "t": "e",
+     "d": [
+      2.0,
+      4
+     ]
+    },
     {
      "k": "wh3_main_unit_passive_single_entity",
      "e": [
@@ -55305,7 +55624,8 @@
        "a"
       ]
      ],
-     "t": "s"
+     "t": "s",
+     "h": 0.001
     },
     {
      "k": "wh_dlc03_unit_passive_primal_fury",
@@ -55392,6 +55712,12 @@
    ],
    "cp": 2000.0,
    "pas": [
+    {
+     "k": "wh2_dlc17_unit_passive_strength_from_flesh",
+     "e": [],
+     "t": "s",
+     "h": 0.0015
+    },
     {
      "k": "wh3_main_unit_passive_single_entity",
      "e": [
@@ -55506,6 +55832,12 @@
    ],
    "cp": 2550.0,
    "pas": [
+    {
+     "k": "wh2_dlc17_unit_passive_strength_from_flesh",
+     "e": [],
+     "t": "s",
+     "h": 0.0015
+    },
     {
      "k": "wh3_main_unit_passive_single_entity",
      "e": [
@@ -55644,6 +55976,15 @@
    "cp": 1700.0,
    "pas": [
     {
+     "k": "wh2_dlc17_unit_passive_aura_of_madness",
+     "e": [],
+     "t": "e",
+     "d": [
+      4.0,
+      4
+     ]
+    },
+    {
      "k": "wh3_main_unit_passive_single_entity",
      "e": [
       [
@@ -55728,6 +56069,15 @@
    ],
    "cp": 2100.0,
    "pas": [
+    {
+     "k": "wh2_dlc17_unit_passive_aura_of_madness",
+     "e": [],
+     "t": "e",
+     "d": [
+      4.0,
+      4
+     ]
+    },
     {
      "k": "wh3_main_unit_passive_single_entity",
      "e": [
@@ -73996,6 +74346,15 @@
    "cp": 1400.0,
    "pas": [
     {
+     "k": "wh2_main_mount_passive_billowing_death",
+     "e": [],
+     "t": "e",
+     "d": [
+      5.0,
+      2
+     ]
+    },
+    {
      "k": "wh2_main_unit_passive_scurry_away",
      "e": [
       [
@@ -77308,6 +77667,12 @@
    ],
    "cp": 800.0,
    "pas": [
+    {
+     "k": "wh2_pro08_character_passive_blood_oath",
+     "e": [],
+     "t": "sf",
+     "h": 0.002
+    },
     {
      "k": "wh3_main_unit_passive_single_entity",
      "e": [
@@ -83502,6 +83867,18 @@
      "t": "e"
     },
     {
+     "k": "wh3_dlc20_unit_passive_giver_of_abundant_glory",
+     "e": [],
+     "t": "sf",
+     "h": 0.001,
+     "i": [
+      "nearby_all_deaths",
+      "linear_multiplier",
+      300.0,
+      0.0
+     ]
+    },
+    {
      "k": "wh3_main_unit_passive_cloud_of_flies",
      "e": [
       [
@@ -84742,6 +85119,18 @@
       ]
      ],
      "t": "e"
+    },
+    {
+     "k": "wh3_dlc20_unit_passive_giver_of_abundant_glory",
+     "e": [],
+     "t": "sf",
+     "h": 0.001,
+     "i": [
+      "nearby_all_deaths",
+      "linear_multiplier",
+      300.0,
+      0.0
+     ]
     },
     {
      "k": "wh3_main_unit_passive_cloud_of_flies",
@@ -86210,6 +86599,21 @@
    "cp": 1300.0,
    "pas": [
     {
+     "k": "wh3_dlc20_unit_passive_giver_of_torturous_glory",
+     "e": [],
+     "t": "e",
+     "d": [
+      6.0,
+      4
+     ],
+     "i": [
+      "nearby_all_deaths",
+      "linear_multiplier",
+      300.0,
+      0.0
+     ]
+    },
+    {
      "k": "wh3_main_unit_passive_single_entity",
      "e": [
       [
@@ -86651,6 +87055,21 @@
    ],
    "cp": 1300.0,
    "pas": [
+    {
+     "k": "wh3_dlc20_unit_passive_giver_of_torturous_glory",
+     "e": [],
+     "t": "e",
+     "d": [
+      6.0,
+      4
+     ],
+     "i": [
+      "nearby_all_deaths",
+      "linear_multiplier",
+      300.0,
+      0.0
+     ]
+    },
     {
      "k": "wh3_main_unit_passive_single_entity",
      "e": [
@@ -87198,6 +87617,21 @@
    ],
    "cp": 1100.0,
    "pas": [
+    {
+     "k": "wh3_dlc20_unit_passive_giver_of_torturous_glory",
+     "e": [],
+     "t": "e",
+     "d": [
+      6.0,
+      4
+     ],
+     "i": [
+      "nearby_all_deaths",
+      "linear_multiplier",
+      300.0,
+      0.0
+     ]
+    },
     {
      "k": "wh3_main_unit_passive_single_entity",
      "e": [
@@ -90865,6 +91299,18 @@
    "cp": 1300.0,
    "pas": [
     {
+     "k": "wh3_dlc20_unit_passive_giver_of_abundant_glory",
+     "e": [],
+     "t": "sf",
+     "h": 0.001,
+     "i": [
+      "nearby_all_deaths",
+      "linear_multiplier",
+      300.0,
+      0.0
+     ]
+    },
+    {
      "k": "wh3_main_unit_passive_single_entity",
      "e": [
       [
@@ -90965,6 +91411,21 @@
    ],
    "cp": 1300.0,
    "pas": [
+    {
+     "k": "wh3_dlc20_unit_passive_giver_of_torturous_glory",
+     "e": [],
+     "t": "e",
+     "d": [
+      6.0,
+      4
+     ],
+     "i": [
+      "nearby_all_deaths",
+      "linear_multiplier",
+      300.0,
+      0.0
+     ]
+    },
     {
      "k": "wh3_main_unit_passive_single_entity",
      "e": [
@@ -91565,6 +92026,18 @@
    ],
    "cp": 1400.0,
    "pas": [
+    {
+     "k": "wh3_dlc20_unit_passive_giver_of_abundant_glory",
+     "e": [],
+     "t": "sf",
+     "h": 0.001,
+     "i": [
+      "nearby_all_deaths",
+      "linear_multiplier",
+      300.0,
+      0.0
+     ]
+    },
     {
      "k": "wh3_main_unit_passive_cloud_of_flies",
      "e": [
@@ -100584,6 +101057,12 @@
    "cp": 950.0,
    "pas": [
     {
+     "k": "wh3_dlc23_hero_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
+    },
+    {
      "k": "wh3_main_unit_passive_single_entity",
      "e": [
       [
@@ -100681,6 +101160,12 @@
    ],
    "cp": 1150.0,
    "pas": [
+    {
+     "k": "wh3_dlc23_hero_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
+    },
     {
      "k": "wh3_dlc23_mount_passive_horseback_prodigy",
      "e": [
@@ -101087,6 +101572,15 @@
    ],
    "cp": 1800.0,
    "pas": [
+    {
+     "k": "wh3_dlc24_unit_passive_incarnate_flock_of_doom",
+     "e": [],
+     "t": "e",
+     "d": [
+      8.0,
+      2
+     ]
+    },
     {
      "k": "wh3_main_unit_passive_single_entity",
      "e": [
@@ -105729,6 +106223,15 @@
    "cp": 1800.0,
    "pas": [
     {
+     "k": "wh3_dlc24_unit_passive_incarnate_flock_of_doom",
+     "e": [],
+     "t": "e",
+     "d": [
+      8.0,
+      2
+     ]
+    },
+    {
      "k": "wh3_main_unit_passive_single_entity",
      "e": [
       [
@@ -106064,6 +106567,12 @@
    ],
    "cp": 1350.0,
    "pas": [
+    {
+     "k": "wh3_dlc24_hero_passive_breath_of_life",
+     "e": [],
+     "t": "s",
+     "h": 0.001
+    },
     {
      "k": "wh3_main_unit_passive_single_entity",
      "e": [
@@ -106849,6 +107358,15 @@
      "t": "sf"
     },
     {
+     "k": "wh3_main_unit_passive_aura_of_mutation",
+     "e": [],
+     "t": "e",
+     "d": [
+      8.0,
+      4
+     ]
+    },
+    {
      "k": "wh3_main_unit_passive_single_entity",
      "e": [
       [
@@ -106945,6 +107463,15 @@
       ]
      ],
      "t": "sf"
+    },
+    {
+     "k": "wh3_main_unit_passive_aura_of_mutation",
+     "e": [],
+     "t": "e",
+     "d": [
+      8.0,
+      4
+     ]
     },
     {
      "k": "wh3_main_unit_passive_single_entity",
@@ -107920,6 +108447,18 @@
    "cp": 1300.0,
    "pas": [
     {
+     "k": "wh3_dlc20_unit_passive_giver_of_abundant_glory",
+     "e": [],
+     "t": "sf",
+     "h": 0.001,
+     "i": [
+      "nearby_all_deaths",
+      "linear_multiplier",
+      300.0,
+      0.0
+     ]
+    },
+    {
      "k": "wh3_main_unit_passive_single_entity",
      "e": [
       [
@@ -108579,6 +109118,18 @@
    ],
    "cp": 1300.0,
    "pas": [
+    {
+     "k": "wh3_dlc20_unit_passive_giver_of_abundant_glory",
+     "e": [],
+     "t": "sf",
+     "h": 0.001,
+     "i": [
+      "nearby_all_deaths",
+      "linear_multiplier",
+      300.0,
+      0.0
+     ]
+    },
     {
      "k": "wh3_main_unit_passive_single_entity",
      "e": [
@@ -115159,6 +115710,12 @@
    "cp": 2000.0,
    "pas": [
     {
+     "k": "wh2_dlc17_unit_passive_strength_from_flesh",
+     "e": [],
+     "t": "s",
+     "h": 0.0015
+    },
+    {
      "k": "wh3_main_unit_passive_single_entity",
      "e": [
       [
@@ -118309,6 +118866,15 @@
    "cp": 1300.0,
    "pas": [
     {
+     "k": "wh3_main_daemon_tail_passive_serpentine_tail",
+     "e": [],
+     "t": "e",
+     "d": [
+      4.0,
+      5
+     ]
+    },
+    {
      "k": "wh3_main_unit_passive_single_entity",
      "e": [
       [
@@ -118703,6 +119269,12 @@
       ]
      ],
      "t": "sf"
+    },
+    {
+     "k": "wh3_main_unit_passive_gorefeast",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     },
     {
      "k": "wh3_main_unit_passive_hellblade",
@@ -119533,6 +120105,12 @@
    ],
    "cp": 1600.0,
    "pas": [
+    {
+     "k": "wh3_main_unit_passive_gorefeast",
+     "e": [],
+     "t": "s",
+     "h": 0.001
+    },
     {
      "k": "wh3_main_unit_passive_single_entity",
      "e": [
@@ -122673,6 +123251,21 @@
      "t": "e"
     },
     {
+     "k": "wh3_dlc20_unit_passive_giver_of_torturous_glory",
+     "e": [],
+     "t": "e",
+     "d": [
+      6.0,
+      4
+     ],
+     "i": [
+      "nearby_all_deaths",
+      "linear_multiplier",
+      300.0,
+      0.0
+     ]
+    },
+    {
      "k": "wh3_dlc27_character_passive_infernal_puppet",
      "e": [
       [
@@ -123112,6 +123705,21 @@
      "t": "e"
     },
     {
+     "k": "wh3_dlc20_unit_passive_giver_of_torturous_glory",
+     "e": [],
+     "t": "e",
+     "d": [
+      6.0,
+      4
+     ],
+     "i": [
+      "nearby_all_deaths",
+      "linear_multiplier",
+      300.0,
+      0.0
+     ]
+    },
+    {
      "k": "wh3_dlc27_character_passive_infernal_puppet",
      "e": [
       [
@@ -123505,6 +124113,15 @@
      "t": "s"
     },
     {
+     "k": "wh3_dlc27_character_passive_mark_of_asuryan",
+     "e": [],
+     "t": "e",
+     "d": [
+      4.0,
+      25
+     ]
+    },
+    {
      "k": "wh3_main_unit_passive_single_entity",
      "e": [
       [
@@ -123632,6 +124249,15 @@
      "t": "e"
     },
     {
+     "k": "wh3_dlc27_character_passive_mark_of_asuryan",
+     "e": [],
+     "t": "e",
+     "d": [
+      4.0,
+      25
+     ]
+    },
+    {
      "k": "wh3_main_unit_passive_single_entity",
      "e": [
       [
@@ -123733,6 +124359,15 @@
      "t": "s"
     },
     {
+     "k": "wh3_dlc27_character_passive_mark_of_asuryan",
+     "e": [],
+     "t": "e",
+     "d": [
+      4.0,
+      25
+     ]
+    },
+    {
      "k": "wh3_main_unit_passive_single_entity",
      "e": [
       [
@@ -123832,6 +124467,15 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh3_dlc27_character_passive_mark_of_asuryan",
+     "e": [],
+     "t": "e",
+     "d": [
+      4.0,
+      25
+     ]
     },
     {
      "k": "wh3_main_unit_passive_single_entity",
@@ -129079,7 +129723,8 @@
        "a"
       ]
      ],
-     "t": "s"
+     "t": "s",
+     "h": 0.001
     },
     {
      "k": "wh3_main_unit_passive_single_entity",
@@ -129166,6 +129811,12 @@
    ],
    "cp": 1700.0,
    "pas": [
+    {
+     "k": "wh3_dlc27_unit_passive_dual_personality_chaosbrand",
+     "e": [],
+     "t": "s",
+     "h": 0.001
+    },
     {
      "k": "wh3_dlc27_unit_passive_dual_personality_defiler",
      "e": [
@@ -129696,7 +130347,21 @@
     "causes_fear",
     "devastating_flanker"
    ],
-   "cp": 1700.0
+   "cp": 1700.0,
+   "pas": [
+    {
+     "k": "wh3_main_unit_passive_feasting_on_fear",
+     "e": [],
+     "t": "s",
+     "h": 0.004,
+     "i": [
+      "enemy_in_range_low_morale",
+      "linear_multiplier",
+      5.0,
+      0.0
+     ]
+    }
+   ]
   },
   {
    "id": "wh3_dlc27_sla_cav_pleasureseekers_dechala",
@@ -129755,7 +130420,21 @@
     "causes_fear",
     "devastating_flanker"
    ],
-   "cp": 1700.0
+   "cp": 1700.0,
+   "pas": [
+    {
+     "k": "wh3_main_unit_passive_feasting_on_fear",
+     "e": [],
+     "t": "s",
+     "h": 0.004,
+     "i": [
+      "enemy_in_range_low_morale",
+      "linear_multiplier",
+      5.0,
+      0.0
+     ]
+    }
+   ]
   },
   {
    "id": "wh3_dlc27_sla_cha_alluress_shadow_daemonic_steed",
@@ -130429,6 +131108,15 @@
    "cp": 1350.0,
    "pas": [
     {
+     "k": "wh3_main_lord_passive_soul_siphon",
+     "e": [],
+     "t": "e",
+     "d": [
+      8.0,
+      4
+     ]
+    },
+    {
      "k": "wh3_main_unit_passive_single_entity",
      "e": [
       [
@@ -130514,6 +131202,15 @@
    ],
    "cp": 1350.0,
    "pas": [
+    {
+     "k": "wh3_main_lord_passive_soul_siphon",
+     "e": [],
+     "t": "e",
+     "d": [
+      8.0,
+      4
+     ]
+    },
     {
      "k": "wh3_main_unit_passive_single_entity",
      "e": [
@@ -132064,6 +132761,18 @@
    "cp": 1500.0,
    "pas": [
     {
+     "k": "wh3_main_unit_passive_feasting_on_fear",
+     "e": [],
+     "t": "s",
+     "h": 0.004,
+     "i": [
+      "enemy_in_range_low_morale",
+      "linear_multiplier",
+      5.0,
+      0.0
+     ]
+    },
+    {
      "k": "wh3_main_unit_passive_single_entity",
      "e": [
       [
@@ -132152,7 +132861,21 @@
     "causes_terror",
     "devastating_flanker"
    ],
-   "cp": 800.0
+   "cp": 800.0,
+   "pas": [
+    {
+     "k": "wh3_main_unit_passive_feasting_on_fear",
+     "e": [],
+     "t": "s",
+     "h": 0.004,
+     "i": [
+      "enemy_in_range_low_morale",
+      "linear_multiplier",
+      5.0,
+      0.0
+     ]
+    }
+   ]
   },
   {
    "id": "wh3_dlc27_throgg_mon_chs_trolls_0",
@@ -133162,7 +133885,11 @@
        "a"
       ]
      ],
-     "t": "e"
+     "t": "e",
+     "d": [
+      8.0,
+      4
+     ]
     },
     {
      "k": "wh3_dlc29_lord_passive_lords_of_nurgle",
@@ -133205,6 +133932,7 @@
       ]
      ],
      "t": "s",
+     "h": 0.001,
      "i": [
       "damage_taken_and_combined_time_in_melee_self_wom_spent_damage_taken",
       "linear_multiplier",
@@ -133411,6 +134139,18 @@
    "cp": 1450.0,
    "pas": [
     {
+     "k": "wh3_dlc20_unit_passive_giver_of_abundant_glory",
+     "e": [],
+     "t": "sf",
+     "h": 0.001,
+     "i": [
+      "nearby_all_deaths",
+      "linear_multiplier",
+      300.0,
+      0.0
+     ]
+    },
+    {
      "k": "wh3_dlc29_hero_passive_kraken_hunter",
      "e": [
       [
@@ -133535,7 +134275,17 @@
        "a"
       ]
      ],
-     "t": "e"
+     "t": "e",
+     "d": [
+      8.0,
+      4
+     ]
+    },
+    {
+     "k": "wh3_dlc29_hero_passive_lord_of_nurglings",
+     "e": [],
+     "t": "f",
+     "h": 0.0025
     },
     {
      "k": "wh3_main_unit_passive_single_entity",
@@ -133647,7 +134397,17 @@
        "a"
       ]
      ],
-     "t": "e"
+     "t": "e",
+     "d": [
+      8.0,
+      4
+     ]
+    },
+    {
+     "k": "wh3_dlc29_hero_passive_lord_of_nurglings",
+     "e": [],
+     "t": "f",
+     "h": 0.0025
     },
     {
      "k": "wh3_dlc29_hero_passive_tripletongue",
@@ -133799,6 +134559,21 @@
      "t": "e"
     },
     {
+     "k": "wh3_dlc29_hero_passive_daemonic_acid_ichor",
+     "e": [],
+     "t": "s",
+     "h": 0.001
+    },
+    {
+     "k": "wh3_dlc29_hero_passive_daemonic_acid_ichor",
+     "e": [],
+     "t": "e",
+     "d": [
+      6.0,
+      4
+     ]
+    },
+    {
      "k": "wh3_main_unit_passive_single_entity",
      "e": [
       [
@@ -133903,6 +134678,21 @@
       ]
      ],
      "t": "e"
+    },
+    {
+     "k": "wh3_dlc29_hero_passive_daemonic_acid_ichor",
+     "e": [],
+     "t": "s",
+     "h": 0.001
+    },
+    {
+     "k": "wh3_dlc29_hero_passive_daemonic_acid_ichor",
+     "e": [],
+     "t": "e",
+     "d": [
+      6.0,
+      4
+     ]
     },
     {
      "k": "wh3_dlc29_hero_passive_whippermaw",
@@ -134180,7 +134970,15 @@
    "at": [
     "causes_fear"
    ],
-   "cp": 1500.0
+   "cp": 1500.0,
+   "pas": [
+    {
+     "k": "wh3_dlc29_unit_passive_chosen_of_the_plaguefather",
+     "e": [],
+     "t": "s",
+     "h": 0.001
+    }
+   ]
   },
   {
    "id": "wh3_dlc29_chs_inf_putrid_blightkings_dual_axe",
@@ -134246,7 +135044,15 @@
    "at": [
     "causes_fear"
    ],
-   "cp": 1600.0
+   "cp": 1600.0,
+   "pas": [
+    {
+     "k": "wh3_dlc29_unit_passive_chosen_of_the_plaguefather",
+     "e": [],
+     "t": "s",
+     "h": 0.001
+    }
+   ]
   },
   {
    "id": "wh3_dlc29_chs_inf_putrid_blightkings_dual_axe_ror",
@@ -134315,6 +135121,12 @@
    ],
    "cp": 1900.0,
    "pas": [
+    {
+     "k": "wh3_dlc29_unit_passive_chosen_of_the_plaguefather",
+     "e": [],
+     "t": "s",
+     "h": 0.001
+    },
     {
      "k": "wh3_dlc29_unit_passive_lieutenants_of_the_apocalypse",
      "e": [
@@ -134397,7 +135209,15 @@
    "at": [
     "causes_fear"
    ],
-   "cp": 1700.0
+   "cp": 1700.0,
+   "pas": [
+    {
+     "k": "wh3_dlc29_unit_passive_chosen_of_the_plaguefather",
+     "e": [],
+     "t": "s",
+     "h": 0.001
+    }
+   ]
   },
   {
    "id": "wh3_dlc29_chs_mon_basilisk",
@@ -134921,6 +135741,12 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     }
    ]
   },
@@ -135041,6 +135867,12 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     }
    ]
   },
@@ -135127,6 +135959,12 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     }
    ]
   },
@@ -135210,6 +136048,12 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     }
    ]
   },
@@ -135294,6 +136138,12 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     }
    ]
   },
@@ -135377,6 +136227,12 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     }
    ]
   },
@@ -137208,6 +138064,15 @@
      "t": "s"
     },
     {
+     "k": "wh3_dlc29_mount_passive_decadent_miasma",
+     "e": [],
+     "t": "e",
+     "d": [
+      8.0,
+      4
+     ]
+    },
+    {
      "k": "wh3_dlc29_mount_passive_unholiest_relic",
      "e": [
       [
@@ -137336,6 +138201,15 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh3_dlc29_mount_passive_decadent_miasma",
+     "e": [],
+     "t": "e",
+     "d": [
+      8.0,
+      4
+     ]
     },
     {
      "k": "wh3_dlc29_mount_passive_unholiest_relic",
@@ -139400,6 +140274,15 @@
    "cp": 1300.0,
    "pas": [
     {
+     "k": "wh3_dlc29_mount_passive_decadent_miasma",
+     "e": [],
+     "t": "e",
+     "d": [
+      8.0,
+      4
+     ]
+    },
+    {
      "k": "wh3_dlc29_mount_passive_unholiest_relic",
      "e": [
       [
@@ -141352,6 +142235,12 @@
    "cp": 1750.0,
    "pas": [
     {
+     "k": "wh2_dlc11_unit_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
+    },
+    {
      "k": "wh3_dlc29_unit_passive_drakenhof_banner",
      "e": [
       [
@@ -141473,6 +142362,12 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     }
    ]
   },
@@ -141897,6 +142792,12 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     }
    ]
   },
@@ -141983,6 +142884,12 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     }
    ]
   },
@@ -142069,6 +142976,12 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     }
    ]
   },
@@ -142154,6 +143067,12 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     }
    ]
   },
@@ -142238,6 +143157,18 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_character_passive_master_of_the_dead",
+     "e": [],
+     "t": "sf",
+     "h": 0.0005,
+     "i": [
+      "nearby_all_deaths",
+      "linear_multiplier",
+      300.0,
+      0.0
+     ]
     }
    ]
   },
@@ -142320,6 +143251,18 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_character_passive_master_of_the_dead",
+     "e": [],
+     "t": "sf",
+     "h": 0.0005,
+     "i": [
+      "nearby_all_deaths",
+      "linear_multiplier",
+      300.0,
+      0.0
+     ]
     }
    ]
   },
@@ -142418,6 +143361,18 @@
       ]
      ],
      "t": "sf"
+    },
+    {
+     "k": "wh_main_character_passive_master_of_the_dead",
+     "e": [],
+     "t": "sf",
+     "h": 0.0005,
+     "i": [
+      "nearby_all_deaths",
+      "linear_multiplier",
+      300.0,
+      0.0
+     ]
     },
     {
      "k": "wh_main_unit_passive_regeneration",
@@ -142540,6 +143495,18 @@
      "t": "sf"
     },
     {
+     "k": "wh_main_character_passive_master_of_the_dead",
+     "e": [],
+     "t": "sf",
+     "h": 0.0005,
+     "i": [
+      "nearby_all_deaths",
+      "linear_multiplier",
+      300.0,
+      0.0
+     ]
+    },
+    {
      "k": "wh_main_unit_passive_regeneration",
      "e": [
       [
@@ -142641,7 +143608,8 @@
        "a"
       ]
      ],
-     "t": "sf"
+     "t": "sf",
+     "h": 0.0005
     },
     {
      "k": "wh_dlc04_unit_passive_vigour_mortis",
@@ -142658,6 +143626,18 @@
       ]
      ],
      "t": "sf"
+    },
+    {
+     "k": "wh_main_character_passive_master_of_the_dead",
+     "e": [],
+     "t": "sf",
+     "h": 0.0005,
+     "i": [
+      "nearby_all_deaths",
+      "linear_multiplier",
+      300.0,
+      0.0
+     ]
     },
     {
      "k": "wh_main_unit_passive_regeneration",
@@ -142751,6 +143731,18 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_character_passive_master_of_the_dead",
+     "e": [],
+     "t": "sf",
+     "h": 0.0005,
+     "i": [
+      "nearby_all_deaths",
+      "linear_multiplier",
+      300.0,
+      0.0
+     ]
     }
    ]
   },
@@ -142931,6 +143923,12 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     }
    ]
   },
@@ -143018,6 +144016,12 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     }
    ]
   },
@@ -143105,6 +144109,12 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     }
    ]
   },
@@ -143204,6 +144214,12 @@
       ]
      ],
      "t": "e"
+    },
+    {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     }
    ]
   },
@@ -143288,6 +144304,18 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_character_passive_master_of_the_dead",
+     "e": [],
+     "t": "sf",
+     "h": 0.0005,
+     "i": [
+      "nearby_all_deaths",
+      "linear_multiplier",
+      300.0,
+      0.0
+     ]
     }
    ]
   },
@@ -143370,6 +144398,18 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_character_passive_master_of_the_dead",
+     "e": [],
+     "t": "sf",
+     "h": 0.0005,
+     "i": [
+      "nearby_all_deaths",
+      "linear_multiplier",
+      300.0,
+      0.0
+     ]
     }
    ]
   },
@@ -143468,6 +144508,18 @@
       ]
      ],
      "t": "sf"
+    },
+    {
+     "k": "wh_main_character_passive_master_of_the_dead",
+     "e": [],
+     "t": "sf",
+     "h": 0.0005,
+     "i": [
+      "nearby_all_deaths",
+      "linear_multiplier",
+      300.0,
+      0.0
+     ]
     },
     {
      "k": "wh_main_unit_passive_regeneration",
@@ -143590,6 +144642,18 @@
      "t": "sf"
     },
     {
+     "k": "wh_main_character_passive_master_of_the_dead",
+     "e": [],
+     "t": "sf",
+     "h": 0.0005,
+     "i": [
+      "nearby_all_deaths",
+      "linear_multiplier",
+      300.0,
+      0.0
+     ]
+    },
+    {
      "k": "wh_main_unit_passive_regeneration",
      "e": [
       [
@@ -143691,7 +144755,8 @@
        "a"
       ]
      ],
-     "t": "sf"
+     "t": "sf",
+     "h": 0.0005
     },
     {
      "k": "wh_dlc04_unit_passive_vigour_mortis",
@@ -143708,6 +144773,18 @@
       ]
      ],
      "t": "sf"
+    },
+    {
+     "k": "wh_main_character_passive_master_of_the_dead",
+     "e": [],
+     "t": "sf",
+     "h": 0.0005,
+     "i": [
+      "nearby_all_deaths",
+      "linear_multiplier",
+      300.0,
+      0.0
+     ]
     },
     {
      "k": "wh_main_unit_passive_regeneration",
@@ -143836,6 +144913,12 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     }
    ]
   },
@@ -143953,6 +145036,12 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     }
    ]
   },
@@ -144086,6 +145175,12 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     }
    ]
   },
@@ -144203,6 +145298,12 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     }
    ]
   },
@@ -144320,6 +145421,12 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     }
    ]
   },
@@ -144449,6 +145556,12 @@
       ]
      ],
      "t": "e"
+    },
+    {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     }
    ]
   },
@@ -144550,6 +145663,12 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     }
    ]
   },
@@ -144636,6 +145755,12 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     },
     {
      "k": "wh_main_unit_passive_frenzy",
@@ -144750,6 +145875,12 @@
      "t": "s"
     },
     {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
+    },
+    {
      "k": "wh_main_unit_passive_frenzy",
      "e": [
       [
@@ -144838,7 +145969,15 @@
    "at": [
     "causes_fear"
    ],
-   "cp": 1100.0
+   "cp": 1100.0,
+   "pas": [
+    {
+     "k": "wh2_dlc11_unit_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
+    }
+   ]
   },
   {
    "id": "wh3_dlc29_vmp_inf_lahmian_handmaidens_shadow",
@@ -144901,7 +146040,15 @@
    "at": [
     "causes_fear"
    ],
-   "cp": 1100.0
+   "cp": 1100.0,
+   "pas": [
+    {
+     "k": "wh2_dlc11_unit_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
+    }
+   ]
   },
   {
    "id": "wh3_dlc29_vmp_inf_spirit_host",
@@ -145312,6 +146459,12 @@
    ],
    "cp": 1400.0,
    "pas": [
+    {
+     "k": "wh2_dlc11_unit_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
+    },
     {
      "k": "wh3_dlc29_unit_passive_scrying_pool",
      "e": [
@@ -149510,6 +150663,18 @@
    "cp": 2600.0,
    "pas": [
     {
+     "k": "wh3_main_lord_passive_lord_of_torment",
+     "e": [],
+     "t": "s",
+     "h": 0.003,
+     "i": [
+      "enemy_in_range_low_morale",
+      "linear_multiplier",
+      4.0,
+      0.0
+     ]
+    },
+    {
      "k": "wh3_main_lord_passive_whispers_in_the_darkness",
      "e": [
       [
@@ -149680,7 +150845,8 @@
        "a"
       ]
      ],
-     "t": "s"
+     "t": "s",
+     "h": 0.001
     },
     {
      "k": "wh3_main_daemon_arms_passive_unending_feast_upgraded",
@@ -149696,7 +150862,8 @@
        "a"
       ]
      ],
-     "t": "s"
+     "t": "s",
+     "h": 0.002
     },
     {
      "k": "wh3_main_daemon_body_abilities_chaos_armour",
@@ -149769,6 +150936,15 @@
      "t": "s"
     },
     {
+     "k": "wh3_main_daemon_tail_passive_serpentine_tail",
+     "e": [],
+     "t": "e",
+     "d": [
+      4.0,
+      5
+     ]
+    },
+    {
      "k": "wh3_main_daemon_wings_abilities_eldritch_aura",
      "e": [
       [
@@ -149807,6 +150983,15 @@
      "t": "e"
     },
     {
+     "k": "wh3_main_lord_passive_pestilent_decay",
+     "e": [],
+     "t": "e",
+     "d": [
+      8.0,
+      4
+     ]
+    },
+    {
      "k": "wh3_main_unit_passive_cloud_of_flies",
      "e": [
       [
@@ -149816,6 +151001,12 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh3_main_unit_passive_gorefeast",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     },
     {
      "k": "wh3_main_unit_passive_single_entity",
@@ -150446,6 +151637,15 @@
       ]
      ],
      "t": "e"
+    },
+    {
+     "k": "wh3_main_lord_passive_pestilent_decay",
+     "e": [],
+     "t": "e",
+     "d": [
+      8.0,
+      4
+     ]
     },
     {
      "k": "wh3_main_unit_passive_cloud_of_flies",
@@ -151180,6 +152380,12 @@
      "t": "sf"
     },
     {
+     "k": "wh3_main_unit_passive_gorefeast",
+     "e": [],
+     "t": "s",
+     "h": 0.001
+    },
+    {
      "k": "wh3_main_unit_passive_hellblade",
      "e": [
       [
@@ -151834,6 +153040,12 @@
       ]
      ],
      "t": "sf"
+    },
+    {
+     "k": "wh3_main_unit_passive_gorefeast",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     },
     {
      "k": "wh3_main_unit_passive_hellblade",
@@ -153081,6 +154293,12 @@
      "t": "sf"
     },
     {
+     "k": "wh3_main_unit_passive_gorefeast",
+     "e": [],
+     "t": "s",
+     "h": 0.001
+    },
+    {
      "k": "wh3_main_unit_passive_single_entity",
      "e": [
       [
@@ -153179,6 +154397,12 @@
    ],
    "cp": 1100.0,
    "pas": [
+    {
+     "k": "wh3_main_unit_passive_gorefeast",
+     "e": [],
+     "t": "s",
+     "h": 0.001
+    },
     {
      "k": "wh3_main_unit_passive_single_entity",
      "e": [
@@ -155508,6 +156732,12 @@
      "t": "sf"
     },
     {
+     "k": "wh3_main_lord_passive_ursuns_ward",
+     "e": [],
+     "t": "s",
+     "h": 0.004
+    },
+    {
      "k": "wh3_main_unit_passive_single_entity",
      "e": [
       [
@@ -155644,6 +156874,12 @@
       ]
      ],
      "t": "sf"
+    },
+    {
+     "k": "wh3_main_lord_passive_ursuns_ward",
+     "e": [],
+     "t": "s",
+     "h": 0.004
     },
     {
      "k": "wh3_main_unit_passive_single_entity",
@@ -155785,6 +157021,12 @@
       ]
      ],
      "t": "sf"
+    },
+    {
+     "k": "wh3_main_lord_passive_ursuns_ward",
+     "e": [],
+     "t": "s",
+     "h": 0.004
     },
     {
      "k": "wh3_main_unit_passive_single_entity",
@@ -157758,6 +159000,15 @@
      "t": "e"
     },
     {
+     "k": "wh3_main_lord_passive_pestilent_decay",
+     "e": [],
+     "t": "e",
+     "d": [
+      8.0,
+      4
+     ]
+    },
+    {
      "k": "wh3_main_unit_passive_cloud_of_flies",
      "e": [
       [
@@ -157865,6 +159116,15 @@
       ]
      ],
      "t": "e"
+    },
+    {
+     "k": "wh3_main_lord_passive_pestilent_decay",
+     "e": [],
+     "t": "e",
+     "d": [
+      8.0,
+      4
+     ]
     },
     {
      "k": "wh3_main_unit_passive_cloud_of_flies",
@@ -158556,6 +159816,21 @@
    ],
    "cp": 2400.0,
    "pas": [
+    {
+     "k": "wh3_main_lord_passive_nurgling_infestation",
+     "e": [],
+     "t": "f",
+     "h": 0.002
+    },
+    {
+     "k": "wh3_main_lord_passive_pestilent_decay",
+     "e": [],
+     "t": "e",
+     "d": [
+      8.0,
+      4
+     ]
+    },
     {
      "k": "wh3_main_unit_passive_cloud_of_flies",
      "e": [
@@ -161322,6 +162597,12 @@
    "cp": 1350.0,
    "pas": [
     {
+     "k": "wh3_main_lord_passive_snacks",
+     "e": [],
+     "t": "s",
+     "h": 0.001
+    },
+    {
      "k": "wh3_main_unit_passive_single_entity",
      "e": [
       [
@@ -163292,6 +164573,18 @@
    "cp": 1350.0,
    "pas": [
     {
+     "k": "wh3_main_lord_passive_feasting_on_fear",
+     "e": [],
+     "t": "s",
+     "h": 0.004,
+     "i": [
+      "enemy_in_range_low_morale",
+      "linear_multiplier",
+      5.0,
+      0.0
+     ]
+    },
+    {
      "k": "wh3_main_unit_passive_single_entity",
      "e": [
       [
@@ -163638,6 +164931,18 @@
    "cp": 1350.0,
    "pas": [
     {
+     "k": "wh3_main_lord_passive_feasting_on_fear",
+     "e": [],
+     "t": "s",
+     "h": 0.004,
+     "i": [
+      "enemy_in_range_low_morale",
+      "linear_multiplier",
+      5.0,
+      0.0
+     ]
+    },
+    {
      "k": "wh3_main_unit_passive_single_entity",
      "e": [
       [
@@ -163895,6 +165200,18 @@
    "cp": 2000.0,
    "pas": [
     {
+     "k": "wh3_main_lord_passive_feasting_on_fear",
+     "e": [],
+     "t": "s",
+     "h": 0.004,
+     "i": [
+      "enemy_in_range_low_morale",
+      "linear_multiplier",
+      5.0,
+      0.0
+     ]
+    },
+    {
      "k": "wh3_main_lord_passive_glamour_of_slaanesh",
      "e": [
       [
@@ -163904,6 +165221,15 @@
       ]
      ],
      "t": "e"
+    },
+    {
+     "k": "wh3_main_lord_passive_soul_siphon",
+     "e": [],
+     "t": "e",
+     "d": [
+      8.0,
+      4
+     ]
     },
     {
      "k": "wh3_main_unit_passive_single_entity",
@@ -163993,6 +165319,18 @@
    "cp": 2000.0,
    "pas": [
     {
+     "k": "wh3_main_lord_passive_feasting_on_fear",
+     "e": [],
+     "t": "s",
+     "h": 0.004,
+     "i": [
+      "enemy_in_range_low_morale",
+      "linear_multiplier",
+      5.0,
+      0.0
+     ]
+    },
+    {
      "k": "wh3_main_lord_passive_glamour_of_slaanesh",
      "e": [
       [
@@ -164002,6 +165340,15 @@
       ]
      ],
      "t": "e"
+    },
+    {
+     "k": "wh3_main_lord_passive_soul_siphon",
+     "e": [],
+     "t": "e",
+     "d": [
+      8.0,
+      4
+     ]
     },
     {
      "k": "wh3_main_unit_passive_single_entity",
@@ -164090,6 +165437,15 @@
    "cp": 1000.0,
    "pas": [
     {
+     "k": "wh3_main_lord_passive_soul_siphon",
+     "e": [],
+     "t": "e",
+     "d": [
+      8.0,
+      4
+     ]
+    },
+    {
      "k": "wh3_main_unit_passive_single_entity",
      "e": [
       [
@@ -164176,6 +165532,15 @@
    "cp": 1200.0,
    "pas": [
     {
+     "k": "wh3_main_lord_passive_soul_siphon",
+     "e": [],
+     "t": "e",
+     "d": [
+      8.0,
+      4
+     ]
+    },
+    {
      "k": "wh3_main_unit_passive_single_entity",
      "e": [
       [
@@ -164261,6 +165626,15 @@
    ],
    "cp": 1400.0,
    "pas": [
+    {
+     "k": "wh3_main_lord_passive_soul_siphon",
+     "e": [],
+     "t": "e",
+     "d": [
+      8.0,
+      4
+     ]
+    },
     {
      "k": "wh3_main_unit_passive_single_entity",
      "e": [
@@ -164350,6 +165724,27 @@
    "cp": 1600.0,
    "pas": [
     {
+     "k": "wh3_main_lord_passive_feasting_on_fear",
+     "e": [],
+     "t": "s",
+     "h": 0.004,
+     "i": [
+      "enemy_in_range_low_morale",
+      "linear_multiplier",
+      5.0,
+      0.0
+     ]
+    },
+    {
+     "k": "wh3_main_lord_passive_soul_siphon",
+     "e": [],
+     "t": "e",
+     "d": [
+      8.0,
+      4
+     ]
+    },
+    {
      "k": "wh3_main_unit_passive_single_entity",
      "e": [
       [
@@ -164435,6 +165830,15 @@
    ],
    "cp": 1000.0,
    "pas": [
+    {
+     "k": "wh3_main_lord_passive_soul_siphon",
+     "e": [],
+     "t": "e",
+     "d": [
+      8.0,
+      4
+     ]
+    },
     {
      "k": "wh3_main_unit_passive_single_entity",
      "e": [
@@ -164522,6 +165926,15 @@
    "cp": 1200.0,
    "pas": [
     {
+     "k": "wh3_main_lord_passive_soul_siphon",
+     "e": [],
+     "t": "e",
+     "d": [
+      8.0,
+      4
+     ]
+    },
+    {
      "k": "wh3_main_unit_passive_single_entity",
      "e": [
       [
@@ -164607,6 +166020,15 @@
    ],
    "cp": 1400.0,
    "pas": [
+    {
+     "k": "wh3_main_lord_passive_soul_siphon",
+     "e": [],
+     "t": "e",
+     "d": [
+      8.0,
+      4
+     ]
+    },
     {
      "k": "wh3_main_unit_passive_single_entity",
      "e": [
@@ -164695,6 +166117,27 @@
    ],
    "cp": 1600.0,
    "pas": [
+    {
+     "k": "wh3_main_lord_passive_feasting_on_fear",
+     "e": [],
+     "t": "s",
+     "h": 0.004,
+     "i": [
+      "enemy_in_range_low_morale",
+      "linear_multiplier",
+      5.0,
+      0.0
+     ]
+    },
+    {
+     "k": "wh3_main_lord_passive_soul_siphon",
+     "e": [],
+     "t": "e",
+     "d": [
+      8.0,
+      4
+     ]
+    },
     {
      "k": "wh3_main_unit_passive_single_entity",
      "e": [
@@ -164791,6 +166234,15 @@
       ]
      ],
      "t": "e"
+    },
+    {
+     "k": "wh3_main_lord_passive_soul_siphon",
+     "e": [],
+     "t": "e",
+     "d": [
+      8.0,
+      4
+     ]
     },
     {
      "k": "wh3_main_unit_passive_single_entity",
@@ -165485,6 +166937,18 @@
    ],
    "cp": 1500.0,
    "pas": [
+    {
+     "k": "wh3_main_unit_passive_feasting_on_fear",
+     "e": [],
+     "t": "s",
+     "h": 0.004,
+     "i": [
+      "enemy_in_range_low_morale",
+      "linear_multiplier",
+      5.0,
+      0.0
+     ]
+    },
     {
      "k": "wh3_main_unit_passive_single_entity",
      "e": [
@@ -168379,6 +169843,12 @@
    "cp": 1700.0,
    "pas": [
     {
+     "k": "wh2_dlc11_unit_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
+    },
+    {
      "k": "wh_dlc02_unit_passive_the_flag_of_blood_keep",
      "e": [
       [
@@ -169028,6 +170498,12 @@
    ],
    "cp": 1450.0,
    "pas": [
+    {
+     "k": "wh3_twa06_unit_passive_festering_gate",
+     "e": [],
+     "t": "s",
+     "h": 0.001
+    },
     {
      "k": "wh3_twa06_unit_passive_gloom_of_flies",
      "e": [
@@ -170456,6 +171932,18 @@
      "t": "e"
     },
     {
+     "k": "wh3_main_unit_passive_feasting_on_fear",
+     "e": [],
+     "t": "s",
+     "h": 0.004,
+     "i": [
+      "enemy_in_range_low_morale",
+      "linear_multiplier",
+      5.0,
+      0.0
+     ]
+    },
+    {
      "k": "wh3_main_unit_passive_single_entity",
      "e": [
       [
@@ -170743,7 +172231,15 @@
    "at": [
     "causes_fear"
    ],
-   "cp": 1000.0
+   "cp": 1000.0,
+   "pas": [
+    {
+     "k": "wh3_main_unit_passive_gorefeast",
+     "e": [],
+     "t": "s",
+     "h": 0.001
+    }
+   ]
   },
   {
    "id": "wh3_twa10_ksl_inf_armoured_kossars_ror",
@@ -170910,7 +172406,8 @@
        "a"
       ]
      ],
-     "t": "s"
+     "t": "s",
+     "h": 0.001
     }
    ]
   },
@@ -170980,7 +172477,15 @@
    "pk": [
     9
    ],
-   "cp": 600.0
+   "cp": 600.0,
+   "pas": [
+    {
+     "k": "wh3_twa10_unit_passive_waterbirth",
+     "e": [],
+     "t": "s",
+     "h": 0.01
+    }
+   ]
   },
   {
    "id": "wh3_twa10_sla_inf_marauders_spears_ror",
@@ -174588,6 +176093,12 @@
    ],
    "cp": 1700.0,
    "pas": [
+    {
+     "k": "wh2_dlc11_unit_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
+    },
     {
      "k": "wh_dlc02_unit_passive_the_flag_of_blood_keep",
      "e": [
@@ -180374,6 +181885,18 @@
      "t": "s"
     },
     {
+     "k": "wh_main_character_passive_master_of_the_dead",
+     "e": [],
+     "t": "sf",
+     "h": 0.0005,
+     "i": [
+      "nearby_all_deaths",
+      "linear_multiplier",
+      300.0,
+      0.0
+     ]
+    },
+    {
      "k": "wh_main_unit_passive_regeneration",
      "e": [
       [
@@ -180466,6 +181989,15 @@
      "t": "s"
     },
     {
+     "k": "wh_dlc04_unit_passive_the_reliquary_corruption",
+     "e": [],
+     "t": "e",
+     "d": [
+      8.0,
+      4
+     ]
+    },
+    {
      "k": "wh_dlc04_unit_passive_unholy_lodestone",
      "e": [
       [
@@ -180474,7 +182006,8 @@
        "a"
       ]
      ],
-     "t": "sf"
+     "t": "sf",
+     "h": 0.0005
     },
     {
      "k": "wh_dlc04_unit_passive_vigour_mortis",
@@ -180491,6 +182024,18 @@
       ]
      ],
      "t": "sf"
+    },
+    {
+     "k": "wh_main_character_passive_master_of_the_dead",
+     "e": [],
+     "t": "sf",
+     "h": 0.0005,
+     "i": [
+      "nearby_all_deaths",
+      "linear_multiplier",
+      300.0,
+      0.0
+     ]
     },
     {
      "k": "wh_main_unit_passive_regeneration",
@@ -180600,6 +182145,18 @@
       ]
      ],
      "t": "sf"
+    },
+    {
+     "k": "wh_main_character_passive_master_of_the_dead",
+     "e": [],
+     "t": "sf",
+     "h": 0.0005,
+     "i": [
+      "nearby_all_deaths",
+      "linear_multiplier",
+      300.0,
+      0.0
+     ]
     },
     {
      "k": "wh_main_unit_passive_regeneration",
@@ -180722,6 +182279,18 @@
      "t": "sf"
     },
     {
+     "k": "wh_main_character_passive_master_of_the_dead",
+     "e": [],
+     "t": "sf",
+     "h": 0.0005,
+     "i": [
+      "nearby_all_deaths",
+      "linear_multiplier",
+      300.0,
+      0.0
+     ]
+    },
+    {
      "k": "wh_main_unit_passive_regeneration",
      "e": [
       [
@@ -180823,7 +182392,8 @@
        "a"
       ]
      ],
-     "t": "sf"
+     "t": "sf",
+     "h": 0.0005
     },
     {
      "k": "wh_dlc04_unit_passive_vigour_mortis",
@@ -180840,6 +182410,18 @@
       ]
      ],
      "t": "sf"
+    },
+    {
+     "k": "wh_main_character_passive_master_of_the_dead",
+     "e": [],
+     "t": "sf",
+     "h": 0.0005,
+     "i": [
+      "nearby_all_deaths",
+      "linear_multiplier",
+      300.0,
+      0.0
+     ]
     },
     {
      "k": "wh_main_unit_passive_regeneration",
@@ -180949,6 +182531,18 @@
       ]
      ],
      "t": "sf"
+    },
+    {
+     "k": "wh_main_character_passive_master_of_the_dead",
+     "e": [],
+     "t": "sf",
+     "h": 0.0005,
+     "i": [
+      "nearby_all_deaths",
+      "linear_multiplier",
+      300.0,
+      0.0
+     ]
     },
     {
      "k": "wh_main_unit_passive_regeneration",
@@ -181071,6 +182665,18 @@
      "t": "sf"
     },
     {
+     "k": "wh_main_character_passive_master_of_the_dead",
+     "e": [],
+     "t": "sf",
+     "h": 0.0005,
+     "i": [
+      "nearby_all_deaths",
+      "linear_multiplier",
+      300.0,
+      0.0
+     ]
+    },
+    {
      "k": "wh_main_unit_passive_regeneration",
      "e": [
       [
@@ -181172,7 +182778,8 @@
        "a"
       ]
      ],
-     "t": "sf"
+     "t": "sf",
+     "h": 0.0005
     },
     {
      "k": "wh_dlc04_unit_passive_vigour_mortis",
@@ -181189,6 +182796,18 @@
       ]
      ],
      "t": "sf"
+    },
+    {
+     "k": "wh_main_character_passive_master_of_the_dead",
+     "e": [],
+     "t": "sf",
+     "h": 0.0005,
+     "i": [
+      "nearby_all_deaths",
+      "linear_multiplier",
+      300.0,
+      0.0
+     ]
     },
     {
      "k": "wh_main_unit_passive_regeneration",
@@ -181283,6 +182902,12 @@
      "t": "s"
     },
     {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
+    },
+    {
      "k": "wh_main_unit_passive_regeneration",
      "e": [
       [
@@ -181374,6 +182999,12 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     },
     {
      "k": "wh_main_unit_passive_regeneration",
@@ -181479,6 +183110,12 @@
       ]
      ],
      "t": "e"
+    },
+    {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     }
    ]
   },
@@ -181846,6 +183483,12 @@
    "cp": 1300.0,
    "pas": [
     {
+     "k": "wh2_dlc11_unit_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
+    },
+    {
      "k": "wh_main_unit_passive_frenzy",
      "e": [
       [
@@ -182033,6 +183676,21 @@
       ]
      ],
      "t": "e"
+    },
+    {
+     "k": "wh_dlc04_unit_passive_the_reliquary_binding",
+     "e": [],
+     "t": "sf",
+     "h": 0.0005
+    },
+    {
+     "k": "wh_dlc04_unit_passive_the_reliquary_corruption",
+     "e": [],
+     "t": "e",
+     "d": [
+      8.0,
+      4
+     ]
     },
     {
      "k": "wh_main_unit_passive_regeneration",
@@ -182377,7 +184035,8 @@
        "a"
       ]
      ],
-     "t": "sf"
+     "t": "sf",
+     "h": 0.0005
     },
     {
      "k": "wh_dlc04_unit_passive_vigour_mortis",
@@ -182492,6 +184151,21 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_dlc04_unit_passive_the_reliquary_binding",
+     "e": [],
+     "t": "sf",
+     "h": 0.0005
+    },
+    {
+     "k": "wh_dlc04_unit_passive_the_reliquary_corruption",
+     "e": [],
+     "t": "e",
+     "d": [
+      8.0,
+      4
+     ]
     },
     {
      "k": "wh_main_unit_passive_regeneration",
@@ -183291,6 +184965,12 @@
      "t": "s"
     },
     {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
+    },
+    {
      "k": "wh_main_unit_passive_frenzy",
      "e": [
       [
@@ -183398,6 +185078,12 @@
      "t": "s"
     },
     {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
+    },
+    {
      "k": "wh_main_unit_passive_frenzy",
      "e": [
       [
@@ -183503,6 +185189,12 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     },
     {
      "k": "wh_main_unit_passive_frenzy",
@@ -183622,6 +185314,12 @@
       ]
      ],
      "t": "e"
+    },
+    {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     },
     {
      "k": "wh_main_unit_passive_frenzy",
@@ -183744,6 +185442,12 @@
       ]
      ],
      "t": "sf"
+    },
+    {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     }
    ]
   },
@@ -183840,6 +185544,12 @@
       ]
      ],
      "t": "sf"
+    },
+    {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     }
    ]
   },
@@ -183936,6 +185646,12 @@
       ]
      ],
      "t": "sf"
+    },
+    {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     }
    ]
   },
@@ -188292,7 +190008,15 @@
    "pk": [
     23
    ],
-   "cp": 800.0
+   "cp": 800.0,
+   "pas": [
+    {
+     "k": "wh_dlc06_unit_passive_liquid_fortification",
+     "e": [],
+     "t": "s",
+     "h": 0.001
+    }
+   ]
   },
   {
    "id": "wh_dlc06_dwf_inf_dragonback_slayers_0",
@@ -192366,7 +194090,11 @@
        "a"
       ]
      ],
-     "t": "e"
+     "t": "e",
+     "d": [
+      8.0,
+      2
+     ]
     },
     {
      "k": "wh_main_lord_passive_the_blessing_of_the_lady",
@@ -192471,7 +194199,11 @@
        "a"
       ]
      ],
-     "t": "e"
+     "t": "e",
+     "d": [
+      8.0,
+      2
+     ]
     },
     {
      "k": "wh_main_lord_passive_the_blessing_of_the_lady",
@@ -192569,6 +194301,12 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_dlc07_hero_passive_sacred_guardian",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     },
     {
      "k": "wh_main_lord_passive_the_blessing_of_the_lady",
@@ -198562,6 +200300,15 @@
    "cp": 1900.0,
    "pas": [
     {
+     "k": "wh2_dlc15_unit_passive_thermal_thorax",
+     "e": [],
+     "t": "e",
+     "d": [
+      4.0,
+      4
+     ]
+    },
+    {
      "k": "wh3_main_unit_passive_single_entity",
      "e": [
       [
@@ -199538,6 +201285,12 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_lord_passive_the_ladys_champion",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     }
    ]
   },
@@ -199654,6 +201407,12 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_lord_passive_the_ladys_champion",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     }
    ]
   },
@@ -199769,6 +201528,12 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_lord_passive_the_ladys_champion",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     }
    ]
   },
@@ -199884,6 +201649,12 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_lord_passive_the_ladys_champion",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     }
    ]
   },
@@ -200000,6 +201771,12 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_lord_passive_the_ladys_champion",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     }
    ]
   },
@@ -216474,6 +218251,18 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_character_passive_master_of_the_dead",
+     "e": [],
+     "t": "sf",
+     "h": 0.0005,
+     "i": [
+      "nearby_all_deaths",
+      "linear_multiplier",
+      300.0,
+      0.0
+     ]
     }
    ]
   },
@@ -216559,6 +218348,12 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     }
    ]
   },
@@ -216644,6 +218439,12 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     }
    ]
   },
@@ -216741,6 +218542,12 @@
       ]
      ],
      "t": "e"
+    },
+    {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     }
    ]
   },
@@ -216826,6 +218633,12 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     }
    ]
   },
@@ -216912,6 +218725,18 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_character_passive_master_of_the_dead",
+     "e": [],
+     "t": "sf",
+     "h": 0.0005,
+     "i": [
+      "nearby_all_deaths",
+      "linear_multiplier",
+      300.0,
+      0.0
+     ]
     }
    ]
   },
@@ -216998,6 +218823,18 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_character_passive_master_of_the_dead",
+     "e": [],
+     "t": "sf",
+     "h": 0.0005,
+     "i": [
+      "nearby_all_deaths",
+      "linear_multiplier",
+      300.0,
+      0.0
+     ]
     }
    ]
   },
@@ -217084,6 +218921,18 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_character_passive_master_of_the_dead",
+     "e": [],
+     "t": "sf",
+     "h": 0.0005,
+     "i": [
+      "nearby_all_deaths",
+      "linear_multiplier",
+      300.0,
+      0.0
+     ]
     }
    ]
   },
@@ -217170,6 +219019,18 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_character_passive_master_of_the_dead",
+     "e": [],
+     "t": "sf",
+     "h": 0.0005,
+     "i": [
+      "nearby_all_deaths",
+      "linear_multiplier",
+      300.0,
+      0.0
+     ]
     }
    ]
   },
@@ -217256,6 +219117,18 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_character_passive_master_of_the_dead",
+     "e": [],
+     "t": "sf",
+     "h": 0.0005,
+     "i": [
+      "nearby_all_deaths",
+      "linear_multiplier",
+      300.0,
+      0.0
+     ]
     }
    ]
   },
@@ -217353,6 +219226,12 @@
       ]
      ],
      "t": "sf"
+    },
+    {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     }
    ]
   },
@@ -217450,6 +219329,12 @@
       ]
      ],
      "t": "sf"
+    },
+    {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     }
    ]
   },
@@ -217547,6 +219432,12 @@
       ]
      ],
      "t": "sf"
+    },
+    {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     }
    ]
   },
@@ -218552,6 +220443,12 @@
    "cp": 1050.0,
    "pas": [
     {
+     "k": "wh2_dlc11_unit_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
+    },
+    {
      "k": "wh_main_unit_passive_frenzy",
      "e": [
       [
@@ -218643,6 +220540,12 @@
    ],
    "cp": 1400.0,
    "pas": [
+    {
+     "k": "wh2_dlc11_unit_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
+    },
     {
      "k": "wh3_main_unit_passive_single_entity",
      "e": [
@@ -218952,6 +220855,12 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     }
    ]
   },
@@ -219033,6 +220942,12 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     }
    ]
   },
@@ -219114,6 +221029,12 @@
       ]
      ],
      "t": "s"
+    },
+    {
+     "k": "wh_main_lord_passive_the_hunger",
+     "e": [],
+     "t": "s",
+     "h": 0.001
     }
    ]
   },

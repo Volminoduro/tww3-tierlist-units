@@ -14,6 +14,7 @@ from collections import defaultdict
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 KEEP_FLAGS = ("moving", "health_above", "health_below", "morale_is")
+REGEN = {"wh_main_unit_passive_regeneration", "wh2_dlc15_unit_passive_regeneration_map", "wh2_dlc17_unit_passive_horrible_regeneration"}   # déjà dans u.regen (convert_rpfm.py)
 
 def build(T):
     """Retourne {id d'unité: [objet de capacité, …]}."""
@@ -35,18 +36,27 @@ def build(T):
     for a, s in sa.items():
         if s.get("passive") != "true": continue
         # une entrée par jeu de cibles (soi / alliés / ennemis) : les effets de même cible sont regroupés
-        groups = defaultdict(list)
+        groups = defaultdict(list); heal = defaultdict(float); dmg = {}
         for j in jun.get(a, []):
             p = ph.get(j["phase"])
             if not p or p.get("duration") not in ("-1", "-1.0000", "-1.0"): continue
             t = ("s" if j.get("target_self") == "true" else "") + ("f" if j.get("target_friends") == "true" else "") + ("e" if j.get("target_enemies") == "true" else "")
             if not t: continue
+            try: fq = float(p.get("hp_change_frequency") or 0) or 1.0; hl = float(p.get("heal_amount") or 0); dd = float(p.get("damage_amount") or 0); me = int(float(p.get("max_damaged_entities") or 0))
+            except ValueError: hl = dd = 0; fq = 1.0; me = 0
+            if hl > 0 and a not in REGEN and ("s" in t or "f" in t): heal[t] += hl / fq                       # soin périodique (fraction des PV max par seconde, comme la régénération)
+            if dd > 0 and t == "e": dmg[t] = [round(dd / fq, 3), me]                                            # dégâts périodiques aux ennemis proches (auras) : par seconde et par modèle, nombre de modèles maximal
+            # (dégâts sur soi = instabilité des morts-vivants / démons : leur condition de déclenchement n'est pas dans les tables, non modélisés)
+            if t not in groups: groups[t] = []
             for e in stat.get(p["id"], []):
                 try: groups[t].append([e["stat"], round(float(e["value"]), 4), "a" if e["how"] == "add" else "m"])
                 except ValueError: pass
         out = []
         for t, effs in groups.items():
+            if not effs and not heal.get(t) and t not in dmg: continue
             o = {"k": a, "e": effs, "t": t}
+            if heal.get(t): o["h"] = round(heal[t], 5)
+            if t in dmg: o["d"] = dmg[t]
             if a in inten:
                 i = inten[a]; o["i"] = [i["intensity_source"], i["intensity_type"], float(i["max_amount"] or 0), float(i["default_amount"] or 0)]
             if flags.get(a): o["c"] = sorted(set(flags[a]))

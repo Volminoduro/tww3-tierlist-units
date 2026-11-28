@@ -50,7 +50,7 @@ function passiveLists(S) {     // x.pl = effets qui s'appliquent à l'entrée x 
   const put = (x, p, w, src) => { const k = p.k + "|" + p.t, o = x.pl.get(k); if (!o || w > o.w) x.pl.set(k, {p, w, src}); };
   for (const side of ["A", "B"]) { const foe = side === "A" ? "B" : "A";
     for (const src of S[side]) for (const p of (src.u.pas || [])) {
-      if (!p.e.some(e => PSUP.has(e[0]))) continue;
+      if (!p.h && !p.d && !p.e.some(e => PSUP.has(e[0]))) continue;
       if (p.t.includes("s")) put(src, p, 1, src);
       if (p.t.includes("f")) for (const x of S[side]) if (x !== src) put(x, p, SIM.AURA_COV, src);
       if (p.t.includes("e")) for (const x of S[foe]) put(x, p, SIM.AURA_COV, src);
@@ -58,7 +58,7 @@ function passiveLists(S) {     // x.pl = effets qui s'appliquent à l'entrée x 
   for (const side of ["A", "B"]) for (const x of S[side]) x.pl = [...x.pl.values()];
 }
 function passiveMods(x, inC, G) {   // effets cumulés {a: sommes des « add », m: produits des « mult »} de l'entrée x à cet instant
-  const a = {}, m = {};
+  const a = {}, m = {}; let hf = 0, dot = 0;
   for (const {p, w, src} of x.pl) {
     if (src !== x && (src.out || src.flee)) continue;
     let f = w;
@@ -72,17 +72,18 @@ function passiveMods(x, inC, G) {   // effets cumulés {a: sommes des « add »,
       const q = mx > 0 ? clamp(amt / mx, 0, 1) : 0; f *= ty === "inverse_linear_multiplier" ? 1 - q : q;
     }
     if (f <= 0) continue;
+    if (p.h) hf += p.h * f; if (p.d) dot += p.d[0] * Math.min(p.d[1] > 0 ? p.d[1] : 1, x.pool / x.hp) * f;
     for (const [st, v, how] of p.e) { if (!PSUP.has(st)) continue; if (how === "a") a[st] = (a[st] || 0) + v * f; else m[st] = (m[st] ?? 1) * (1 + (v - 1) * f); }
   }
-  return {a, m};
+  return {a, m, hf, dot};
 }
 function applyPassives(x, inC, G) {
-  const {a, m} = passiveMods(x, inC, G), b = x.b, ga = k => a[k] || 0, gm = k => m[k] ?? 1;
+  const {a, m, hf, dot} = passiveMods(x, inC, G), b = x.b, ga = k => a[k] || 0, gm = k => m[k] ?? 1;
   x.ma = (b.ma + ga("stat_melee_attack")) * gm("stat_melee_attack"); x.md = b.md + ga("stat_melee_defence"); x.ld = b.ld + ga("stat_morale");
   x.charge = (b.charge + ga("stat_charge_bonus")) * gm("stat_charge_bonus"); x.arm = b.arm >= 100 ? 100 : Math.min(100, b.arm + ga("stat_armour"));
   x.pdm = gm("stat_melee_damage_base"); x.pap = gm("stat_melee_damage_ap"); x.prd = gm("scalar_missile_damage_base"); x.prap = gm("scalar_missile_damage_ap");
   x.prl = 1 + ga("stat_reloading") / 100; x.pacc = 1 + ga("stat_accuracy") / 100; x.refl = ga("stat_damage_reflection") / 100;
-  x.spd = b.spd * gm("scalar_speed"); x.range = b.range * gm("scalar_missile_range");
+  x.hf = hf; x.dot = inC ? dot : 0; x.spd = b.spd * gm("scalar_speed"); x.range = b.range * gm("scalar_missile_range");
   const r0 = x.u.res, ra = ga("stat_resistance_all"), rp = ga("stat_resistance_physical"), rm = ga("stat_resistance_magic"), rmi = ga("stat_resistance_missile");
   x.rs = (ra || rp || rm || rmi) ? {...(r0 || {}), all: ((r0 && r0.all) || 0) + ra, ph: ((r0 && r0.ph) || 0) + rp, ma: ((r0 && r0.ma) || 0) + rm, mi: ((r0 && r0.mi) || 0) + rmi} : r0;
 }
@@ -97,7 +98,7 @@ function simulate(ARMY, BON, opts) {
             ma: u.ma + (m.ma||0), md: u.md + (m.md||0) + ((u.at || []).includes("formed_attack") ? SIM.FORMED_MD : 0), charge: u.charge + (m.charge||0), spd: u.speed * (1 + (m.spd||0)/100),
             range: u.ranged ? u.ranged.range * (1 + (m.range||0)/100) : 0,
             vigK: Math.max(0, 1 + ((m.vig||0) + (u.vig||0))/100) * ((u.at || []).includes("fatigue_res") ? SIM.FATIGUE_RES : 1), pvOn: !!m.pv || !!u.pvx,   // perte de vigueur (% : −15 = 15 % de fatigue en moins) et vigueur parfaite (effets de seigneur, profil)
-            ld: u.ld * (1 + b.mor/100) + (m.ld||0), dead: 0, at: new Set(u.at || []), up: upk(BON, side, e) * cnt, ammo: u.ranged ? (u.ranged.ammo || 30) * (1 + (m.ammo||0)/100) : 0, out: false, routed: false, flee: false, back: 0, imm: 0, M: u.ld * (1 + b.mor/100) + (m.ld||0), hist: [], fat: 0, fm: null, tm: 0, kills: 0, pl: [], b: null, rs: u.res, pdm: 1, pap: 1, prd: 1, prap: 1, prl: 1, pacc: 1, refl: 0};
+            ld: u.ld * (1 + b.mor/100) + (m.ld||0), dead: 0, at: new Set(u.at || []), up: upk(BON, side, e) * cnt, ammo: u.ranged ? (u.ranged.ammo || 30) * (1 + (m.ammo||0)/100) : 0, out: false, routed: false, flee: false, back: 0, imm: 0, M: u.ld * (1 + b.mor/100) + (m.ld||0), hist: [], fat: 0, fm: null, tm: 0, kills: 0, pl: [], b: null, rs: u.res, pdm: 1, pap: 1, prd: 1, prap: 1, prl: 1, pacc: 1, refl: 0, hf: 0, dot: 0};
   });
   const S = {A: mk("A"), B: mk("B")}, G = {dead: {A: 0, B: 0}};
   for (const x of [...S.A, ...S.B]) x.b = {ma: x.ma, md: x.md, ld: x.ld, charge: x.charge, arm: x.arm, spd: x.spd, range: x.range};
@@ -171,6 +172,7 @@ function simulate(ARMY, BON, opts) {
       const m = fatMul(x.fat); x.fm = x.at.has("unyielding_assault") && m.ma < 1 ? {...m, ma: 1} : m;
     }
     if (SIM.PAS) for (const x of [...S.A, ...S.B]) if (x.pl.length && !x.out) applyPassives(x, t >= T0, G);   // passifs dynamiques (intensité, santé, conditions)
+    const contrib = [], capFac = new Map();
     const dmgIn = {A: new Map(), B: new Map()}, meleeIn = {A: new Map(), B: new Map()}, engIn = {A: new Map(), B: new Map()}, radIn = {A: new Map(), B: new Map()};
     for (const me of ["A","B"]) {
       const foe = me === "A" ? "B" : "A", tg = S[foe].filter(x => !x.out && !x.flee);
@@ -207,7 +209,7 @@ function simulate(ARMY, BON, opts) {
             if (inRange || t >= T0) dps += n * (r.share ?? 1) * r.shots * ((r.dmg*a.rdm*a.prd)*(1 - d.arm/200) + r.ap*a.rdm*a.prap) * opts.acc * a.pacc * f / (Math.max(1, r.reload) / ((a.fm || FONE).rl * a.prl)) * resMul(d, r, true);
           }
           if (dps - dpsM) dmgIn[foe].set(d, (dmgIn[foe].get(d) || 0) + (dps - dpsM) * w);                      // tir : pas limité par le front
-          { const shM = frontAlive ? wt(d) / Wm : w; a.kills += (dpsM * shM + (dps - dpsM) * w) / d.hp;                         // modèles tués estimés (jauge « kills_made »)
+          { const shM = frontAlive ? wt(d) / Wm : w; if (dpsM * shM > 0) contrib.push({a, d, v: dpsM * shM, m: true}); if (dps - dpsM > 0) contrib.push({a, d, v: (dps - dpsM) * w, m: false});   // contributions : créditent la jauge « kills_made » après plafond du front et PV restants
             if (dpsM) { meleeIn[foe].set(d, (meleeIn[foe].get(d) || 0) + dpsM * shM);                                          // mêlée : limitée par le front, voir plus bas
               if (d.refl > 0) dmgIn[me].set(a, (dmgIn[me].get(a) || 0) + dpsM * shM * d.refl); } }                             // réflexion des dégâts (stat_damage_reflection)
         }
@@ -225,18 +227,21 @@ function simulate(ARMY, BON, opts) {
         cap = (d.u.per > 0 && rbar > 0 ? d.u.per / (2 * rbar) + Math.PI : SIM.FRONT_LARGE) * Nd;
       }
       else { const units = Math.max(1, d.cnt), w0 = d.u.men / (d.u.rd > 0 ? d.u.rd : SIM.RANK_DEFAULT); cap = SIM.FRONT_K * units * Math.min(w0, Nd / units); }
-      dmgIn[s].set(d, (dmgIn[s].get(d) || 0) + v * (E > cap && E > 0 ? cap / E : 1));
+      const cf = E > cap && E > 0 ? cap / E : 1; capFac.set(d, cf);
+      dmgIn[s].set(d, (dmgIn[s].get(d) || 0) + v * cf);
     }
     if (t >= T0) impDone = true;
+    for (const c of contrib) { const tot = dmgIn[c.d.side].get(c.d) || 0; if (tot > 0) c.a.kills += c.v * (c.m ? (capFac.get(c.d) ?? 1) : 1) * Math.min(1, c.d.pool / tot) / c.d.hp; }   // victimes réelles : dégâts réellement appliqués ÷ PV d'un modèle
     for (const s of ["A","B"]) for (const [d, v] of dmgIn[s]) d.pool = Math.max(0, d.pool - v);
+    for (const x of [...S.A, ...S.B]) if (x.dot > 0 && !x.out) x.pool = Math.max(0, x.pool - x.dot);                  // dégâts périodiques des auras ennemies (passifs)
     for (const s of ["A","B"]) { let dd = 0; for (const x of S[s]) { dd += (x.pool0 - x.pool) / x.hp; if (t >= T0 && !x.out && !x.flee) x.tm++; } G.dead[s] = dd; }   // morts cumulées par camp ; secondes au contact
     // Régénération (capacité passive, u.regen = fraction des PV max par seconde, par modèle vivant). Le soin ne ressuscite personne : les modèles morts
     // (PV perdus ÷ PV d'un modèle, au pire moment) sont définitivement perdus, donc le total ne dépasse jamais (modèles vivants × PV d'un modèle).
     for (const x of [...S.A, ...S.B]) {
-      if (!x.u.regen || x.out) continue;
+      const rg = (x.u.regen || 0) + x.hf; if (!(rg > 0) || x.out) continue;
       x.dead = Math.max(x.dead, Math.floor((x.pool0 - x.pool) / x.hp + 1e-9));
       const maxPool = x.pool0 - x.dead * x.hp;
-      if (x.pool > 0 && x.pool < maxPool) x.pool = Math.min(maxPool, x.pool + x.u.regen * maxPool);
+      if (x.pool > 0 && x.pool < maxPool) x.pool = Math.min(maxPool, x.pool + rg * maxPool);
     }
     /* Moral : seuil de pertes (voir MORALE_BASE / MORALE_K) + psychologie. PEUR (causes_fear) : −FEAR_LD de moral au contact (constante du jeu ume_concerned_unit_frightened = −8).
        TERREUR (causes_terror) : choc de panique −TERROR_LD (ume_concerned_panic = −50) à la première rencontre ; si moral − 50 < TERROR_THR (13, morale_shock_terror_morale_threshold) l'unité fuit
