@@ -396,3 +396,14 @@ aside details.adv[open]>summary{border-bottom:1px solid var(--gold3)}aside detai
 #detail .pasl{margin:4px 0 0;padding-left:16px;font-size:12px}#detail .pasl li{margin:2px 0}#detail .pasl small{display:block;color:var(--m)}
 
 .techsel{display:flex;gap:4px;flex-wrap:wrap;margin:4px 0}.techsel button.on{border-color:var(--gold);color:var(--gold2)}.techtier{display:block;margin:4px 0}.techtier input{width:100%}.techlist ul{max-height:220px;overflow:auto}
+
+/* Arbre technologique interactif */
+#techdlg{width:min(1180px,96vw);max-height:92vh;overflow:auto;background:#120f0b;color:var(--t,#e8dcc0);border:2px solid var(--gold3);padding:14px}
+#techdlg .tscroll{overflow:auto;margin:6px 0 14px;border:1px solid var(--gold3);background:#0d0a07}#techdlg .tcanvas{position:relative}#techdlg svg{position:absolute;inset:0;pointer-events:none}
+#techdlg .lk{fill:none;stroke:#5b4a2c;stroke-width:1.5}#techdlg .lk.on{stroke:var(--gold);stroke-width:2.5}
+#techdlg .tn{position:absolute;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;gap:2px;padding:4px 6px;text-align:left;cursor:pointer;border:1px solid #4a3b22;background:#1b1611;color:#bdb199;border-radius:2px;overflow:hidden}
+#techdlg .tn b{font:700 11px/1.15 var(--serif);color:inherit;white-space:normal}#techdlg .tn small{font-size:10px;color:var(--m);line-height:1.2}#techdlg .tn i{position:absolute;right:4px;bottom:2px;font-size:9px;font-style:normal;opacity:.6}
+#techdlg .tn.av{border-color:#8a7140;color:#e8dcc0}#techdlg .tn.tres{border-color:var(--gold);background:linear-gradient(#4a3a14,#2c2209);color:#fff3cf;box-shadow:0 0 8px #c9a45a55}#techdlg .tn.lk2{opacity:.55}
+#techdlg .tn.fx{border-left:4px solid #6bbd8a}#techdlg .tn:hover{border-color:var(--gold2)}
+#techdlg .tleg i{display:inline-block;width:12px;height:12px;margin:0 3px 0 10px;vertical-align:-2px;border:1px solid #4a3b22;background:#1b1611}#techdlg .tleg i.tres{background:#4a3a14;border-color:var(--gold)}#techdlg .tleg i.av{border-color:#8a7140}#techdlg .tleg i.lk2{opacity:.55}#techdlg .tleg i.fx{border-left:4px solid #6bbd8a}
+#techdlg .dlch{display:flex;justify-content:space-between;align-items:center}

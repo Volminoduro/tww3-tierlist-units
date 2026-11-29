@@ -214,7 +214,7 @@ def build_effects(T, units, loc, facinfo, loc_fr=None):
                 effs.append(e_)
             pos[n["key"]] = len(nl)
             nl.append({"id": n["key"], "k": n["technology_key"], "n": tname(n["technology_key"]), **({"nf": tname(n["technology_key"], loc_fr)} if loc_fr and tname(n["technology_key"], loc_fr) else {}),
-                       "t": int(n.get("tier") or 0), "rp": int(n.get("research_points_required") or 0), "rq": int(n.get("required_parents") or 0), **({"fk": n["faction_key"]} if n.get("faction_key") else {}), "e": effs})
-        for x in nl: x["pa"] = [pos[p] for p in tparents.get(x.pop("id"), []) if p in pos]
+                       "t": int(n.get("tier") or 0), "x": int(n.get("indent") or 0), "rp": int(n.get("research_points_required") or 0), "rq": int(n.get("required_parents") or 0), **({"fk": n["faction_key"]} if n.get("faction_key") else {}), "e": effs})
+        for x in nl: x["pa"] = [pos[p] for p in tparents.get(x["id"], []) if p in pos]   # id = clé du nœud (sélection mémorisée)
         techs[sk] = {"f": ns.get("faction_key") or "", "c": ns.get("culture") or "", "n": nl}
     return {"leaders": dict(leaders), "lords": lords, "skills": skills, "skillSets": sets_, "techs": techs}
