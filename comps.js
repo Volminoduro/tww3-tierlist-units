@@ -26,32 +26,38 @@
   tab.innerHTML = `<div class="cp-ctl"><select id="cpfac"></select>
       <label class="cp-l"><span>Budget</span><select id="cpbud"><option value="0">Sans budget (20 unités)</option>${[6000, 8000, 10000, 12000, 15000, 20000].map(v => `<option value="${v}">${v.toLocaleString("fr-FR")} or</option>`).join("")}</select></label>
       <label class="cp-l"><span>Seigneur</span><select id="cplord"><option value="none">Sans seigneur</option><option value="max">Niveau 50, compétences au mieux (sans technologies)</option><option value="mine">Mes réglages de la faction (seigneur, niveau, technologies)</option></select></label>
+      <label class="cp-l cp-ck" title="Un héros occupe une des 20 places et son coût est payé sur le budget ; 4 au plus, un seul de chaque type"><input type="checkbox" id="cphero"><span>Héros</span></label>
       <button type="button" id="cpgo" class="cp-go">Chercher les meilleures compositions</button><span id="cpst" class="cp-st"></span></div>
-    <p class="cp-how">Recherche guidée (algorithme évolutionnaire) parmi les unités de la faction (sans héros). <b>Avec seigneur</b> : il occupe une des 20 places, son coût entre dans le budget, il combat, et ses compétences s'appliquent à ses unités ; chaque armée de référence a alors son seigneur de départ, au même niveau. Chaque composition est jouée en <b>bataille complète</b> (même simulateur que « Combat d'armées » ; pendant la recherche les deux camps chargent, puis les meilleures sont rejouées avec la stratégie automatique des deux camps) contre <b>25 armées de référence</b>, une par race, construites à partir des meilleures unités de chaque race. Note = marge moyenne (part du coût encore en vie, la sienne moins celle de l'adversaire). Le simulateur n'a ni flanquement, ni ciblage, ni terrain : c'est un classement indicatif, à tester en jeu.</p>
+    <p class="cp-how">Recherche guidée (algorithme évolutionnaire) parmi les unités de la faction (héros compris si la case est cochée : 4 au plus, un de chaque type, avec leurs compétences selon le réglage du seigneur ; les armées de référence n'en ont pas). <b>Avec seigneur</b> : il occupe une des 20 places, son coût entre dans le budget, il combat, et ses compétences s'appliquent à ses unités ; chaque armée de référence a alors son seigneur de départ, au même niveau. Chaque composition est jouée en <b>bataille complète</b> (même simulateur que « Combat d'armées » ; pendant la recherche les deux camps chargent, puis les meilleures sont rejouées avec la stratégie automatique des deux camps) contre <b>25 armées de référence</b>, une par race, construites à partir des meilleures unités de chaque race. Note = marge moyenne (part du coût encore en vie, la sienne moins celle de l'adversaire). Le simulateur n'a ni flanquement, ni ciblage, ni terrain : c'est un classement indicatif, à tester en jeu.</p>
     <div id="cpres"></div>`;
   $c("#tab-method").before(tab);
   const nb = document.createElement("button"); nb.dataset.tab = "comps"; nb.textContent = "Compositions";
   $c('#nav [data-tab="method"]').before(nb);
   nb.onclick = () => { PREF.set("tab", "comps"); document.querySelectorAll("#nav button").forEach(x => x.classList.toggle("on", x === nb));
     document.querySelectorAll("[id^=tab-]").forEach(e => e.hidden = e.id !== "tab-comps"); $c("#detail").hidden = true; show(); };
-  const facEl = $c("#cpfac"), budEl = $c("#cpbud"), lordEl = $c("#cplord"), goEl = $c("#cpgo"), stEl = $c("#cpst"), resEl = $c("#cpres");
+  const facEl = $c("#cpfac"), budEl = $c("#cpbud"), lordEl = $c("#cplord"), heroEl = $c("#cphero"), goEl = $c("#cpgo"), stEl = $c("#cpst"), resEl = $c("#cpres");
   const f0 = PREF.get("cp.fac", $c("#faction").value);
   initPicker(facEl, okFacKey(f0) && f0 !== ALL && !isMulti(f0) ? f0 : $c("#faction").value);
-  budEl.value = String(PREF.get("cp.bud", 10000)); lordEl.value = PREF.get("cp.lord", "max");
+  budEl.value = String(PREF.get("cp.bud", 10000)); lordEl.value = PREF.get("cp.lord", "max"); heroEl.checked = PREF.get("cp.hero", true);
   const ownFac = fk => isRace(fk) ? mainFacOf(fk.slice(RACE.length)) : fk;
   /* Clé du résultat mémorisé ; avec « mes réglages », la signature du seigneur (sous-type, niveau, compétences, technologies) en fait partie */
   const key = () => { const fk = facEl.value, lm = lordEl.value;
-    return `${fk}|${budEl.value}|${RORX.off ? 1 : 0}|${lm}${lm === "mine" && fk !== ALL && !isMulti(fk) ? ":" + window.ArmyFX(ownFac(fk), "mine").sig : ""}`; };
+    return `${fk}|${budEl.value}|${RORX.off ? 1 : 0}|${heroEl.checked ? "h" : ""}${lm}${lm === "mine" && fk !== ALL && !isMulti(fk) ? ":" + window.ArmyFX(ownFac(fk), "mine").sig : ""}`; };
   facEl.addEventListener("change", () => { PREF.set("cp.fac", facEl.value); stop(); show(); });
   budEl.addEventListener("change", () => { PREF.set("cp.bud", +budEl.value); stop(); show(); });
   lordEl.addEventListener("change", () => { PREF.set("cp.lord", lordEl.value); stop(); show(); });
+  heroEl.addEventListener("change", () => { PREF.set("cp.hero", heroEl.checked); stop(); show(); });
   document.addEventListener("rorchange", () => { stop(); show(); });
 
   /* ---------- Données ---------- */
   const modeOf = B => B ? "cost" : "count";
   const wrOf = (u, B) => { const d = window.TWW3_DUELS && window.TWW3_DUELS.modes[modeOf(B)]; return (d && d[u.id] && d[u.id].wr) || 0.2; };
   const MAXARMY = 20;
-  const capOf = u => u.ror ? 1 : MAXCOPY;                                  // un bataillon de renom n'existe qu'en un exemplaire par armée
+  const HMAX = 4;                                                         // héros : 4 au plus par armée, un seul de chaque type (sous-type, toutes montures confondues)
+  const capOf = u => u.ror || u.role === "hero" ? 1 : MAXCOPY;
+  const isHero = u => u.role === "hero" && u.cost > 0 && u.men > 0 && u.hp > 0;
+  const heroOk = (m, i, U) => { const u = U[i]; if (u.role !== "hero") return true; let n = 0;
+    for (const [j, q] of m) if (j !== i && U[j].role === "hero") { n += q; if (u._hs && U[j]._hs === u._hs) return false; } return n < HMAX; };                                  // un bataillon de renom n'existe qu'en un exemplaire par armée
   const usable = u => u.role !== "lord" && u.role !== "hero" && u.cost > 0 && u.men > 0 && u.hp > 0;
   const costOf = (c, U) => c.reduce((a, [i, n]) => a + U[i].cost * n, 0), countOf = c => c.reduce((a, [, n]) => a + n, 0);
   const canon = c => c.filter(([, n]) => n > 0).sort((a, b) => a[0] - b[0]);
@@ -63,7 +69,7 @@
     for (;;) {
       const n = [...m.values()].reduce((a, b) => a + b, 0); if (n >= MAXN) break;
       const left = B ? B - [...m].reduce((a, [i, q]) => a + U[i].cost * q, 0) : Infinity;
-      const ok = cand.filter(i => U[i].cost <= left && (m.get(i) || 0) < capOf(U[i])); if (!ok.length) break;
+      const ok = cand.filter(i => U[i].cost <= left && (m.get(i) || 0) < capOf(U[i]) && heroOk(m, i, U)); if (!ok.length) break;
       const w = ok.map(i => Math.pow(U[i]._wr, k) * (m.has(i) ? 1.5 : 1)), s = w.reduce((a, b) => a + b, 0); let r = rnd() * s, j = 0;
       while (j < ok.length - 1 && (r -= w[j]) > 0) j++;
       m.set(ok[j], (m.get(ok[j]) || 0) + 1);
@@ -72,7 +78,8 @@
   }
   /* Retire des exemplaires au hasard jusqu'à respecter le budget et les 20 unités */
   function trim(c, U, B, rnd) {
-    const a = c.map(([i, n]) => [i, Math.min(n, capOf(U[i]))]);
+    let a = c.map(([i, n]) => [i, Math.min(n, capOf(U[i]))]); const hm = new Map();
+    a = a.filter(([i]) => { if (!heroOk(hm, i, U)) return false; hm.set(i, 1); return true; });           // règle des héros (croisements, mutations)
     while (a.length && (countOf(a) > MAXN || (B && costOf(a, U) > B))) { const k = Math.floor(rnd() * a.length); if (--a[k][1] <= 0) a.splice(k, 1); }
     return canon(a);
   }
@@ -120,7 +127,7 @@
     const add = (c, wr) => { UW.push(c); UL.push({...c, _wr: wr}); return UW.length - 1; };
     const withLord = lm !== "none" && !!own.lord;
     MAXN = withLord ? MAXARMY - 1 : MAXARMY;
-    const candL = D.units.filter(u => usable(u) && inScope(u, fk)).map(u => add(own.copy(u, true), wrOf(u, B)));
+    const candL = D.units.filter(u => (usable(u) || (heroEl.checked && isHero(u))) && inScope(u, fk)).map(u => add(own.copy(u, true), wrOf(u, B)));
     if (!candL.length) { stEl.textContent = "Aucune unité disponible avec tes filtres."; return; }
     const lordA = withLord ? add(own.lord, 0) : -1, lordCost = withLord ? own.lord.cost : 0;
     const Bc = B ? Math.max(0, B - lordCost) : 0;                                   // budget des unités (le seigneur est payé d'abord)

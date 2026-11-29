@@ -91,7 +91,7 @@ const CampDuels = (() => {
   function schedule() {
     clearTimeout(timer); if (ctl) { ctl.cancelled = true; if (ctl.stop) ctl.stop(); ctl = null; }
     PROFILE.duelsOk = false;
-    if (!(PROFILE.on && PROFILE.fac) && !PROFILE.viewN || !window.setDU) { window.setDU && window.setDU(null); say(""); return; }   // rien de modifié : duels précalculés
+    if (!PROFILE.custom || !window.setDU) { window.setDU && window.setDU(null); say(""); return; }   // rien de réglé (seigneur de départ niveau 1, sans technologies) : duels précalculés (profile.js, PROFILE.custom)
     const s = sig(), mode = modeNow(), hit = CACHE.get(s + "|" + mode);
     apply(s);
     if (hit) { PROFILE.duelsOk = true; say(`Duels recalculés pour ${who()} ✓ (${MODE_TXT[mode]}, en cache)`); return; }

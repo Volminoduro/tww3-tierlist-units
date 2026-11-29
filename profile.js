@@ -230,6 +230,7 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
   /* Onglet Compositions (comps.js, TODO point 4) : copies d'unités aux stats modifiées par le seigneur d'une faction, sans toucher D.units (ni aux réglages affichés).
      mode "none" : stats d'origine ; "max" : seigneur choisi pour la faction (ou celui de départ) au niveau 50, points répartis automatiquement, sans technologies ;
      "mine" : réglages de la faction (seigneur, niveau, répartition à la main, technologies) ; "start" : seigneur de DÉPART au niveau lvl, sans technologies (armées de référence).
+     Héros (unités de rôle « hero ») : en plus, leurs propres compétences (niveau 50 au mieux en « max », leurs réglages en « mine »).
      Renvoie {st, name, level, sig, lord : copie de l'unité du seigneur avec ses propres effets (ou null), copy(u, force) : copie de u avec les effets d'armée
      (u de la faction, ou force = true pour toute une race)}. Effets conditionnels (race adverse, terrain…) non appliqués, comme dans la tier list. */
   window.ArmyFX = (f, mode, lvl) => {
@@ -239,11 +240,17 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
     const tech = mode === "mine" && f ? techEffs(f) : [];
     const eff = (st ? effOf(st).concat(allocList(st, lv).flatMap(x => x.effs.map(e => toEff(e)))) : []).concat(tech).filter(e => !e.cond);
     const L = st ? FX.lords[st] : null;
+    /* Héros : leurs compétences ne modifient que leurs propres stats ; niveau 50 au mieux (« max »), réglages du héros (« mine »), sinon aucune */
+    const HE = {}, heroE = st => HE[st] ??= mode === "max" ? allocList(st, allocateLv(st, 49, f, true)).flatMap(x => x.effs.map(e => toEff(e))).filter(e => e.units === "lord" && !e.cond)
+      : mode === "mine" && HEROST[st] ? heroEffs(st).filter(e => !e.cond) : [];
     const copy = (u, force) => { const c = {...u, melee: {...u.melee}, ranged: u.ranged ? {...u.ranged} : null}; restore(c);
-      if (eff.length && (force || inFac(u, f) || (L && u.id === L.unit))) { const m = modsFor(c, L, eff); if (Object.keys(m).length) modify(c, m); }
+      const hs = heroOfUnit[u.id]; if (hs) c._hs = hs;                                              // sous-type du héros (un seul de chaque par armée dans comps.js)
+      const m = eff.length && (force || inFac(u, f) || (L && u.id === L.unit)) ? modsFor(c, L, eff) : {};
+      if (hs && mode !== "none" && mode !== "start") { const he = heroE(hs); if (he.length) for (const [k, v] of Object.entries(modsFor(c, {unit: u.id}, he))) m[k] = (m[k] || 0) + v; }
+      if (Object.keys(m).length) modify(c, m);
       return c; };
     const lu = L && UN[L.unit];
-    return {st, level, name: st ? lordLabel(st) : "", lord: lu ? copy(lu, true) : null, copy, sig: st ? st + ":" + level + ":" + lv.join("") + ":" + tech.length : "-"};
+    return {st, level, name: st ? lordLabel(st) : "", lord: lu ? copy(lu, true) : null, copy, sig: (st ? st + ":" + level + ":" + lv.join("") + ":" + tech.length : "-") + (mode === "mine" ? "|" + Object.keys(HEROST).map(h => h + heroLv(h).join("")).join(",") : "")};
   };
   const spent = () => { const st = PROFILE.st, tree = SK.lords[st] || []; return st ? skSpent(tree, PROFILE.lv || []) : 0; };
 
@@ -270,6 +277,10 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
     }
     // pour campduels.js : signature de tout ce qui change les duels (seigneurs, technologies, héros) et nombre d'unités modifiées
     PROFILE.viewN = TECHVIEW.n;
+    /* Recalcul des duels seulement si l'utilisateur a RÉGLÉ quelque chose pour une faction affichée (seigneur choisi, niveau > 1, compétences à la main,
+       technologies à effets) ou pour un de ses héros : le seigneur de départ au niveau 1 (traits de départ) s'applique aux stats, mais ne relance pas 40 s de duels
+       à chaque changement de faction ; les duels restent alors ceux du précalcul (sans seigneur). */
+    PROFILE.custom = heroOn.some(st => HEROES[st].units.some(id => UN[id] && vf.some(f => inFac(UN[id], f)))) || vf.some(f => { const s = LORDST[f]; return (s && (s.st !== "auto" || s.lv > 1 || s.m === "custom")) || techSelected(f).some(n => n.e.length); });
     PROFILE.viewSig = vf.map(f => f + ":" + (lordOf(f) || "-") + ":" + lordLv(f).join("") + ":" + techSelected(f).filter(n => n.e.length).map(n => n.id).join(",")).join(";") + "|" + heroOn.map(st => st + ":" + heroLv(st).join("")).join(";");
   }
   const save = () => PREF.set("profile", {sv: PROFILE.sv});
