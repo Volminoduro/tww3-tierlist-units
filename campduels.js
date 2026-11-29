@@ -6,6 +6,21 @@
    l'est quand on bascule « Avec coût / Sans coût ». Marges de la matrice quantifiées à 1/127 : écart ≤ 0,004 sur les paires non rejouées. */
 const CampDuels = (() => {
   const matrices = {}, CACHE = new Map(); let running = false, ctl = null, timer = null;
+  /* Cache persistant (IndexedDB) : les duels recalculés survivent au rafraîchissement. Clé = signature des réglages + mode + version du site
+     (hachages ?v= de tous les scripts, dont les données) : une mise à jour du site ou des données invalide tout. 12 résultats au plus. */
+  const VER = [...document.scripts].map(x => (x.src.match(/\/([^/?]+)\?v=([0-9a-f]+)/) || []).slice(1).join("=")).filter(Boolean).sort().join("&");
+  const IDB = (() => { let dbp = null;
+    const db = () => dbp ??= new Promise((res, rej) => { const q = indexedDB.open("tww3-campduels", 1); q.onupgradeneeded = () => q.result.createObjectStore("r"); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
+    const tx = async (mode, fn) => { const d = await db(); return new Promise((res, rej) => { const t = d.transaction("r", mode), st = t.objectStore("r"), q = fn(st); t.oncomplete = () => res(q && q.result); t.onerror = () => rej(t.error); }); };
+    return {
+      async get(k) { try { const v = await tx("readonly", st => st.get(k)); return v && v.ver === VER ? v.r : null; } catch (e) { return null; } },
+      async set(k, r) { try { await tx("readwrite", st => st.put({ver: VER, t: Date.now(), r}, k));
+        const all = await tx("readonly", st => st.getAll()), keys = await tx("readonly", st => st.getAllKeys());
+        const old = keys.map((k2, i) => [k2, all[i]]).filter(([, v]) => v.ver !== VER).map(([k2]) => k2)
+          .concat(keys.map((k2, i) => [k2, all[i].t]).filter(([, t], i) => all[i].ver === VER).sort((x, y) => y[1] - x[1]).slice(12).map(([k2]) => k2));
+        if (old.length) await tx("readwrite", st => { old.forEach(k2 => st.delete(k2)); });
+      } catch (e) { /* stockage indisponible (navigation privée, quota) : cache en mémoire seulement */ } } };
+  })();
   const modeNow = () => (typeof duelMode === "function" ? duelMode() : "cost");
   async function loadMatrix(DU0, mode) {
     if (matrices[mode]) return matrices[mode];
@@ -78,16 +93,23 @@ const CampDuels = (() => {
     apply(s);
     if (hit) { PROFILE.duelsOk = true; say(`Duels recalculés pour ${who()} ✓ (${MODE_TXT[mode]}, en cache)`); return; }
     say(`Duels (${MODE_TXT[mode]}) : calcul pour ${who()}…`);                                    // en attendant : duels précalculés (sans seigneur)
-    timer = setTimeout(async () => {
-      const my = ctl = {cancelled: false, stop: null};
+    const my = ctl = {cancelled: false, stop: null};
+    IDB.get(s + "|" + mode).then(saved => {
+      if (my.cancelled) return;
+      if (saved) { ctl = null; CACHE.set(s + "|" + mode, saved); if (CACHE.size > 6) CACHE.delete(CACHE.keys().next().value);
+        PROFILE.duelsOk = true; apply(s); say(`Duels recalculés pour ${who()} ✓ (${MODE_TXT[mode]}, gardés d'une visite précédente)`); return; }
+      timer = setTimeout(go, 700);
+    });
+    const go = async () => {
+      if (my.cancelled) return;
       try {
         const r = await run(t => { if (!my.cancelled) say(t); }, my, mode);
         if (my.cancelled) return;
-        CACHE.set(s + "|" + mode, r); if (CACHE.size > 6) CACHE.delete(CACHE.keys().next().value);
+        CACHE.set(s + "|" + mode, r); if (CACHE.size > 6) CACHE.delete(CACHE.keys().next().value); IDB.set(s + "|" + mode, r);
         PROFILE.duelsOk = true; apply(s); say(`Duels recalculés pour ${who()} ✓ (${MODE_TXT[mode]} : ${r.pairs.toLocaleString("fr-FR")} paires rejouées en ${r.secs} s)`);
       } catch (err) { if (!my.cancelled && !(err && err.message === "annulé")) { say("Duels : échec du recalcul (" + (err && err.message || err) + ") ; duels précalculés affichés"); console.error(err); } }
       finally { if (ctl === my) { ctl = null; running = false; } }
-    }, 700);
+    };
   }
   return {run, schedule, isRunning: () => running};
 })();
