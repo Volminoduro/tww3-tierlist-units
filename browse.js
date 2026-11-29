@@ -66,7 +66,7 @@
 
   function render(force) {   // onglet masqué : rien à dessiner (le clic sur l'onglet redessine, force = true) ; économise ≈ 100 ms au chargement et à chaque changement de filtre fait ailleurs
     if (force !== true && $b("#tab-browse").hidden) return;
-    saveBrowse();
+    ++TOK.browse; saveBrowse();
     const fac = fs.value, mode = $b("#bpool").value, q = $b("#bq").value.toLowerCase();
     const inFac = uniq(D.units.filter(u => inScope(u, fac)));
     const byName = inFac.filter(u => u.name.toLowerCase().includes(q));
@@ -84,12 +84,14 @@
     const sk = ST.find(s => s.k === sortK) || ST[0];
     const val = u => applies(sk, u) ? sk.v(u) : (sortD > 0 ? Infinity : -Infinity);
     rows.sort((a,b) => (val(a) - val(b)) * sortD || a.name.localeCompare(b.name));
-    $b("#btab").innerHTML = `<table><tr><th>Unité (${rows.length})</th>${cols.map(s => `<th data-k="${s.k}" title="${s.g}">${s.l}${s.k===sortK?(sortD>0?" ▲":" ▼"):""}</th>`).join("")}</tr>` +
-      rows.map(u => { const P = pools[keyOf(u)];
-        return `<tr><td><div class="nm">${portrait(u,"s")}<span>${roricon(u)}${u.name} ${gtier(u)}${rortag(u)}<small>${ROLES[u.role]||u.role} · vs ${P.n} unités</small></span></div></td>` + cols.map(s => {
-          if (!applies(s,u)) return `<td class="na">—</td>`;
-          const p = pct(s, u, P.st[s.k]); const rank = P.st[s.k].length - upper(P.st[s.k], s.d * s.v(u)) + 1;
-          return `<td>${f(s.v(u))}<br>${badge(p, `${s.l} : ${rank}ᵉ sur ${P.st[s.k].length}${s.d<0?" (moins = mieux)":""}`)}</td>`; }).join("") + "</tr>"; }).join("") + "</table>";
+    const rowHtml = u => { const P = pools[keyOf(u)];
+      return `<tr><td><div class="nm">${portrait(u,"s")}<span>${roricon(u)}${u.name} ${gtier(u)}${rortag(u)}<small>${ROLES[u.role]||u.role} · vs ${P.n} unités</small></span></div></td>` + cols.map(s => {
+        if (!applies(s,u)) return `<td class="na">—</td>`;
+        const p = pct(s, u, P.st[s.k]); const rank = P.st[s.k].length - upper(P.st[s.k], s.d * s.v(u)) + 1;
+        return `<td>${f(s.v(u))}<br>${badge(p, `${s.l} : ${rank}ᵉ sur ${P.st[s.k].length}${s.d<0?" (moins = mieux)":""}`)}</td>`; }).join("") + "</tr>"; };
+    // rendu progressif (app.js, progressRows) : les premières lignes tout de suite, le reste par lots, colonnes figées après le premier lot
+    $b("#btab").innerHTML = `<table><tr><th>Unité (${rows.length})</th>${cols.map(s => `<th data-k="${s.k}" title="${s.g}">${s.l}${s.k===sortK?(sortD>0?" ▲":" ▼"):""}</th>`).join("")}</tr>` + rows.slice(0, ROW_FIRST).map(rowHtml).join("") + "</table>";
+    progressRows($b("#btab"), rows, rowHtml, true, "browse");
   }
   document.querySelector('[data-tab=browse]').addEventListener("click", () => { copyFac(fsel2, fs); h2.checked = h1.checked; $b("#bq").value = q1.value; render(true); });
   window.TWW3Stats = {ST, applies, stats, pct, upper}; // partagé avec la fiche d'unité (rang Top / Bottom % de chaque stat)

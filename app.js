@@ -194,20 +194,21 @@ function roleChips(list,sel,cnt){
  return `<button data-r="" class="${sel.size?"":"on"}">${roleIc("")}<span>Toutes</span> <small>(${cnt(null)})</small></button>`+list.map(r=>{const n=cnt(r),on=sel.has(r);
   return `<button data-r="${r}" class="${on?"on":""}" ${!n&&!on?"disabled":""}>${roleIc(r)}<span>${ROLES[r]||r}</span> <small>(${n})</small></button>`;}).join("");
 }
-const TIER_FIRST=36, TIER_CHUNK=90, ROW_FIRST=60, ROW_CHUNK=120; let TIER_TOK=0;   // rendu progressif de la tier list, du tableau et de la matrice (voir render)
+const TIER_FIRST=36, TIER_CHUNK=90, ROW_FIRST=60, ROW_CHUNK=120; const TOK={tier:0,browse:0};   // jetons d'annulation (un par liste : tier list / tableaux de l'onglet « Unités par faction »)
+// rendu progressif de la tier list, du tableau et de la matrice (voir render)
 /* Rendu PROGRESSIF des lignes d'un tableau (1 100 lignes en « Toutes les factions » : ≈ 1,3 s de mise en page et de peinture d'un coup) : les ROW_FIRST premières lignes sont déjà dans le <table>,
-   le reste arrive par lots de ROW_CHUNK par image ; un nouveau rendu annule les lots restants (TIER_TOK). freeze : après le premier lot, les largeurs de colonnes sont figées (table-layout: fixed) pour que
+   le reste arrive par lots de ROW_CHUNK par image ; un nouveau rendu annule les lots restants (TOK). freeze : après le premier lot, les largeurs de colonnes sont figées (table-layout: fixed) pour que
    les lignes suivantes ne fassent plus recalculer toutes les colonnes. */
-function progressRows(host,items,rowFn,freeze){
- const tb=host.querySelector("table"), tok=TIER_TOK; let p=ROW_FIRST; if(!tb||p>=items.length) return;
+function progressRows(host,items,rowFn,freeze,key="tier"){
+ const tb=host.querySelector("table"), tok=TOK[key]; let p=ROW_FIRST; if(!tb||p>=items.length) return;
  if(freeze){ const hs=[...tb.rows[0].cells], w=hs.map(c=>c.getBoundingClientRect().width), tw=tb.getBoundingClientRect().width;
   tb.style.tableLayout="fixed"; if(tw>host.clientWidth+1) tb.style.width=tw+"px"; hs.forEach((c,i)=>{c.style.width=(w[i]/tw*100).toFixed(3)+"%";}); }   // colonnes en % : le tableau reste adaptable à la fenêtre
  const body=tb.tBodies[0];
- const pump=()=>{ if(tok!==TIER_TOK) return; const e=Math.min(items.length,p+ROW_CHUNK); body.insertAdjacentHTML("beforeend",items.slice(p,e).map(rowFn).join("")); p=e; if(p<items.length) requestAnimationFrame(pump); };
+ const pump=()=>{ if(tok!==TOK[key]) return; const e=Math.min(items.length,p+ROW_CHUNK); body.insertAdjacentHTML("beforeend",items.slice(p,e).map(rowFn).join("")); p=e; if(p<items.length) requestAnimationFrame(pump); };
  requestAnimationFrame(pump);
 }
 function render(){
- ++TIER_TOK; syncView();
+ ++TOK.tier; syncView();
  // Seigneurs et héros : exclus de « Toutes » sauf si la case est cochée, mais toujours accessibles (et comptés) via leurs pastilles « Seigneurs » / « Héros »
  const incl=$("#heroes").checked, LH=x=>x.u.role==="lord"||x.u.role==="hero", shown=x=>role.size?role.has(x.u.role):(incl||!LH(x));
  const wantLH=incl||role.has("lord")||role.has("hero"), q=$("#q").value.toLowerCase();
@@ -235,8 +236,8 @@ function render(){
   let left=TIER_FIRST;
   $("#tiers").innerHTML=tcap+rows.map(r=>{const n=Math.min(r.l.length,left); left-=n; r.p=n;
    return `<div class="row"><div class="lab" style="background:var(${col[r.t]})">${r.t}</div><div class="cards">${r.l.slice(0,n).map(card).join("")}</div></div>`}).join("");
-  const tok=TIER_TOK, els=$("#tiers").querySelectorAll(".row .cards"); let ri=0;
-  const pump=()=>{ if(tok!==TIER_TOK) return;
+  const tok=TOK.tier, els=$("#tiers").querySelectorAll(".row .cards"); let ri=0;
+  const pump=()=>{ if(tok!==TOK.tier) return;
    for(let n=0;n<TIER_CHUNK&&ri<rows.length;){const r=rows[ri]; if(r.p>=r.l.length){ri++;continue;}
     const e=Math.min(r.l.length,r.p+TIER_CHUNK-n); els[ri].insertAdjacentHTML("beforeend",r.l.slice(r.p,e).map(card).join("")); n+=e-r.p; r.p=e;}
    if(ri<rows.length) requestAnimationFrame(pump); };
