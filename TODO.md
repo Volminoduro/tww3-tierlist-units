@@ -40,6 +40,8 @@ Chantiers décidés, pas encore commencés. Les notes ci-dessous viennent de l'e
 
 ## 2. Tier list des duels de compositions (par coût ou non)
 
+**État : première version faite** (onglet « Compositions », `comps.js` + `compworker.js`, voir README « Classement de compositions ») : recherche évolutionnaire dans le navigateur, note = marge moyenne contre 25 armées de référence (une par race, gabarit par rôles), meilleure composition par style (mêlée / équilibrée / tir), budget au choix ou sans budget, résultat mémorisé. **Reste** : seigneur et héros dans la composition (point 4) ; adversaires plus réalistes (hall of fame des meilleures compositions de chaque race, co-évolution) ; précalcul des K meilleures par faction (`data/comps.js`) si le calcul à la volée s'avère trop lent ; afficher les limites du modèle de combat (flanquement, ciblage, terrain) dans l'onglet Méthode ; ouvrir une composition dans l'onglet Combat.
+
 **But** : classer des **compositions d'armée** (≤ 20 unités, protection de l'arrière, budget de recrutement ou sans budget), pas seulement des unités. À faire après le point 1 si la composition inclut un seigneur à un niveau donné.
 
 **Contrainte centrale** : ne pas énumérer toutes les compositions faisables (explosion combinatoire, et poids des données). Pistes à étudier :
