@@ -472,3 +472,8 @@ aside details.adv[open]>summary{border-bottom:1px solid var(--gold3)}aside detai
 #techdlg .tt-n.tex{filter:saturate(.6)}#techdlg .tt-n.tex .tt-lock{filter:drop-shadow(0 0 4px #b46bff) drop-shadow(0 2px 2px #000)}
 #techdlg .ttx{display:flex;flex-direction:column;gap:1px;font-size:12px;margin-bottom:6px;padding:5px 7px;border:1px solid #6b4a9a;background:#2a1a3a99}
 #techdlg .ttx b{font:700 11px var(--serif);letter-spacing:.08em;text-transform:uppercase;color:#cdb0ff}#techdlg .ttx span{color:#e7dcff}#techdlg .ttx small{color:#b8a8d8;font-size:11px}
+/* Bandeau de titre : les extrémités ornées (crânes) font ~150 px de chaque côté à 52 px de haut (panel_title_large 769×69, tranches de 230) :
+   le bandeau prend la largeur de son texte + ces marges, sans jamais passer sous les ornements */
+#techdlg .tt-head{width:max-content;min-width:min(520px,92%);max-width:calc(100% - 110px);padding:0 182px;box-sizing:border-box;border-image-width:0 173px 0 173px}
+#techdlg .tt-head h2{min-width:0}
+@media(max-width:700px){#techdlg .tt-head{width:auto;min-width:0;max-width:none;margin-left:8px;margin-right:48px;padding:0 92px;border-image-width:0 90px 0 90px}#techdlg .tt-head h2{font-size:12px;letter-spacing:.06em}}
