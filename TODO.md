@@ -136,7 +136,7 @@ Chantiers décidés, pas encore commencés. Les notes ci-dessous viennent de l'e
 
 ## Autres pistes déjà évoquées
 
-- **Duels recalculés** : seulement quand une faction affichée a des réglages (seigneur choisi, niveau > 1, compétences à la main, technologies, héros réglés) ; le seigneur de départ au niveau 1 s'applique aux stats mais pas aux duels (précalculés sans seigneur).
+- **Duels recalculés** : seulement quand une faction affichée a des réglages (seigneur choisi, niveau > 1, compétences à la main, technologies, héros réglés) ; le seigneur de départ au niveau 1 s'applique aux stats mais pas aux duels (précalculés sans seigneur). Recalcul **incrémental** : on part du dernier calcul (en mémoire, par mode) et seules les paires d'une unité dont les stats ou les effets conditionnels ont changé sont rejouées (ex. une technologie qui touche 2 unités : 4 653 duels en 3 s au lieu de 313 699 en 38 s). Après un rafraîchissement, le premier calcul repart du précalcul.
 
 - Onglet « Combat d'armées » : retravailler la hiérarchie d'affichage comme pour le tier list.
 - Portraits : 18 seigneurs/héros n'ont toujours pas d'image (Hérauts de Slaanesh Ombres/Slaanesh, Valkia, Festus, Azrik, Kihar, Throgg…) : leur carte de jeu est un « placeholder » (pas d'image dans `ui/units/icons`) ou leur DLC n'est pas installé. 25 variantes réutilisent le portrait du même personnage (`ICON_ALIAS`, `icons.js`).

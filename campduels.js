@@ -6,6 +6,15 @@
    l'est quand on bascule « Avec coût / Sans coût ». Marges de la matrice quantifiées à 1/127 : écart ≤ 0,004 sur les paires non rejouées. */
 const CampDuels = (() => {
   const matrices = {}, CACHE = new Map(); let running = false, ctl = null, timer = null;
+  /* Dernier calcul par mode (en mémoire) : matrice complète + empreinte de chaque unité (stats et effets conditionnels qui la touchent). Le calcul suivant part de
+     cette matrice et ne rejoue que les paires dont une unité a changé depuis : une technologie qui ne touche que les Zombies ne rejoue que les duels des Zombies. */
+  const LAST = {};
+  const condKey = (prof, u) => prof.cond.filter(e => e.c && !e.c.includes("?") && (e.units == null || (e.units === "lord" ? u.id === prof.lord : (e.units instanceof Set ? e.units.has(u.id) : e.units.includes(u.id)))))
+    .map(e => e.stat + ":" + e.v + ":" + (e.pct ? "%" : "") + ":" + e.c.join(",")).sort().join(";");
+  const statKey = s => [s.ma, s.md, s.armour, s.ld, s.charge, s.speed, s.hp, JSON.stringify(s.melee), JSON.stringify(s.ranged), s.vig || 0, !!s.pvx].join("|");
+  /* Empreinte d'une unité dans le calcul en cours ; base = celle qu'elle a dans le précalcul (stats d'origine u._b, sans effet conditionnel) */
+  const unitKey = (prof, u) => statKey(u) + "#" + ((u.factions || []).includes(prof.fac) || u.id === prof.lord ? condKey(prof, u) : "");
+  const baseKey = u => { const b = u._b; return b ? statKey({ma: b.ma, md: b.md, armour: b.armour, ld: b.ld, charge: b.charge, speed: b.speed, hp: b.hp, melee: b.m, ranged: b.r, vig: 0, pvx: false}) + "#" : ""; };
   /* Cache persistant (IndexedDB) : les duels recalculés survivent au rafraîchissement. Clé = signature des réglages + mode + version du site
      (hachages ?v= de tous les scripts, dont les données) : une mise à jour du site ou des données invalide tout. 12 résultats au plus. */
   /* Empreinte (?v=, posée par tools/cache_bust.py) d'un fichier chargé par la page (script ou <link>, dont duelworker.js) */
@@ -39,15 +48,18 @@ const CampDuels = (() => {
       const DU0 = window.TWW3_DUELS; if (!DU0 || !DU0.matrix) throw new Error("matrice des duels absente (relancer tools/build_duels.js)");
       const units = D.units.filter(u => u.cost > 0 && u.men > 0 && u.hp > 0), n = units.length;
       if (n !== DU0.matrix.n || units.some((u, i) => u.id !== DU0.matrix.ids[i])) throw new Error("les unités ont changé depuis le précalcul : relancer tools/build_duels.js");
-      progress("Téléchargement de la matrice des duels…");
-      const M = (await loadMatrix(DU0, mode)).slice(); if (ctl.cancelled) throw new Error("annulé");   // copie : la matrice précalculée reste intacte
       const FX = window.TWW3_EFFECTS || {lords: {}}, lord = FX.lords[PROFILE.st], lordUnit = lord ? lord.unit : null;
       const prof = PROFILE.on ? {fac: PROFILE.fac, lord: lordUnit, cond: ((lord && lord.effects) || []).filter(e => e.cond).concat(PROFILE.condEff || [])} : {fac: null, lord: null, cond: []};
-      // paires à rejouer : celles d'une unité aux stats modifiées (campagne ou technologies de la faction affichée, u._pm) ou de la faction de la campagne (effets conditionnels)
-      const touched = units.map(u => !!u._pm || (PROFILE.on && ((u.factions || []).includes(PROFILE.fac) || u.id === lordUnit)));
+      // point de départ : le dernier calcul de ce mode s'il existe (mêmes unités), sinon la matrice précalculée ; copie dans les deux cas
+      const prev = LAST[mode] && LAST[mode].ids === DU0.matrix.ids ? LAST[mode] : null;
+      if (!prev) progress("Téléchargement de la matrice des duels…");
+      const M = prev ? prev.M.slice() : (await loadMatrix(DU0, mode)).slice(); if (ctl.cancelled) throw new Error("annulé");
+      // paires à rejouer : celles d'une unité dont les stats ou les effets conditionnels diffèrent du point de départ
+      const K = units.map(u => unitKey(prof, u)), K0 = prev ? prev.K : units.map(baseKey);
+      const touched = units.map((u, i) => K[i] !== K0[i]);
       const pairs = []; for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) if ((touched[i] || touched[j]) && !Number.isNaN(M[i * n + j])) pairs.push(i, j);
       const total = pairs.length / 2, W = Math.max(1, Math.min(navigator.hardwareConcurrency || 4, 8)), CH = 3000;
-      progress(`${total.toLocaleString("fr-FR")} duels à rejouer (les autres viennent de la matrice) sur ${W} thread${W > 1 ? "s" : ""}…`);
+      progress(`${total.toLocaleString("fr-FR")} duels à rejouer (${touched.filter(Boolean).length} unité${touched.filter(Boolean).length > 1 ? "s" : ""} modifiée${touched.filter(Boolean).length > 1 ? "s" : ""} depuis ${prev ? "le dernier calcul" : "le précalcul"}) sur ${W} thread${W > 1 ? "s" : ""}…`);
       let next = 0, done = 0; const t0 = Date.now(), workers = [];
       await new Promise((resolve, reject) => {
         let alive = W; ctl.stop = () => { workers.forEach(x => x.terminate()); reject(new Error("annulé")); };
@@ -72,6 +84,7 @@ const CampDuels = (() => {
       if (ctl.cancelled) throw new Error("annulé");
       progress("Calcul du classement…"); await new Promise(r => setTimeout(r, 20));
       let skipped = 0; for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) if (Number.isNaN(M[i * n + j])) skipped++;
+      LAST[mode] = {ids: DU0.matrix.ids, M, K};                              // pour le prochain réglage : on repartira d'ici
       const DC = DuelCalc.make(window.TWW3Sim, units), out = DC.aggregate(mode, M, skipped);
       return {units: out.units, pairs: total, secs: Math.round((Date.now() - t0) / 1000)};
     } finally { running = false; }
