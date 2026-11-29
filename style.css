@@ -394,3 +394,5 @@ aside details.adv[open]>summary{border-bottom:1px solid var(--gold3)}aside detai
 #detail .sh b{display:flex;align-items:center}#detail .bt .dl{display:inline-block;margin:2px 0 0}
 
 #detail .pasl{margin:4px 0 0;padding-left:16px;font-size:12px}#detail .pasl li{margin:2px 0}#detail .pasl small{display:block;color:var(--m)}
+
+.techsel{display:flex;gap:4px;flex-wrap:wrap;margin:4px 0}.techsel button.on{border-color:var(--gold);color:var(--gold2)}.techtier{display:block;margin:4px 0}.techtier input{width:100%}.techlist ul{max-height:220px;overflow:auto}

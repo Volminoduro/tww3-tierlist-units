@@ -28,9 +28,10 @@ if "--loc-fr" in sys.argv:
                 for k_, t_ in C.read_loc_binary(path): loc_fr[k_] = t_
     print("localisation française :", len(loc_fr), "entrées")
 eff = build_effects(T, D["units"], loc, D["facInfo"], loc_fr)
-skills = {"sets": eff.pop("skillSets"), "lords": eff.pop("skills")}
+skills = {"sets": eff.pop("skillSets"), "lords": eff.pop("skills"), "techs": eff.pop("techs")}
 if "--effects" in sys.argv: open(os.path.join(root, "data", "effects.js"), "w", encoding="utf-8").write("window.TWW3_EFFECTS=" + json.dumps(eff, ensure_ascii=False) + ";")   # régénère aussi effects.js (leaders, lords)
 old = json.loads(open(os.path.join(root, "data", "effects.js"), encoding="utf-8").read().split("=", 1)[1].rstrip(";\n"))
 print("seigneurs : nouveau", len(eff["lords"]), "ancien", len(old["lords"]), "| identiques :", sorted(eff["lords"]) == sorted(old["lords"]))
 open(os.path.join(root, "data", "skills.js"), "w", encoding="utf-8").write("window.TWW3_SKILLS=" + json.dumps(skills, ensure_ascii=False, separators=(",", ":")) + ";")
+print("technologies :", len(skills["techs"]), "arbres,", sum(len(v["n"]) for v in skills["techs"].values()), "nœuds dont", sum(1 for v in skills["techs"].values() for x in v["n"] if x["e"]), "avec effets de stats")
 print("skills.js :", len(skills["lords"]), "seigneurs avec arbre,", sum(len(v) for v in skills["lords"].values()), "compétences,", len(skills["sets"]), "listes d'unités")

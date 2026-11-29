@@ -58,7 +58,7 @@ const CampDuels = (() => {
     } finally { running = false; }
   }
   /* Signature de ce qui change les duels : faction, seigneur, compétences, nombre d'unités modifiées, effets conditionnels. */
-  const sig = () => [PROFILE.fac, PROFILE.st, (PROFILE.alloc || []).map(x => x.i + ":" + x.lv).join(","), PROFILE.n, (PROFILE.condEff || []).length].join("|");
+  const sig = () => [PROFILE.fac, PROFILE.st, (PROFILE.alloc || []).map(x => x.i + ":" + x.lv).join(","), PROFILE.n, (PROFILE.condEff || []).length, PROFILE.techSig].join("|");
   const say = t => { PROFILE.duelSt = t; const el = document.querySelector(".profbar .pbst"); if (el) el.textContent = t; };
   const MODE_TXT = {cost: "à coût équivalent", count: "20 contre 20"};
   /* Duels affichés : précalculés, avec les modes déjà recalculés pour ce profil (ceux du cache) à leur place. */

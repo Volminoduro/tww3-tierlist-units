@@ -181,4 +181,40 @@ def build_effects(T, units, loc, facinfo, loc_fr=None):
                              "rq": int(n.get("required_num_parents") or 0), "r": 0, "L": L})
         for t in tree: t["pa"] = [pos[p] for p in parents.get(t.pop("id"), []) if p in pos]
         if tree: skills[st] = tree
-    return {"leaders": dict(leaders), "lords": lords, "skills": skills, "skillSets": sets_}
+
+    # --- arbres technologiques (TODO.md point 3) ---
+    # technology_node_sets (par culture, ou par faction : un arbre propre à la faction REMPLACE celui de la culture) -> technology_nodes (tier, prérequis, faction_key éventuelle : nœud réservé à une faction)
+    # -> technology_effects_junction (effet, portée, valeur). Seuls les effets de stats d'unités sont gardés (même description que les compétences : stat, valeur, %, unités touchées, condition).
+    tech_eff = defaultdict(list)
+    for r in T.get("technology_effects_junction", []): tech_eff[r["technology"]].append(r)
+    tparents = defaultdict(list)
+    for r in T.get("technology_node_links", []): tparents[r["child_key"]].append(r["parent_key"])
+    tnodes = defaultdict(list)
+    for r in T.get("technology_nodes", []):
+        if r.get("technology_node_set"): tnodes[r["technology_node_set"]].append(r)
+    def tname(k, L=None):
+        L = loc if L is None else L
+        v = L.get("technologies_onscreen_name_" + k) or ""
+        for _ in range(5):
+            if not v.startswith("{{tr:"): break
+            v = L.get(v[5:-2]) or ""
+        return v or ("" if L is not loc else k)
+    techs = {}
+    for ns in T.get("technology_node_sets", []):
+        sk = ns.get("key")
+        if not sk or not tnodes.get(sk): continue
+        nl, pos = [], {}
+        for n in tnodes[sk]:
+            effs = []
+            for r in tech_eff.get(n["technology_key"], []):
+                d = describe(r["effect"], r["effect_scope"], r["value"], "")
+                if not d or not d.get("stat") or (d["cond"] and "?" in d["c"]): continue
+                u_ = d["units"]; e_ = {"s": d["stat"], "v": d["v"], "p": 1 if d["pct"] else 0, "u": sref(u_) if isinstance(u_, list) else u_}
+                if d["cond"]: e_["c"] = d["c"]
+                effs.append(e_)
+            pos[n["key"]] = len(nl)
+            nl.append({"id": n["key"], "k": n["technology_key"], "n": tname(n["technology_key"]), **({"nf": tname(n["technology_key"], loc_fr)} if loc_fr and tname(n["technology_key"], loc_fr) else {}),
+                       "t": int(n.get("tier") or 0), "rp": int(n.get("research_points_required") or 0), "rq": int(n.get("required_parents") or 0), **({"fk": n["faction_key"]} if n.get("faction_key") else {}), "e": effs})
+        for x in nl: x["pa"] = [pos[p] for p in tparents.get(x.pop("id"), []) if p in pos]
+        techs[sk] = {"f": ns.get("faction_key") or "", "c": ns.get("culture") or "", "n": nl}
+    return {"leaders": dict(leaders), "lords": lords, "skills": skills, "skillSets": sets_, "techs": techs}

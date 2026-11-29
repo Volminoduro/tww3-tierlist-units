@@ -7,7 +7,7 @@
    Combat lisent donc tous les stats modifiées, et les rangs « Top / Bottom % » se recalculent d'eux-mêmes. Seules les unités de la faction choisie sont touchées
    (un bonus « toutes les unités » ne gonfle pas les unités des autres factions). Les duels sont rejoués automatiquement pour le profil (campduels.js).
    Le Combat n'ajoute pas une seconde fois l'effet du même seigneur (u._pm = « déjà modifiée par le profil », lu par battle.js). État mémorisé (PREF « profile »). */
-const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, alloc: [], sv: null, fromSave: false, condEff: []};
+const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, alloc: [], sv: null, fromSave: false, condEff: [], tech: "auto", techTier: 3, techList: [], techSig: ""};
 (() => {
   const FX = window.TWW3_EFFECTS || {leaders: {}, lords: {}}, SK = window.TWW3_SKILLS || {lords: {}, sets: []};
   const UN = Object.fromEntries(D.units.map(u => [u.id, u]));
@@ -90,25 +90,43 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
     return tree.map((t, i) => ({i, n: (window.LANG === "en" ? t.n : (t.nf || t.n)), lv: Math.min(maxLv(t), got[t.k] || 0), max: maxLv(t), innate: t.p0 > 0})).filter(x => x.lv > 0).map(x => ({...x, effs: atLevel(tree[x.i], x.lv)}));
   }
   const usingSave = st => !!(PROFILE.fromSave && PROFILE.sv && st && PROFILE.sv.lords[st]);
-  const toEff = e => ({stat: e.s, v: e.v, pct: !!e.p, units: e.u === null ? null : e.u === "lord" ? "lord" : setOf(e.u), cond: !!e.c, c: e.c, label: "", src: "compétence"});
+  const toEff = (e, src, label) => ({stat: e.s, v: e.v, pct: !!e.p, units: e.u === null ? null : e.u === "lord" ? "lord" : setOf(e.u), cond: !!e.c, c: e.c, label: label || "", src: src || "compétence"});
+  /* ---------- Technologies (TODO point 3) : arbre de la faction (un arbre propre à la faction remplace celui de sa culture), nœuds réservés à une autre faction écartés ----------
+     Modes : « save » = technologies recherchées dans la sauvegarde importée (si c'est la même faction), « tier » = tous les nœuds jusqu'au palier choisi, « all » = tout l'arbre, « none ». « auto » = save si disponible, sinon aucune.
+     Les prérequis ne sont pas vérifiés (palier ou arbre complet : meilleur cas). Seuls les effets de stats d'unités comptent ; les effets de campagne (économie, ordre public…) sont ignorés. */
+  const TECH = SK.techs || {};
+  const techSets = f => { const own = Object.keys(TECH).filter(k => TECH[k].f === f); return own.length ? own : Object.keys(TECH).filter(k => !TECH[k].f && TECH[k].c === (D.facInfo[f] || {}).culture); };
+  const techNodes = f => techSets(f).flatMap(k => TECH[k].n.filter(n => !n.fk || n.fk === f));
+  const techMaxTier = f => Math.max(0, ...techNodes(f).map(n => n.t));
+  const techMode = () => PROFILE.tech !== "auto" ? PROFILE.tech : (PROFILE.sv && PROFILE.sv.fac === PROFILE.fac && PROFILE.sv.techs.length ? "save" : "none");
+  function techSelected() {
+    const m = techMode(), nodes = techNodes(PROFILE.fac);
+    if (m === "save") { const got = new Set((PROFILE.sv && PROFILE.sv.fac === PROFILE.fac) ? PROFILE.sv.techs : []); return nodes.filter(n => got.has(n.k)); }
+    if (m === "tier") return nodes.filter(n => n.t <= PROFILE.techTier);
+    return m === "all" ? nodes : [];
+  }
   const spent = () => PROFILE.alloc.reduce((a, x) => a + x.lv - (x.innate ? 1 : 0), 0);
   function apply() {
     const st = PROFILE.on ? stOf() : null, lord = st ? FX.lords[st] : null;
     PROFILE.alloc = !st ? [] : usingSave(st) ? fromSaveAlloc(st) : allocate(st, Math.max(0, PROFILE.level - 1));
-    const all = effOf(st).concat(PROFILE.alloc.flatMap(x => x.effs.map(toEff))), eff = all.filter(e => !e.cond);
-    PROFILE.condEff = all.filter(e => e.cond);                                     // effets conditionnels des compétences : appliqués par le Combat selon le contexte (battle.js)
+    const all = effOf(st).concat(PROFILE.alloc.flatMap(x => x.effs.map(e => toEff(e)))), eff0 = all;
+    PROFILE.techList = PROFILE.on ? techSelected().filter(n => n.e.length) : [];
+    const tEff = PROFILE.techList.flatMap(n => n.e.map(e => toEff(e, "technologie", (window.LANG === "en" ? n.n : (n.nf || n.n)))));
+    PROFILE.techSig = PROFILE.on ? techMode() + ":" + PROFILE.techList.length : "";
+    const all2 = eff0.concat(tEff), eff = all2.filter(e => !e.cond);
+    PROFILE.condEff = all2.filter(e => e.cond);                                     // effets conditionnels des compétences : appliqués par le Combat selon le contexte (battle.js)
     PROFILE.st = st; PROFILE.n = 0;
     for (const u of D.units) {
       restore(u);
-      if (!st || !eff.length || !(inFac(u, PROFILE.fac) || (lord && u.id === lord.unit))) continue;
+      if (!eff.length || !(inFac(u, PROFILE.fac) || (lord && u.id === lord.unit))) continue;
       const m = modsFor(u, lord, eff); if (Object.keys(m).length) { modify(u, m); PROFILE.n++; }
     }
   }
-  const save = () => PREF.set("profile", {on: PROFILE.on, fac: PROFILE.fac, lord: PROFILE.lord, level: PROFILE.level, sv: PROFILE.sv, fromSave: PROFILE.fromSave});
+  const save = () => PREF.set("profile", {on: PROFILE.on, fac: PROFILE.fac, lord: PROFILE.lord, level: PROFILE.level, sv: PROFILE.sv, fromSave: PROFILE.fromSave, tech: PROFILE.tech, techTier: PROFILE.techTier});
   const changed = () => { apply(); save(); drawBar(); if (typeof CampDuels !== "undefined") CampDuels.schedule(); document.dispatchEvent(new Event("rorchange")); };
 
   { const s = PREF.get("profile", null);
-    if (s && s.fac && facs.includes(s.fac)) { PROFILE.fac = s.fac; PROFILE.lord = typeof s.lord === "string" ? s.lord : "auto"; PROFILE.on = !!s.on; PROFILE.level = Math.min(50, Math.max(1, Math.round(+s.level) || 1)); if (s.sv && s.sv.lords) { PROFILE.sv = s.sv; PROFILE.fromSave = !!s.fromSave; } } }
+    if (s && s.fac && facs.includes(s.fac)) { PROFILE.fac = s.fac; PROFILE.lord = typeof s.lord === "string" ? s.lord : "auto"; PROFILE.on = !!s.on; PROFILE.level = Math.min(50, Math.max(1, Math.round(+s.level) || 1)); if (typeof s.tech === "string") PROFILE.tech = s.tech; if (+s.techTier >= 0) PROFILE.techTier = +s.techTier; if (s.sv && s.sv.lords) { PROFILE.sv = s.sv; PROFILE.fromSave = !!s.fromSave; } } }
   if (!PROFILE.fac) PROFILE.fac = facs.find(f => f === "wh_main_emp_empire") || facs[0] || null;
   if (!facs.length) { document.querySelectorAll("[data-profui]").forEach(e => e.remove()); return; }
 
@@ -135,6 +153,15 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
   const lordBtn = () => { const st = stOf(); return `${st ? lordIcon(st) : ""}<span class="pkt">${st ? esc(lordLabel(st)) + (PROFILE.lord === "auto" ? " (auto)" : "") : "Aucun seigneur"}</span>`; };
   const pkItem = (kind, v, ic, label, sel) => `<div class="pki${sel ? " sel" : ""}" data-pk-${kind}="${esc(v)}" data-q="${esc(label.toLowerCase())}">${ic}<span class="pkt">${esc(label)}</span></div>`;
   const picker = (kind, label, btn, items) => `<div class="pkw"><small>${label}</small><button type="button" class="pkb" data-pkbtn="${kind}">${btn}<i>▾</i></button><div class="pkp" hidden><input class="pkq" placeholder="Filtrer…" spellcheck="false"><div class="pkl">${items}</div></div></div>`;
+  const techBlock = () => {
+    const m = techMode(), mt = techMaxTier(PROFILE.fac), hasSave = !!(PROFILE.sv && PROFILE.sv.fac === PROFILE.fac && PROFILE.sv.techs.length), cur = PROFILE.tech === "auto" ? "auto" : PROFILE.tech;
+    const btn = (v, t, dis) => `<button type="button" data-tech="${v}" class="${(cur === v || (cur === "auto" && v === m)) ? "on" : ""}" ${dis ? "disabled" : ""}>${t}</button>`;
+    const sel = PROFILE.on ? PROFILE.techList : [], tot = techNodes(PROFILE.fac).length;
+    return `<h3>Technologies</h3><div class="techsel" role="group">${btn("none", "Aucune")}${btn("save", "Ma sauvegarde", !hasSave)}${btn("tier", "Jusqu'à un palier")}${btn("all", "Toutes")}</div>
+      ${m === "tier" ? `<label class="techtier"><span>Jusqu'au palier <b data-ttxt>${PROFILE.techTier}</b> sur ${mt}</span><input type="range" min="0" max="${mt}" value="${PROFILE.techTier}" data-techtier></label>` : ""}
+      <p class="dlcp">${tot ? `Arbre de la faction : ${tot} technologies. ` : "Pas d'arbre technologique connu pour cette faction. "}${m === "none" ? "Aucune technologie appliquée." : `${sel.length} technologie${sel.length > 1 ? "s" : ""} avec effets de stats d'unités prise${sel.length > 1 ? "s" : ""} en compte${m === "save" ? " (recherchées dans ta sauvegarde)" : m === "tier" ? " (prérequis non vérifiés)" : " (meilleur cas : tout l'arbre)"}.`}</p>
+      ${sel.length ? `<details class="techlist"><summary>Voir les technologies prises en compte</summary><ul class="proflist">${sel.map(n => `<li>${esc(window.LANG === "en" ? n.n : (n.nf || n.n))} — ${n.e.map(e => `${LAB[e.s]} ${e.v > 0 ? "+" : ""}${e.v}${e.p ? " %" : ""}${e.u === "lord" ? " (seigneur)" : ""}${e.c ? " <i>(conditionnel)</i>" : ""}`).join(", ")}</li>`).join("")}</ul></details>` : ""}`;
+  };
   const draw = () => {
     const st = stOf(), lord = st ? FX.lords[st] : null, eff = effOf(st), cond = lord ? lord.effects.filter(e => e.stat && e.cond).length : 0;
     const cults = D.cultureOrder.filter(c => byCul[c]).sort((a, b) => D.cultures[a].localeCompare(D.cultures[b], "fr"));
@@ -147,10 +174,11 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
       ${picker("lord", "Seigneur", lordBtn(), pkItem("lord", "auto", auto ? lordIcon(auto) : "", "Auto — " + (auto ? lordLabel(auto) : "aucun seigneur de départ connu"), PROFILE.lord === "auto") + pkItem("lord", "none", "", "Aucun seigneur", PROFILE.lord === "none") + lordChoices(PROFILE.fac).sort((a, b) => ((svLord(b) || {}).rank || 0) - ((svLord(a) || {}).rank || 0)).map(x => pkItem("lord", x, lordIcon(x), lordLabel(x) + (svLord(x) ? ` — niv. ${svLord(x).rank} (sauvegarde)` : ""), PROFILE.lord === x)).join(""))}</div>
       <div class="profrow"><label><span>Niveau du seigneur : <b data-lvtxt>${PROFILE.level}</b> <small>(${Math.max(0, PROFILE.level - 1)} point${PROFILE.level > 2 ? "s" : ""} de compétence${PROFILE.alloc.length ? `, ${spent()} dépensé${spent() > 1 ? "s" : ""} dans les bonus d'armée` : ""})</small></span>
         <input type="range" min="1" max="50" value="${PROFILE.level}" data-level></label><button type="button" data-lvmax>Tout au max (niveau 50)</button></div>
+      ${TECH && Object.keys(TECH).length ? techBlock() : ""}
       <h3>Effets appliqués${st ? " — " + esc(lordLabel(st)) : ""}</h3>
       <ul class="proflist">${eff.length ? eff.map(e => `<li title="${esc(e.label)} (${esc(e.src)})">${LAB[e.stat]} ${e.v > 0 ? "+" : ""}${e.v}${e.pct ? " %" : ""} — ${tgt(e)}</li>`).join("") : `<li class="none">${st ? "Aucun effet de stats par défaut (ses effets de départ sont surtout des effets de campagne)." : "Aucun seigneur : aucun effet."}</li>`}${cond ? `<li class="none">${cond} effet(s) conditionnel(s) non appliqué(s) (terrain, embuscade, race adverse…).</li>` : ""}</ul>
       ${PROFILE.alloc.length ? `<h3>${usingSave(st) ? "Compétences prises dans ta sauvegarde" : "Compétences choisies automatiquement"}</h3><ul class="proflist">${PROFILE.alloc.map(x => `<li>${esc(x.n)} <b>${x.lv}/${x.max}</b> — ${x.effs.map(e => `${LAB[e.s]} ${e.v > 0 ? "+" : ""}${e.v}${e.p ? " %" : ""}${e.u === "lord" ? " (seigneur)" : ""}${e.c ? ` <i>si ${e.c.map(g => (typeof TAG_TXT !== "undefined" && TAG_TXT[g]) || g).join(" / ")} (Combat)</i>` : ""}`).join(", ")}${x.innate ? " · innée" : ""}</li>`).join("")}</ul>` : ""}
-      <p class="dlcp">Le site dépense les points tout seul, en priorisant ce qui apporte le plus à la faction (heuristique) ; pas de choix compétence par compétence. Pas encore pris en compte : technologies et autres bonus de faction (chantiers à venir). Les duels et le classement par duels sont recalculés automatiquement pour ton profil (voir le bandeau). Dans le Combat, l'effet de ce même seigneur n'est pas compté deux fois.</p>
+      <p class="dlcp">Le site dépense les points tout seul, en priorisant ce qui apporte le plus à la faction (heuristique) ; pas de choix compétence par compétence. Les technologies de la faction sont réglables ci-dessus ; pas encore pris en compte : les autres bonus de faction (bâtiments, ressources, rituels). Les duels et le classement par duels sont recalculés automatiquement pour ton profil (voir le bandeau). Dans le Combat, l'effet de ce même seigneur n'est pas compté deux fois.</p>
       <p class="dlcp" style="margin-bottom:16px"><button type="button" data-poff2>Désactiver et revenir aux stats du jeu</button></p>`;
   };
 
@@ -205,8 +233,11 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
   dlg.addEventListener("change", e => { if (e.target.id === "profsave" && e.target.files[0]) importSave(e.target.files[0]); });
   dlg.addEventListener("input", e => { if ("level" in e.target.dataset) dlg.querySelector("[data-lvtxt]").textContent = e.target.value; });     // pendant le glissement : seulement l'affichage
   dlg.addEventListener("click", e => { if (e.target.closest("[data-lvmax]")) { PROFILE.level = 50; PROFILE.fromSave = false; PROFILE.on = true; changed(); draw(); } });
+  dlg.addEventListener("click", e => { const b = e.target.closest("[data-tech]"); if (b && !b.disabled) { PROFILE.tech = b.dataset.tech; PROFILE.on = true; changed(); draw(); } });
+  dlg.addEventListener("input", e => { if ("techtier" in e.target.dataset) dlg.querySelector("[data-ttxt]").textContent = e.target.value; });
   dlg.addEventListener("change", e => { const c = e.target;
-    if ("level" in c.dataset) { PROFILE.level = +c.value; PROFILE.fromSave = false; PROFILE.on = true; }
+    if ("techtier" in c.dataset) { PROFILE.techTier = +c.value; PROFILE.tech = "tier"; PROFILE.on = true; }
+    else if ("level" in c.dataset) { PROFILE.level = +c.value; PROFILE.fromSave = false; PROFILE.on = true; }
     else if ("on" in c.dataset) PROFILE.on = c.checked;
     else if ("fac" in c.dataset) { PROFILE.fac = c.value; PROFILE.lord = "auto"; PROFILE.on = true; }
     else if ("lord" in c.dataset) { PROFILE.lord = c.value; PROFILE.on = true; }

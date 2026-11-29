@@ -101,6 +101,8 @@ NEEDED = {"main_units", "land_units", "battle_entities", "melee_weapons", "missi
           # effets par défaut des seigneurs (tools/effects_extract.py)
           "agent_subtypes", "faction_starting_general_effects", "effect_bundles_to_effects_junctions", "character_skill_nodes",
           "character_skill_node_sets", "character_skill_node_set_items", "character_skill_node_links", "character_skill_level_to_effects_junctions",
+          # arbres technologiques (TODO.md point 3)
+          "technology_node_sets", "technology_nodes", "technology_node_links", "technology_effects_junction",
           "effect_bonus_value_ids_unit_sets", "unit_set_to_unit_junctions", "frontend_faction_leaders",
           # véhicules / artillerie (machines) et dégâts d'explosion des projectiles
           "battlefield_engines", "projectiles_explosions",
@@ -117,7 +119,7 @@ def load_tables(root, only_needed=False):
                 p = os.path.join(dp, fn)
                 if only_needed:
                     name = norm_table(p) if "_tables" in p.lower() else fn.lower()
-                    if not (name in NEEDED or name.startswith("land_units__") or name.startswith("factions__") or name.startswith("effects__") or name.startswith("character_skills__") or name.startswith("ownership_products__") or name.startswith("units_custom_battle_mounts__")): continue
+                    if not (name in NEEDED or name.startswith("land_units__") or name.startswith("factions__") or name.startswith("effects__") or name.startswith("character_skills__") or name.startswith("technologies__") or name.startswith("ownership_products__") or name.startswith("units_custom_battle_mounts__")): continue
                 tables[norm_table(p) if "_tables" in p.lower() else re.sub(r"\.tsv$","",fn.lower())].extend(read_tsv(p))
     return tables
 
