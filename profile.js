@@ -10,7 +10,7 @@
 const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, alloc: [], sv: null, fromSave: false, condEff: [], techList: [], techSig: ""};   // technologies : par faction (TECHST), voir plus bas
 (() => {
   const FX = window.TWW3_EFFECTS || {leaders: {}, lords: {}}, SK = window.TWW3_SKILLS || {lords: {}, sets: []};
-  const UN = Object.fromEntries(D.units.map(u => [u.id, u]));
+  const UN = UNIT_BY_ID;   // table identifiant -> unité (util.js)
   const LAB = {ma: "Attaque", md: "Défense", arm: "Armure", ld: "Moral", charge: "Charge", ws: "Force d'arme", ms: "Force de tir", spd: "Vitesse", hp: "PV", ammo: "Munitions", range: "Portée", vig: "Perte de vigueur", pv: "Vigueur parfaite"};
   const esc = htmlEsc;
   /* Valeurs d'origine de chaque unité (avant tout profil) */

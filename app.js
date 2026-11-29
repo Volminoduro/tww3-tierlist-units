@@ -90,7 +90,6 @@ function archeScores(u){
 }
 /* Résultats de duels précalculés (data/duels.js, générés par tools/build_duels.js avec le même sim.js) */
 let DU = window.TWW3_DUELS || null; const DU0 = DU; window.setDU = o => { DU = o || DU0; render(); };   // setDU(objet) : duels recalculés pour « Ma campagne » (campduels.js) ; setDU(null) : retour aux précalculés
-const UNIT_BY_ID = Object.fromEntries(D.units.map(u => [u.id, u]));
 const duelMode = () => (COSTON || !(DU && DU.modes.count)) ? "cost" : "count"; // « cost » : duels à coût de recrutement équivalent ; « count » : 20 contre 20, sans coût
 const duelOf = (u, mode) => { const m = mode || duelMode(); return DU && DU.modes[m] ? DU.modes[m][u.id] || null : null; };
 /* ---------- Duels « avec ma campagne » ----------

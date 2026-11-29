@@ -3,7 +3,7 @@
 const {SIM, isLarge, isInf, isBack} = TWW3Sim;
 const MAX_ARMY = 20; // limite du jeu : 20 unités par armée
 const clamp = (v,a,b) => Math.min(b, Math.max(a, v));
-const UNIT = Object.fromEntries(D.units.map(u => [u.id, u]));
+const UNIT = UNIT_BY_ID;   // table identifiant -> unité (util.js)
 const ARMY = {A:[], B:[]}, BON = {A:{arm:0,dmg:0,hp:0,mor:0,up:0,prot:0}, B:{arm:0,dmg:0,hp:0,mor:0,up:0,prot:0}};
 const countOf = side => ARMY[side].reduce((s,e) => s + e.count, 0);
 function capArmy(side) { // ramène l'armée à 20 unités max (réduit d'abord les plus gros effectifs, jamais sous 1)

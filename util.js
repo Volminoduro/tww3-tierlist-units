@@ -29,3 +29,6 @@ const workerUrl = (file, deps = {}) => `${file}?v=${verOf(file)}` + Object.keys(
 /* Générateur pseudo-aléatoire déterministe (mulberry32) : tirage reproductible dans [0, 1). */
 const mulberry = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 window.TWW3U = {htmlEsc, verOf, siteVer, hwThreads, workerUrl, mulberry};
+
+/* Table identifiant -> unité, une seule pour tout le site (les unités sont modifiées sur place par profile.js : la table reste valable). */
+const UNIT_BY_ID = Object.fromEntries(D.units.map(u => [u.id, u]));
