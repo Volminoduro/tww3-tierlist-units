@@ -194,18 +194,19 @@ function roleChips(list,sel,cnt){
  return `<button data-r="" class="${sel.size?"":"on"}">${roleIc("")}<span>Toutes</span> <small>(${cnt(null)})</small></button>`+list.map(r=>{const n=cnt(r),on=sel.has(r);
   return `<button data-r="${r}" class="${on?"on":""}" ${!n&&!on?"disabled":""}>${roleIc(r)}<span>${ROLES[r]||r}</span> <small>(${n})</small></button>`;}).join("");
 }
-const TIER_FIRST=36, TIER_CHUNK=90, ROW_FIRST=60, ROW_CHUNK=120; const TOK={tier:0,browse:0};   // jetons d'annulation (un par liste : tier list / tableaux de l'onglet « Unités par faction »)
+const TIER_FIRST=36, ROW_FIRST=60; const TOK={tier:0,browse:0};   // jetons d'annulation (un par liste : tier list / tableaux de l'onglet « Unités par faction »)
 // rendu progressif de la tier list, du tableau et de la matrice (voir render)
+/* Cadence : work(n) est appelé à chaque image avec un n réglé pour que chaque passe dure ≈ 16 ms (le lot s'adapte à la machine : fluide aussi sur un petit appareil) tant qu'il renvoie true ; live() == false l'arrête. */
+function pace(work,live,n=24){ const step=()=>{ if(!live()) return; const t0=performance.now(), more=work(n), dt=performance.now()-t0; n=Math.max(6,Math.min(400,Math.round(n*Math.min(2,Math.max(.5,16/Math.max(dt,.5)))))); if(more) requestAnimationFrame(step); }; requestAnimationFrame(step); }
 /* Rendu PROGRESSIF des lignes d'un tableau (1 100 lignes en « Toutes les factions » : ≈ 1,3 s de mise en page et de peinture d'un coup) : les ROW_FIRST premières lignes sont déjà dans le <table>,
-   le reste arrive par lots de ROW_CHUNK par image ; un nouveau rendu annule les lots restants (TOK). freeze : après le premier lot, les largeurs de colonnes sont figées (table-layout: fixed) pour que
+   le reste arrive par lots adaptés à la machine (pace) ; un nouveau rendu annule les lots restants (TOK). freeze : après le premier lot, les largeurs de colonnes sont figées (table-layout: fixed) pour que
    les lignes suivantes ne fassent plus recalculer toutes les colonnes. */
 function progressRows(host,items,rowFn,freeze,key="tier"){
  const tb=host.querySelector("table"), tok=TOK[key]; let p=ROW_FIRST; if(!tb||p>=items.length) return;
  if(freeze){ const hs=[...tb.rows[0].cells], w=hs.map(c=>c.getBoundingClientRect().width), tw=tb.getBoundingClientRect().width;
   tb.style.tableLayout="fixed"; if(tw>host.clientWidth+1) tb.style.width=tw+"px"; hs.forEach((c,i)=>{c.style.width=(w[i]/tw*100).toFixed(3)+"%";}); }   // colonnes en % : le tableau reste adaptable à la fenêtre
  const body=tb.tBodies[0];
- const pump=()=>{ if(tok!==TOK[key]) return; const e=Math.min(items.length,p+ROW_CHUNK); body.insertAdjacentHTML("beforeend",items.slice(p,e).map(rowFn).join("")); p=e; if(p<items.length) requestAnimationFrame(pump); };
- requestAnimationFrame(pump);
+ pace(n=>{ const e=Math.min(items.length,p+n); body.insertAdjacentHTML("beforeend",items.slice(p,e).map(rowFn).join("")); p=e; return p<items.length; },()=>tok===TOK[key]);
 }
 function render(){
  ++TOK.tier; syncView();
@@ -230,18 +231,17 @@ function render(){
   const col={S:"--S",A:"--A",B:"--B",C:"--C",D:"--D",F:"--F"};
   const tcap=`<p class="tcap">Ordre dans un tier : score décroissant, métrique « ${({value:"efficacité (puissance ÷ coût)",power:"puissance brute",duels:"résultats de duels"})[$("#metric").value]} » (score en cible, taux de victoire en duels à côté sur chaque carte). Les unités à distance sont classées entre elles (échelle de tiers à part), sur leur efficacité (Avec coût) ou leur puissance brute (Sans coût) : leurs duels contre de la mêlée ne sont pas représentatifs, le simulateur ne modélisant ni ciblage, ni couvert, ni flanquement. Les unités de mêlée pouvant tirer restent classées en mêlée.</p>`;
   /* Rendu PROGRESSIF : la liste complète (≈ 1 100 cartes, 6,5 Mo de HTML, 150 000 nœuds en « Toutes les factions ») bloquait le navigateur ≈ 1 s. Les FIRST premières cartes sont posées tout de suite,
-     le reste arrive par lots (CHUNK cartes par image) ; un nouveau rendu annule les lots restants (jeton TOK). Les cartes hors écran ne coûtent ni mise en page ni peinture (content-visibility, style.css). */
+     le reste arrive par lots adaptés à la machine (pace) ; un nouveau rendu annule les lots restants (jeton TOK). Les cartes hors écran ne coûtent ni mise en page ni peinture (content-visibility, style.css). */
   const card=x=>`<div class="card${x.u.ror?" ror":""}" tabindex="0" data-t="${x.tier}" data-id="${x.u.id}"><button type="button" class="cpin${PIN===x.u.id?" on":""}" data-pin="${x.u.id}" title="Épingler : la prochaine unité ouverte lui sera comparée">${si("pin")}</button>${portrait(x.u,"tall")}<div class="ct"><b>${x.u.name}</b><div class="tags">${rortag(x.u)}${gtier(x.u)}</div><small>${cardInfo(x)}</small>${cardStats(x)}${fn(x.u)}</div></div>`;
   const rows=TIERS.map(([t])=>({t,l:us.filter(x=>x.tier===t).sort((a,b)=>b.rk-a.rk),p:0}));
   let left=TIER_FIRST;
   $("#tiers").innerHTML=tcap+rows.map(r=>{const n=Math.min(r.l.length,left); left-=n; r.p=n;
    return `<div class="row"><div class="lab" style="background:var(${col[r.t]})">${r.t}</div><div class="cards">${r.l.slice(0,n).map(card).join("")}</div></div>`}).join("");
   const tok=TOK.tier, els=$("#tiers").querySelectorAll(".row .cards"); let ri=0;
-  const pump=()=>{ if(tok!==TOK.tier) return;
-   for(let n=0;n<TIER_CHUNK&&ri<rows.length;){const r=rows[ri]; if(r.p>=r.l.length){ri++;continue;}
-    const e=Math.min(r.l.length,r.p+TIER_CHUNK-n); els[ri].insertAdjacentHTML("beforeend",r.l.slice(r.p,e).map(card).join("")); n+=e-r.p; r.p=e;}
-   if(ri<rows.length) requestAnimationFrame(pump); };
-  if(rows.some(r=>r.p<r.l.length)) requestAnimationFrame(pump);
+  if(rows.some(r=>r.p<r.l.length)) pace(c=>{
+   for(let n=0;n<c&&ri<rows.length;){const r=rows[ri]; if(r.p>=r.l.length){ri++;continue;}
+    const e=Math.min(r.l.length,r.p+c-n); els[ri].insertAdjacentHTML("beforeend",r.l.slice(r.p,e).map(card).join("")); n+=e-r.p; r.p=e;}
+   return ri<rows.length; },()=>tok===TOK.tier);
  } else if(view==="matrix"){
   const mk=sortKey.startsWith("m:")?sortKey.slice(2):null;
   us.sort((a,b)=>((mk?a.pct[mk]-b.pct[mk]:a.rk-b.rk)||0)*sortDir);
