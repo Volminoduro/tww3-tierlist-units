@@ -194,7 +194,18 @@ function roleChips(list,sel,cnt){
  return `<button data-r="" class="${sel.size?"":"on"}">${roleIc("")}<span>Toutes</span> <small>(${cnt(null)})</small></button>`+list.map(r=>{const n=cnt(r),on=sel.has(r);
   return `<button data-r="${r}" class="${on?"on":""}" ${!n&&!on?"disabled":""}>${roleIc(r)}<span>${ROLES[r]||r}</span> <small>(${n})</small></button>`;}).join("");
 }
-const TIER_FIRST=36, TIER_CHUNK=90; let TIER_TOK=0;   // rendu progressif de la tier list (voir render)
+const TIER_FIRST=36, TIER_CHUNK=90, ROW_FIRST=60, ROW_CHUNK=120; let TIER_TOK=0;   // rendu progressif de la tier list, du tableau et de la matrice (voir render)
+/* Rendu PROGRESSIF des lignes d'un tableau (1 100 lignes en « Toutes les factions » : ≈ 1,3 s de mise en page et de peinture d'un coup) : les ROW_FIRST premières lignes sont déjà dans le <table>,
+   le reste arrive par lots de ROW_CHUNK par image ; un nouveau rendu annule les lots restants (TIER_TOK). freeze : après le premier lot, les largeurs de colonnes sont figées (table-layout: fixed) pour que
+   les lignes suivantes ne fassent plus recalculer toutes les colonnes. */
+function progressRows(host,items,rowFn,freeze){
+ const tb=host.querySelector("table"), tok=TIER_TOK; let p=ROW_FIRST; if(!tb||p>=items.length) return;
+ if(freeze){ const hs=[...tb.rows[0].cells], w=hs.map(c=>c.getBoundingClientRect().width), tw=tb.getBoundingClientRect().width;
+  tb.style.tableLayout="fixed"; if(tw>host.clientWidth+1) tb.style.width=tw+"px"; hs.forEach((c,i)=>{c.style.width=(w[i]/tw*100).toFixed(3)+"%";}); }   // colonnes en % : le tableau reste adaptable à la fenêtre
+ const body=tb.tBodies[0];
+ const pump=()=>{ if(tok!==TIER_TOK) return; const e=Math.min(items.length,p+ROW_CHUNK); body.insertAdjacentHTML("beforeend",items.slice(p,e).map(rowFn).join("")); p=e; if(p<items.length) requestAnimationFrame(pump); };
+ requestAnimationFrame(pump);
+}
 function render(){
  ++TIER_TOK; syncView();
  // Seigneurs et héros : exclus de « Toutes » sauf si la case est cochée, mais toujours accessibles (et comptés) via leurs pastilles « Seigneurs » / « Héros »
@@ -238,9 +249,11 @@ function render(){
   const cell=(x,k,mx)=>{const p=x.pct[k]; if(p<=0) return `<td class="hc z" title="Ne sait pas faire cet usage">–</td>`;
    return `<td class="hc${p===mx&&p>=60?" top":""}" style="--p:${p}%;background:hsl(${Math.round(p*1.25)},${38+Math.round(p*.2)}%,${20+Math.round(p*.2)}%)" title="Valeur brute : ${Math.round(x.arche[k])}${p===mx&&p>=60?" · meilleur usage de l'unité":""}">${p}</td>`};
   const SH=USE_SH;
+  const mrow=x=>{const mx=Math.max(...ARCHK.map(k=>x.pct[k]));return `<tr data-id="${x.u.id}"><td class="mn"><div class="mu">${portrait(x.u,"tall")}<span><b>${roricon(x.u)}${x.u.name}</b><small>${catIc(x.u)}${ROLES[x.u.role]||x.u.role} · ${Math.round(x.cost)} or</small></span></div></td><td class="mt">${tb(x.tier)}</td>${ARCHK.map(k=>cell(x,k,mx)).join("")}<td class="best" title="${ARCH[best(x)]}">${uic(best(x))}<span>${SH[best(x)]||ARCH[best(x)]}</span></td></tr>`};
   $("#matrix").innerHTML=`<table><colgroup><col class="c-n"><col class="c-t">${ARCHK.map(()=>'<col class="c-a">').join("")}<col class="c-b"></colgroup><tr><th data-k="score">Unité</th><th data-k="score">Tier</th>${ARCHK.map(k=>`<th data-k="m:${k}" title="${ARCH[k]}" style="text-align:center" aria-label="${ARCH[k]}">${uic(k)}</th>`).join("")}<th>Meilleur usage</th></tr>`+
-   us.map(x=>{const mx=Math.max(...ARCHK.map(k=>x.pct[k]));return `<tr data-id="${x.u.id}"><td class="mn"><div class="mu">${portrait(x.u,"tall")}<span><b>${roricon(x.u)}${x.u.name}</b><small>${catIc(x.u)}${ROLES[x.u.role]||x.u.role} · ${Math.round(x.cost)} or</small></span></div></td><td class="mt">${tb(x.tier)}</td>${ARCHK.map(k=>cell(x,k,mx)).join("")}<td class="best" title="${ARCH[best(x)]}">${uic(best(x))}<span>${SH[best(x)]||ARCH[best(x)]}</span></td></tr>`}).join("")+
+   us.slice(0,ROW_FIRST).map(mrow).join("")+
    `</table><p style="padding:8px;color:var(--m);font-size:12px">Chaque case = percentile (0-100) de l'unité (rapporté au coût si le mode « efficacité » est choisi) parmi les unités affichées de la faction pour cet usage. 100 = la meilleure pour ça. La mobilité est la vitesse seule, jamais rapportée au coût. Cliquer un en-tête trie.</p>`;
+  progressRows($("#matrix"),us,mrow,false);
  } else {
   /* colonnes : [libellé, valeur, rendu, icône, couleur de barre, infobulle] ; « Puissance » n'apparaît que si elle diffère du score (mode « avec coût ») */
   const same=us.every(x=>Math.abs(x.score-x.power)<1e-6);
@@ -259,7 +272,9 @@ function render(){
    if(c[0]==="Tier") return `<td class="tcell" style="background:var(--${x.tier})">${x.tier}</td>`;
    const num=typeof v==="number", fill=num&&P[i]>0?Math.max(0,Math.min(1,v/P[i])):0;
    return `<td class="${num?"num bar":""}"${num?` style="--f:${fill.toFixed(3)};--bc:${c[4]}"`:""}>${c[2]?c[2](x):f(v)}</td>`};
-  $("#table").innerHTML=`<table><tr>${cols.map(c=>`<th data-k="${c[0]}"${c[5]?` title="${c[5]}"`:""}>${c[3]?si(c[3]):""}<span>${c[0]}</span></th>`).join("")}</tr>${us.map(x=>`<tr data-id="${x.u.id}">${cols.map((c,i)=>cellT(c,x,i)).join("")}</tr>`).join("")}</table><p style="padding:8px;color:var(--m);font-size:12px">Barres : valeur ÷ P95 de la colonne parmi les unités affichées (100 % = les plus fortes), une couleur par colonne. Cliquer un en-tête trie ; cliquer dans le vide ferme la fiche.</p>`;
+  const trow=x=>`<tr data-id="${x.u.id}">${cols.map((c,i)=>cellT(c,x,i)).join("")}</tr>`;
+  $("#table").innerHTML=`<table><tr>${cols.map(c=>`<th data-k="${c[0]}"${c[5]?` title="${c[5]}"`:""}>${c[3]?si(c[3]):""}<span>${c[0]}</span></th>`).join("")}</tr>${us.slice(0,ROW_FIRST).map(trow).join("")}</table><p style="padding:8px;color:var(--m);font-size:12px">Barres : valeur ÷ P95 de la colonne parmi les unités affichées (100 % = les plus fortes), une couleur par colonne. Cliquer un en-tête trie ; cliquer dans le vide ferme la fiche.</p>`;
+  progressRows($("#table"),us,trow,true);
  }
  window._us=us; syncDetail(us); saveUI();
 }
