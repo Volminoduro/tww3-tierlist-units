@@ -12,7 +12,7 @@
    Limites : celles du simulateur (pas de flanquement, de ciblage ni de terrain), qui pèsent plus sur une armée que sur un duel ; pas de seigneur ni de héros (point 4 de TODO.md). */
 (() => {
   const $c = s => document.querySelector(s), E = s => htmlEsc(s);
-  const MAXN = 20, MAXCOPY = 8, POP = 20, GENS = 25, STALL = 6, FINAL = 16;
+  let MAXN = 20; const MAXCOPY = 8, POP = 20, GENS = 25, STALL = 6, FINAL = 16;
   const GROUPS = {front: ["inf_melee"], ranged: ["inf_ranged", "artillery", "cav_ranged"], shock: ["cav_melee", "chariot"], big: ["monster", "beast"]};
   const GSHARE = {front: 0.35, ranged: 0.25, shock: 0.15, big: 0.25};      // parts du budget des armées de référence
   const grp = u => Object.keys(GROUPS).find(g => GROUPS[g].includes(u.role));
@@ -25,26 +25,32 @@
   const tab = document.createElement("section"); tab.id = "tab-comps"; tab.hidden = true;
   tab.innerHTML = `<div class="cp-ctl"><select id="cpfac"></select>
       <label class="cp-l"><span>Budget</span><select id="cpbud"><option value="0">Sans budget (20 unités)</option>${[6000, 8000, 10000, 12000, 15000, 20000].map(v => `<option value="${v}">${v.toLocaleString("fr-FR")} or</option>`).join("")}</select></label>
+      <label class="cp-l"><span>Seigneur</span><select id="cplord"><option value="none">Sans seigneur</option><option value="max">Niveau 50, compétences au mieux (sans technologies)</option><option value="mine">Mes réglages de la faction (seigneur, niveau, technologies)</option></select></label>
       <button type="button" id="cpgo" class="cp-go">Chercher les meilleures compositions</button><span id="cpst" class="cp-st"></span></div>
-    <p class="cp-how">Recherche guidée (algorithme évolutionnaire) parmi les unités de la faction, sans seigneur ni héros. Chaque composition est jouée en <b>bataille complète</b> (même simulateur que « Combat d'armées » ; pendant la recherche les deux camps chargent, puis les meilleures sont rejouées avec la stratégie automatique des deux camps) contre <b>25 armées de référence</b>, une par race, construites à partir des meilleures unités de chaque race. Note = marge moyenne (part du coût encore en vie, la sienne moins celle de l'adversaire). Le simulateur n'a ni flanquement, ni ciblage, ni terrain : c'est un classement indicatif, à tester en jeu.</p>
+    <p class="cp-how">Recherche guidée (algorithme évolutionnaire) parmi les unités de la faction (sans héros). <b>Avec seigneur</b> : il occupe une des 20 places, son coût entre dans le budget, il combat, et ses compétences s'appliquent à ses unités ; chaque armée de référence a alors son seigneur de départ, au même niveau. Chaque composition est jouée en <b>bataille complète</b> (même simulateur que « Combat d'armées » ; pendant la recherche les deux camps chargent, puis les meilleures sont rejouées avec la stratégie automatique des deux camps) contre <b>25 armées de référence</b>, une par race, construites à partir des meilleures unités de chaque race. Note = marge moyenne (part du coût encore en vie, la sienne moins celle de l'adversaire). Le simulateur n'a ni flanquement, ni ciblage, ni terrain : c'est un classement indicatif, à tester en jeu.</p>
     <div id="cpres"></div>`;
   $c("#tab-method").before(tab);
   const nb = document.createElement("button"); nb.dataset.tab = "comps"; nb.textContent = "Compositions";
   $c('#nav [data-tab="method"]').before(nb);
   nb.onclick = () => { PREF.set("tab", "comps"); document.querySelectorAll("#nav button").forEach(x => x.classList.toggle("on", x === nb));
     document.querySelectorAll("[id^=tab-]").forEach(e => e.hidden = e.id !== "tab-comps"); $c("#detail").hidden = true; show(); };
-  const facEl = $c("#cpfac"), budEl = $c("#cpbud"), goEl = $c("#cpgo"), stEl = $c("#cpst"), resEl = $c("#cpres");
+  const facEl = $c("#cpfac"), budEl = $c("#cpbud"), lordEl = $c("#cplord"), goEl = $c("#cpgo"), stEl = $c("#cpst"), resEl = $c("#cpres");
   const f0 = PREF.get("cp.fac", $c("#faction").value);
   initPicker(facEl, okFacKey(f0) && f0 !== ALL && !isMulti(f0) ? f0 : $c("#faction").value);
-  budEl.value = String(PREF.get("cp.bud", 10000));
-  const key = () => `${facEl.value}|${budEl.value}|${RORX.off ? 1 : 0}`;
+  budEl.value = String(PREF.get("cp.bud", 10000)); lordEl.value = PREF.get("cp.lord", "max");
+  const ownFac = fk => isRace(fk) ? mainFacOf(fk.slice(RACE.length)) : fk;
+  /* Clé du résultat mémorisé ; avec « mes réglages », la signature du seigneur (sous-type, niveau, compétences, technologies) en fait partie */
+  const key = () => { const fk = facEl.value, lm = lordEl.value;
+    return `${fk}|${budEl.value}|${RORX.off ? 1 : 0}|${lm}${lm === "mine" && fk !== ALL && !isMulti(fk) ? ":" + window.ArmyFX(ownFac(fk), "mine").sig : ""}`; };
   facEl.addEventListener("change", () => { PREF.set("cp.fac", facEl.value); stop(); show(); });
   budEl.addEventListener("change", () => { PREF.set("cp.bud", +budEl.value); stop(); show(); });
+  lordEl.addEventListener("change", () => { PREF.set("cp.lord", lordEl.value); stop(); show(); });
   document.addEventListener("rorchange", () => { stop(); show(); });
 
   /* ---------- Données ---------- */
   const modeOf = B => B ? "cost" : "count";
   const wrOf = (u, B) => { const d = window.TWW3_DUELS && window.TWW3_DUELS.modes[modeOf(B)]; return (d && d[u.id] && d[u.id].wr) || 0.2; };
+  const MAXARMY = 20;
   const capOf = u => u.ror ? 1 : MAXCOPY;                                  // un bataillon de renom n'existe qu'en un exemplaire par armée
   const usable = u => u.role !== "lord" && u.role !== "hero" && u.cost > 0 && u.men > 0 && u.hp > 0;
   const costOf = (c, U) => c.reduce((a, [i, n]) => a + U[i].cost * n, 0), countOf = c => c.reduce((a, [, n]) => a + n, 0);
@@ -88,11 +94,11 @@
   /* ---------- Workers ---------- */
   let ctl = null;
   function stop() { if (ctl) { ctl.cancelled = true; ctl.workers.forEach(w => w.terminate()); ctl = null; } goEl.textContent = "Chercher les meilleures compositions"; }
-  function pool(U, panel) {
+  function pool(U, panel, lordA) {
     const W = Math.max(1, Math.min(navigator.hardwareConcurrency || 4, 8)), workers = [], ready = [];
     for (let k = 0; k < W; k++) { const w = new Worker(`compworker.js?v=${verOf("compworker.js")}&sim=${verOf("sim.js")}`); workers.push(w);
       ready.push(new Promise((res, rej) => { w.onmessage = e => { if (e.data.type === "ready") res(); }; w.onerror = e => rej(new Error(e.message || "erreur du worker")); }));
-      w.postMessage({type: "init", units: U, panel}); }
+      w.postMessage({type: "init", units: U, panel, lordA}); }
     let id = 0;
     /* Évalue une liste de compositions : renvoie pour chacune les marges contre chaque armée du panel */
     const evalAll = async (comps, auto) => { await Promise.all(ready); const P = panel.length, out = new Array(comps.length), per = Math.ceil(comps.length / W);
@@ -108,17 +114,26 @@
     stop();
     const fk = facEl.value, B = +budEl.value;
     if (fk === ALL || isMulti(fk)) { stEl.textContent = "Choisis une faction ou une race."; return; }
-    const units = D.units.filter(usable), idx = new Map(units.map((u, i) => [u.id, i]));
-    const U = units.map(u => ({...u, _wr: wrOf(u, B)}));
-    const cand = units.filter(u => inScope(u, fk)).map(u => idx.get(u.id));
-    if (!cand.length) { stEl.textContent = "Aucune unité disponible avec tes filtres."; return; }
-    /* Panel : une armée de référence par race (unités de toute la race, mêmes filtres) */
+    /* Tables d'unités envoyées aux workers (UW) : copies aux stats d'origine, modifiées par le seigneur de chaque camp (ArmyFX, profile.js) ; une même unité
+       peut donc y figurer deux fois (dans la composition avec les bonus de son seigneur, dans une armée de référence avec ceux d'un autre). UL : mêmes copies + _wr. */
+    const lm = lordEl.value, FX0 = window.ArmyFX(null, "none"), own = window.ArmyFX(ownFac(fk), lm), UW = [], UL = [];
+    const add = (c, wr) => { UW.push(c); UL.push({...c, _wr: wr}); return UW.length - 1; };
+    const withLord = lm !== "none" && !!own.lord;
+    MAXN = withLord ? MAXARMY - 1 : MAXARMY;
+    const candL = D.units.filter(u => usable(u) && inScope(u, fk)).map(u => add(own.copy(u, true), wrOf(u, B)));
+    if (!candL.length) { stEl.textContent = "Aucune unité disponible avec tes filtres."; return; }
+    const lordA = withLord ? add(own.lord, 0) : -1, lordCost = withLord ? own.lord.cost : 0;
+    const Bc = B ? Math.max(0, B - lordCost) : 0;                                   // budget des unités (le seigneur est payé d'abord)
+    /* Panel : une armée de référence par race (unités de toute la race, mêmes filtres), avec son seigneur de départ au niveau du nôtre si le nôtre combat */
     const cults = [...D.cultureOrder].filter(c => D.units.some(u => usable(u) && inScope(u, RACE + c)));
-    const panel = cults.map(c => reference(units.filter(u => inScope(u, RACE + c)).map(u => idx.get(u.id)), U, B));
-    // Unités envoyées aux workers : seulement celles qui servent (candidates + panel), réindexées
-    const need = [...new Set(cand.concat(panel.flat().map(([i]) => i)))], re = new Map(need.map((i, k) => [i, k]));
-    const UW = need.map(i => units[i]), UL = need.map(i => U[i]), candL = cand.map(i => re.get(i)), panelL = panel.map(c => c.map(([i, n]) => [re.get(i), n]));
-    const my = ctl = {cancelled: false, workers: []}, P0 = pool(UW, panelL); my.workers = P0.workers;
+    const panelL = cults.map(c => {
+      const fx = withLord ? window.ArmyFX(mainFacOf(c), "start", own.level) : FX0, lu = fx.lord;
+      const rs = D.units.filter(u => usable(u) && inScope(u, RACE + c)), rU = rs.map(u => ({...fx.copy(u, true), _wr: wrOf(u, B)}));
+      const keep = MAXN; MAXN = lu ? MAXARMY - 1 : MAXARMY;
+      const ref = reference(rU.map((_, i) => i), rU, B ? Math.max(0, B - (lu ? lu.cost : 0)) : 0); MAXN = keep;
+      return (lu ? [[add(lu, 0), 1]] : []).concat(ref.map(([i, n]) => [add(rU[i], rU[i]._wr), n]));
+    });
+    const my = ctl = {cancelled: false, workers: []}, P0 = pool(UW, panelL, lordA); my.workers = P0.workers;
     goEl.textContent = "Arrêter"; const t0 = Date.now(), rnd = mulberry(Date.now() & 0xffff);
     const seen = new Map();   // clé -> {c, m (marges), s (note)}
     const score = async cs => { const todo = []; const ks = new Set();
@@ -128,27 +143,27 @@
       return cs.map(c => seen.get(ckey(c))); };
     const randomComp = () => { const ws = Object.keys(GROUPS).map(() => rnd() + 0.05), sw = ws.reduce((a, b) => a + b, 0);
       let c = []; Object.keys(GROUPS).forEach((g, k) => { const cg = candL.filter(i => grp(UL[i]) === g); if (!cg.length) return;
-        const sub = fill([], cg, UL, B ? B * ws[k] / sw : 0, rnd, 2); c = c.concat(B ? sub : sub.slice(0, Math.max(1, Math.round(MAXN * ws[k] / sw)))); });
-      return fill(trim(canon(c), UL, B, rnd), candL, UL, B, rnd, 2); };
+        const sub = fill([], cg, UL, Bc ? Bc * ws[k] / sw : 0, rnd, 2); c = c.concat(B ? sub : sub.slice(0, Math.max(1, Math.round(MAXN * ws[k] / sw)))); });
+      return fill(trim(canon(c), UL, Bc, rnd), candL, UL, Bc, rnd, 2); };
     const mutate = c => { const a = c.map(x => x.slice()), r = rnd();
       if (r < 0.4) { for (let k = 0, n = 1 + Math.floor(rnd() * 3); k < n && a.length; k++) { const j = Math.floor(rnd() * a.length); if (--a[j][1] <= 0) a.splice(j, 1); } }
       else if (r < 0.75 && a.length) { const j = Math.floor(rnd() * a.length), g = grp(UL[a[j][0]]), alt = candL.filter(i => grp(UL[i]) === g && i !== a[j][0]);
         if (alt.length) { const i = alt[Math.floor(rnd() * alt.length)], n = a[j][1]; a.splice(j, 1); const e = a.find(x => x[0] === i); if (e) e[1] += n; else a.push([i, n]); } }
       else { const j = Math.floor(rnd() * a.length); if (a.length) a.splice(j, 1); }
-      return fill(trim(canon(a), UL, B, rnd), candL, UL, B, rnd, 2); };
+      return fill(trim(canon(a), UL, Bc, rnd), candL, UL, Bc, rnd, 2); };
     const cross = (x, y) => { const ids = new Set([...x, ...y].map(([i]) => i)), mx = new Map(x), my2 = new Map(y), c = [];
       ids.forEach(i => { const n = rnd() < 0.5 ? mx.get(i) || 0 : my2.get(i) || 0; if (n) c.push([i, n]); });
-      return fill(trim(canon(c), UL, B, rnd), candL, UL, B, rnd, 2); };
+      return fill(trim(canon(c), UL, Bc, rnd), candL, UL, Bc, rnd, 2); };
     const say = t => { stEl.textContent = t; };
     try {
-      say(`Préparation : ${cand.length} unités candidates, ${panel.length} armées de référence, ${P0.W} thread${P0.W > 1 ? "s" : ""}…`);
-      let popc = [reference(candL, UL, B)]; while (popc.length < POP) popc.push(randomComp());
+      say(`Préparation : ${candL.length} unités candidates${withLord ? ` + ${own.name} (niveau ${own.level})` : ""}, ${panelL.length} armées de référence, ${P0.W} thread${P0.W > 1 ? "s" : ""}…`);
+      let popc = [reference(candL, UL, Bc)]; while (popc.length < POP) popc.push(randomComp());
       let pop = await score(popc), best = -Infinity, stall = 0;
       for (let g = 1; g <= GENS && stall < STALL; g++) {
         pop.sort((a, b) => b.s - a.s);
         if (pop[0].s > best + 0.002) { best = pop[0].s; stall = 0; } else stall++;
-        say(`Génération ${g} / ${GENS} · meilleure note ${fmt(pop[0].s)} · ${seen.size} compositions jouées (${(seen.size * panel.length).toLocaleString("fr-FR")} batailles) · ${Math.round((Date.now() - t0) / 1000)} s`);
-        draw(results(seen, UL, B), UW, panelL, cults, B, false);
+        say(`Génération ${g} / ${GENS} · meilleure note ${fmt(pop[0].s)} · ${seen.size} compositions jouées (${(seen.size * panelL.length).toLocaleString("fr-FR")} batailles) · ${Math.round((Date.now() - t0) / 1000)} s`);
+        draw(results(seen, UL, B), UW, panelL, cults, B, false, withLord ? {u: UW[lordA], lv: own.level} : null);
         const elite = pop.slice(0, 4), pick = () => { const a = pop[Math.floor(rnd() * pop.length)], b = pop[Math.floor(rnd() * pop.length)]; return a.s > b.s ? a : b; };
         const kids = []; while (kids.length < POP - elite.length) { const r = rnd(); kids.push(r < 0.5 ? cross(pick().c, pick().c) : r < 0.85 ? mutate(pick().c) : randomComp()); }
         pop = elite.concat(await score(kids));
@@ -161,10 +176,10 @@
       const fin = await P0.evalAll(top.map(x => x.c), true); if (my.cancelled) throw new Error("annulé");
       const seenF = new Map(top.map((x, q) => [ckey(x.c), {c: x.c, m: fin[q], s: fin[q].reduce((a, b) => a + b, 0) / fin[q].length}]));
       const res = results(seenF, UL, B), secs = Math.round((Date.now() - t0) / 1000);
-      const store = {ver: VER, secs, n: seen.size, cults, res: res.map(x => ({c: x.c.map(([i, n]) => [UW[i].id, n]), m: x.m.map(v => Math.round(v * 1000) / 1000), s: x.s, st: x.st})),
+      const store = {ver: VER, secs, n: seen.size, cults, lord: withLord ? {id: own.lord.id, lv: own.level} : null, nolord: lm !== "none" && !withLord, res: res.map(x => ({c: x.c.map(([i, n]) => [UW[i].id, n]), m: x.m.map(v => Math.round(v * 1000) / 1000), s: x.s, st: x.st})),
         panel: panelL.map(c => c.map(([i, n]) => [UW[i].id, n]))};
       PREF.set("cp:" + key(), store);
-      say(`Terminé : ${seen.size} compositions jouées (${(seen.size * panel.length).toLocaleString("fr-FR")} batailles) en ${secs} s.`);
+      say(`Terminé : ${seen.size} compositions jouées (${(seen.size * panelL.length).toLocaleString("fr-FR")} batailles) en ${secs} s.`);
       my.done = true;
     } catch (err) { if (!(err && err.message === "annulé")) { say("Échec : " + (err && err.message || err)); console.error(err); } }
     finally { if (ctl === my) { my.workers.forEach(w => w.terminate()); ctl = null; goEl.textContent = "Relancer la recherche"; if (my.done) show(); } }
@@ -180,17 +195,18 @@
   const fmt = s => (s >= 0 ? "+" : "−") + Math.abs(Math.round(s * 100));
 
   /* ---------- Affichage ---------- */
-  function draw(res, U, panel, cults, B, final) {
+  function draw(res, U, panel, cults, B, final, lord) {
     const name = c => D.cultures[c] || c;
     resEl.innerHTML = res.map((x, r) => {
-      const n = countOf(x.c), cost = costOf(x.c, U), wins = x.m.filter(v => v > 0).length;
+      const n = countOf(x.c) + (lord ? 1 : 0), cost = costOf(x.c, U) + (lord ? lord.u.cost : 0), wins = x.m.filter(v => v > 0).length;
       const rows = x.c.slice().sort((a, b) => b[1] - a[1] || (U[b[0]].cost - U[a[0]].cost)).map(([i, k]) => { const u = U[i];
         return `<div class="cp-u" data-id="${E(u.id)}">${portrait(u)}<span><b>${k} × ${roricon(u)}${E(u.name)}</b><small>${E(ROLES[u.role] || u.role)} · ${u.cost.toLocaleString("fr-FR")} or</small></span></div>`; }).join("");
+      const lrow = lord ? `<div class="cp-u cp-lord" data-id="${E(lord.u.id)}">${portrait(lord.u)}<span><b>Seigneur : ${E(lord.u.name)}</b><small>Niveau ${lord.lv} · ${lord.u.cost.toLocaleString("fr-FR")} or</small></span></div>` : "";
       const vs = cults.map((c, j) => { const v = x.m[j]; return `<span class="cp-vs ${v > 0 ? "w" : "l"}" title="${E(name(c))} : marge ${fmt(v)}">${crest(mainFacOf(c), "xs", D.cultures[c])}<i>${fmt(v)}</i></span>`; }).join("");
       const st = STYLES.find(s => s[0] === x.st);
       return `<article class="cp-card"><header><b class="cp-rank">${r + 1}</b><span class="cp-style ${x.st}">${st ? st[1] : ""}</span><span class="cp-score" title="Marge moyenne contre les ${cults.length} armées de référence (sur 100)">Note ${fmt(x.s)}</span>
         <span class="cp-meta">${wins} victoire${wins > 1 ? "s" : ""} sur ${cults.length} · ${n} unité${n > 1 ? "s" : ""} · ${cost.toLocaleString("fr-FR")} or${B ? ` sur ${B.toLocaleString("fr-FR")}` : ""}</span></header>
-        <div class="cp-units">${rows}</div><div class="cp-vsl"><small>Contre :</small>${vs}</div></article>`;
+        <div class="cp-units">${lrow}${rows}</div><div class="cp-vsl"><small>Contre :</small>${vs}</div></article>`;
     }).join("") || (final ? `<p class="cp-empty">Aucune composition trouvée.</p>` : "");
   }
   /* Résultat mémorisé pour les réglages actuels (s'il a été calculé avec les mêmes données et le même simulateur) */
@@ -201,9 +217,11 @@
       stEl.textContent = s ? "Les données ont changé depuis le dernier calcul : à relancer." : ""; goEl.textContent = "Chercher les meilleures compositions"; return; }
     const byId = new Map(D.units.map(u => [u.id, u])), ids = [...new Set(s.res.flatMap(x => x.c.map(([id]) => id)))].filter(id => byId.has(id)), re = new Map(ids.map((id, k) => [id, k]));
     const U = ids.map(id => byId.get(id)), res = s.res.filter(x => x.c.every(([id]) => re.has(id))).map(x => ({...x, c: x.c.map(([id, n]) => [re.get(id), n])}));
-    draw(res, U, null, s.cults, +budEl.value, true);
+    const lu = s.lord && byId.get(s.lord.id);
+    draw(res, U, null, s.cults, +budEl.value, true, lu ? {u: lu, lv: s.lord.lv} : null);
+    if (s.nolord) resEl.insertAdjacentHTML("afterbegin", `<p class="cp-empty">Pas de seigneur connu pour cette faction : compositions sans seigneur.</p>`);
     if (s.panel) resEl.insertAdjacentHTML("beforeend", `<details class="cp-panel"><summary>Les ${s.cults.length} armées de référence (une par race)</summary><ul>${s.cults.map((c, j) => { const a = (s.panel[j] || []).filter(([id]) => byId.has(id));
-      return `<li>${crest(mainFacOf(c), "xs", D.cultures[c])}<b>${E(D.cultures[c])}</b> : ${a.map(([id, n]) => `${n} × ${E(byId.get(id).name)}`).join(", ")}</li>`; }).join("")}</ul></details>`);
+      return `<li>${crest(mainFacOf(c), "xs", D.cultures[c])}<b>${E(D.cultures[c])}</b> : ${a.map(([id, n]) => { const u = byId.get(id); return u.role === "lord" ? `seigneur ${E(u.name)}` : `${n} × ${E(u.name)}`; }).join(", ")}</li>`; }).join("")}</ul></details>`);
     stEl.textContent = `Calcul mémorisé : ${s.n} compositions jouées en ${s.secs} s.`; goEl.textContent = "Relancer la recherche";
   }
   goEl.onclick = () => { if (ctl) { stop(); stEl.textContent = "Recherche arrêtée."; show(); } else search(); };

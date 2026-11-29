@@ -227,6 +227,24 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
   const lordEffs = f => { const st = lordOf(f); return st ? effOf(st).concat(allocList(st, lordLv(f)).flatMap(x => x.effs.map(e => toEff(e)))) : []; };
   const heroEffs = st => allocList(st, heroLv(st)).flatMap(x => x.effs.map(e => toEff(e))).filter(e => e.units === "lord");   // héros : ses propres stats seulement
   const heroOfUnit = {}; for (const [st, h] of Object.entries(HEROES)) for (const id of h.units) heroOfUnit[id] ??= st;
+  /* Onglet Compositions (comps.js, TODO point 4) : copies d'unités aux stats modifiées par le seigneur d'une faction, sans toucher D.units (ni aux réglages affichés).
+     mode "none" : stats d'origine ; "max" : seigneur choisi pour la faction (ou celui de départ) au niveau 50, points répartis automatiquement, sans technologies ;
+     "mine" : réglages de la faction (seigneur, niveau, répartition à la main, technologies) ; "start" : seigneur de DÉPART au niveau lvl, sans technologies (armées de référence).
+     Renvoie {st, name, level, sig, lord : copie de l'unité du seigneur avec ses propres effets (ou null), copy(u, force) : copie de u avec les effets d'armée
+     (u de la faction, ou force = true pour toute une race)}. Effets conditionnels (race adverse, terrain…) non appliqués, comme dans la tier list. */
+  window.ArmyFX = (f, mode, lvl) => {
+    const st = !f || mode === "none" ? null : mode === "start" ? autoLord(f) : lordOf(f);
+    const level = !st ? 0 : mode === "mine" ? lState(f).lv : mode === "max" ? 50 : (lvl || 1);
+    const lv = !st ? [] : mode === "mine" ? lordLv(f) : allocateLv(st, level - 1, f, false);
+    const tech = mode === "mine" && f ? techEffs(f) : [];
+    const eff = (st ? effOf(st).concat(allocList(st, lv).flatMap(x => x.effs.map(e => toEff(e)))) : []).concat(tech).filter(e => !e.cond);
+    const L = st ? FX.lords[st] : null;
+    const copy = (u, force) => { const c = {...u, melee: {...u.melee}, ranged: u.ranged ? {...u.ranged} : null}; restore(c);
+      if (eff.length && (force || inFac(u, f) || (L && u.id === L.unit))) { const m = modsFor(c, L, eff); if (Object.keys(m).length) modify(c, m); }
+      return c; };
+    const lu = L && UN[L.unit];
+    return {st, level, name: st ? lordLabel(st) : "", lord: lu ? copy(lu, true) : null, copy, sig: st ? st + ":" + level + ":" + lv.join("") + ":" + tech.length : "-"};
+  };
   const spent = () => { const st = PROFILE.st, tree = SK.lords[st] || []; return st ? skSpent(tree, PROFILE.lv || []) : 0; };
 
   function apply() {

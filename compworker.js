@@ -1,12 +1,13 @@
 "use strict";
 /* Web Worker de l'onglet Compositions (comps.js) : joue des batailles armée contre armée avec le même simulateur que l'onglet Combat (sim.js, resolve : stratégie automatique de chaque camp).
    Messages : {type: "init", units, panel} -> {type: "ready"} ; panel = armées de référence [[indice d'unité, nombre], …].
+   lordA : indice du seigneur ajouté à chaque composition (−1 : aucun) ; les armées du panel contiennent déjà le leur.
    {type: "eval", id, comps: [[[indice, nombre], …], …], auto} -> {type: "done", id, out: Float32Array (comps × panel : marge de la composition contre chaque armée de référence)}.
    auto : stratégie automatique de chaque camp (charge, marche, tenir, garder ses distances : jusqu'à 8 batailles) ; sinon les deux camps chargent (1 bataille, pour la recherche).
    Marge = part du coût de départ encore en vie chez la composition − la même part chez l'adversaire (entre −1 et 1 ; > 0 = victoire). */
 { const q = new URLSearchParams(self.location.search), v = k => q.get(k) ? "?v=" + q.get(k) : "";   // versions (?v=) passées par comps.js : jamais un sim.js périmé du cache
   importScripts("sim.js" + v("sim")); }
-let U = null, PANEL = null;
+let U = null, PANEL = null, LORD = -1;
 const OPTS = {dist: 400, acc: 0.4};                                    // mêmes réglages par défaut que l'onglet Combat et les duels précalculés
 const army = spec => spec.map(([i, n]) => ({u: U[i], count: n}));
 /* Protection de l'arrière « Auto » de l'onglet Combat : 80 % si au moins autant d'unités de ligne que d'unités de tir (au prorata sinon) */
@@ -14,11 +15,11 @@ const prot = a => { let f = 0, b = 0; for (const e of a) (self.TWW3Sim.isBack(e.
 const bon = p => ({arm: 0, dmg: 0, hp: 0, mor: 0, up: 0, prot: p});
 onmessage = e => {
   const m = e.data;
-  if (m.type === "init") { U = m.units; PANEL = m.panel.map(army); postMessage({type: "ready"}); }
+  if (m.type === "init") { U = m.units; LORD = m.lordA ?? -1; PANEL = m.panel.map(army); postMessage({type: "ready"}); }
   else if (m.type === "eval") {
     const P = PANEL.length, out = new Float32Array(m.comps.length * P);
     m.comps.forEach((c, k) => {
-      const A = army(c), pA = prot(A);
+      const A = army(LORD >= 0 ? [[LORD, 1]].concat(c) : c), pA = prot(A);   // seigneur de la composition (s'il combat) : toujours présent, hors recherche
       PANEL.forEach((B, j) => {
         const r = self.TWW3Sim.resolve({A, B}, {A: bon(pA), B: bon(prot(B))}, {...OPTS, hold: m.auto ? {A: "auto", B: "auto"} : {A: false, B: false}});
         out[k * P + j] = (r.tot.A ? r.sA / r.tot.A : 0) - (r.tot.B ? r.sB / r.tot.B : 0);
