@@ -178,6 +178,7 @@ def build_effects(T, units, loc, facinfo, loc_fr=None):
     for r in T.get("character_skill_nodes_skill_locks", []):
         if r.get("character_skill") and r.get("character_skill_node"): locks_of[r["character_skill"]].append((r["character_skill_node"], int(r.get("level") or 1)))
     bg_skill = {r["key"] for r in T.get("character_skills", []) if r.get("is_background_skill") == "true"}   # traits de personnalité tirés au hasard : pas achetables avec des points
+    sk_img = {r["key"]: re.sub(r"\.png$", "", r.get("image_path") or "", flags=re.I) for r in T.get("character_skills", [])}   # icône (img/skills/<i>.png, copiée par tools/skill_icons.py)
     skills = {}
     for st in list(lords) + [h for h in heroes if h not in lords]:
         tree, pos = [], {}
@@ -198,7 +199,7 @@ def build_effects(T, units, loc, facinfo, loc_fr=None):
                     if effs: L[lv] = effs
                 if not L: continue
                 pos[it] = len(tree)
-                tree.append({"id": it, "k": n["character_skill_key"], "n": nm_(n["character_skill_key"]), **({"nf": nm_(n["character_skill_key"], loc_fr)} if loc_fr and nm_(n["character_skill_key"], loc_fr) else {}), "t": int(n.get("tier") or 0), "x": int(n.get("indent") or 0), "p0": int(n.get("points_on_creation") or 0), **({"bg": 1} if n["character_skill_key"] in bg_skill else {}),
+                tree.append({"id": it, "k": n["character_skill_key"], "n": nm_(n["character_skill_key"]), **({"nf": nm_(n["character_skill_key"], loc_fr)} if loc_fr and nm_(n["character_skill_key"], loc_fr) else {}), "t": int(n.get("tier") or 0), "x": int(n.get("indent") or 0), "p0": int(n.get("points_on_creation") or 0), **({"bg": 1} if n["character_skill_key"] in bg_skill else {}), **({"i": sk_img[n["character_skill_key"]]} if sk_img.get(n["character_skill_key"]) else {}),
                              "rq": int(n.get("required_num_parents") or 0), "r": 0, "L": L})
         for t in tree:
             lk = [[pos[nd], lv] for nd, lv in locks_of.get(t["k"], []) if nd in pos and nd != t["id"]]

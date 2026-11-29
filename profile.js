@@ -469,8 +469,8 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
     const cards = show.map(i => { const t = tree[i], p = pos.get(i), mx = maxLv(t), l = lv[i] || 0, lockBy = skLockedBy(tree, lv, i);
       const st = l >= mx ? "max" : l > 0 ? "has" : lockBy >= 0 ? "ex" : skCanAdd(tree, lv, i) && used < pts ? "av" : "lk";
       const next = t.L[Math.min(mx, l + 1)] || [], eff = (l ? t.L[l] : next) || [];
-      return `<div class="sk-n ${st}" data-sk="${i}" style="left:${p.x}px;top:${p.y}px" title="${esc(skTip(t, l, lockBy >= 0 ? tree[lockBy] : null, tree))}">
-        <b>${esc(skNm(t))}</b><span class="sk-pips">${Array.from({length: mx}, (_, k) => `<i class="${k < l ? "on" : ""}"></i>`).join("")}</span>
+      return `<div class="sk-n ${st}${t.i ? " ic" : ""}" data-sk="${i}" style="left:${p.x}px;top:${p.y}px" title="${esc(skTip(t, l, lockBy >= 0 ? tree[lockBy] : null, tree))}">
+        ${t.i ? `<img class="sk-ic" src="img/skills/${encodeURIComponent(t.i)}.png" alt="" loading="lazy" onerror="this.parentNode.classList.remove('ic');this.remove()">` : ""}<b>${esc(skNm(t))}</b><span class="sk-pips">${Array.from({length: mx}, (_, k) => `<i class="${k < l ? "on" : ""}"></i>`).join("")}</span>
         <small>${esc(eff.slice(0, 2).map(statTxt).join(" · "))}</small>${l > (t.p0 > 0 ? 1 : 0) ? `<button type="button" class="sk-minus" data-skminus="${i}" title="Retirer un point">−</button>` : ""}${lockBy >= 0 ? `<img class="sk-lock" src="${TUI_IMG}skins/default/padlock.png" alt="">` : ""}</div>`; }).join("");
     const opts = isLord ? [["auto", "Auto — " + (autoLord(f) ? lordLabel(autoLord(f)) : "aucun seigneur de départ connu")], ["none", "Aucun seigneur"]].concat(lordChoices(f).map(st => [st, lordLabel(st)]))
       : heroesOf(f).map(st => [st, lordLabel(st) + (HEROST[st] ? " ★" : "")]);

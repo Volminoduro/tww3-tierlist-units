@@ -495,6 +495,9 @@ aside details.adv[open]>summary{border-bottom:1px solid var(--gold3)}aside detai
 #skilldlg svg path{fill:none;stroke:#6b5530;stroke-width:2}#skilldlg svg path.on{stroke:#c9a45a;stroke-width:3}
 #skilldlg .sk-n{position:absolute;width:200px;height:58px;box-sizing:border-box;padding:5px 26px 4px 9px;cursor:pointer;display:flex;flex-direction:column;gap:2px;overflow:hidden;
  border-style:solid;border-width:0;border-image:url(img/techui/skins/default/tech_skills_tab_active.png) 0 40 0 60 fill / 0 20px 0 30px stretch;text-shadow:0 1px 2px #000}
+#skilldlg .sk-n.ic{padding-left:52px}
+#skilldlg .sk-ic{position:absolute;left:6px;top:50%;width:42px;height:42px;margin-top:-21px;object-fit:contain;pointer-events:none}
+#skilldlg .sk-n.lk .sk-ic,#skilldlg .sk-n.ex .sk-ic{filter:grayscale(.85) brightness(.7)}
 #skilldlg .sk-n b{font:700 11.5px/1.15 var(--serif);color:#FFF8D7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #skilldlg .sk-n small{font-size:10.5px;color:#d9cfb5;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #skilldlg .sk-pips{display:flex;gap:3px}#skilldlg .sk-pips i{width:10px;height:10px;border-radius:50%;border:1px solid #c9a45a;background:#0008}#skilldlg .sk-pips i.on{background:radial-gradient(#ffe7a3,#c9962b)}
