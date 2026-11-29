@@ -399,7 +399,7 @@ aside details.adv[open]>summary{border-bottom:1px solid var(--gold3)}aside detai
 
 /* Arbre technologique interactif */
 /* ---------- Arbre technologique façon jeu (profile.js, drawTree ; images img/techui, img/tech, img/techfx ; voir ui_ref/NOTES.md) ---------- */
-#techdlg{width:min(1600px,98vw);height:min(900px,94vh);max-height:none;max-width:none;padding:0;overflow:hidden;display:none;flex-direction:column;color:#FFF8D7;background:#0b0907;border:0;
+#techdlg{width:min(1900px,99vw);height:min(1064px,98vh);max-height:none;max-width:none;padding:0;overflow:hidden;display:none;flex-direction:column;color:#FFF8D7;background:#0b0907;border:0;
  border-image:url(img/skin/panel_back_border.png) 16 / 8px / 0 stretch;box-shadow:0 10px 40px #000}
 #techdlg[open]{display:flex}#techdlg::backdrop{background:#000c}
 #techdlg>*{position:relative;z-index:1}
@@ -478,7 +478,7 @@ aside details.adv[open]>summary{border-bottom:1px solid var(--gold3)}aside detai
 #techdlg .tt-head h2{min-width:0}
 @media(max-width:700px){#techdlg .tt-head{width:auto;min-width:0;max-width:none;margin-left:8px;margin-right:48px;padding:0 92px;border-image-width:0 90px 0 90px}#techdlg .tt-head h2{font-size:12px;letter-spacing:.06em}}
 /* ---------- Arbre de compétences (seigneur / héros), profile.js drawSkills : même cadre que l'arbre technologique ---------- */
-#skilldlg{width:min(1500px,98vw);height:min(860px,94vh);max-width:none;max-height:none;padding:0;overflow:hidden;display:none;flex-direction:column;color:#FFF8D7;border:0;
+#skilldlg{width:min(1880px,98vw);height:min(1040px,96vh);max-width:none;max-height:none;padding:0;overflow:hidden;display:none;flex-direction:column;color:#FFF8D7;border:0;
  background:linear-gradient(#0b0907e6,#0b0907f0),url(img/skin/panel_back_tile_stone.png) 0 0/256px,#0b0907;border-image:url(img/skin/panel_back_border.png) 16 / 8px / 0 stretch;box-shadow:0 10px 40px #000}
 #skilldlg[open]{display:flex}#skilldlg::backdrop{background:#000c}
 #skilldlg .tt-head{display:flex;justify-content:center;align-items:center;margin:10px auto 2px;height:52px;width:max-content;min-width:min(480px,92%);max-width:calc(100% - 110px);padding:0 182px;box-sizing:border-box;
@@ -493,7 +493,7 @@ aside details.adv[open]>summary{border-bottom:1px solid var(--gold3)}aside detai
 #skilldlg .sk-scroll{flex:1;overflow:auto;margin:0 10px 10px;border-top:1px solid #7d643155}
 #skilldlg .sk-canvas{position:relative}#skilldlg svg{position:absolute;inset:0;pointer-events:none}
 #skilldlg svg path{fill:none;stroke:#6b5530;stroke-width:2}#skilldlg svg path.on{stroke:#c9a45a;stroke-width:3}
-#skilldlg .sk-n{position:absolute;width:200px;height:58px;box-sizing:border-box;padding:5px 26px 4px 9px;cursor:pointer;display:flex;flex-direction:column;gap:2px;overflow:hidden;
+#skilldlg .sk-n{position:absolute;width:252px;height:58px;box-sizing:border-box;padding:5px 26px 4px 9px;cursor:pointer;display:flex;flex-direction:column;gap:2px;overflow:hidden;
  border-style:solid;border-width:0;border-image:url(img/techui/skins/default/tech_skills_tab_active.png) 0 40 0 60 fill / 0 20px 0 30px stretch;text-shadow:0 1px 2px #000}
 #skilldlg .sk-n.ic{padding-left:52px}
 #skilldlg .sk-ic{position:absolute;left:6px;top:50%;width:42px;height:42px;margin-top:-21px;object-fit:contain;pointer-events:none}

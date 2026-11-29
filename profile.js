@@ -278,7 +278,7 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
   const tdlg = document.createElement("dialog"); tdlg.id = "techdlg"; tdlg.dataset.profui = "1"; document.body.appendChild(tdlg);
   const statTxt = e => `${LAB[e.s]} ${e.v > 0 ? "+" : ""}${e.v}${e.p ? " %" : ""}${e.u === "lord" ? " (seigneur)" : ""}${e.c ? " (conditionnel)" : ""}`;
   const TUI_IMG = "img/techui/", NW = 230, NH = 67, COLW = 260, ROWH = 78, PAD = 28;
-  let techTab = null, techZoom = 1, _tuiP = null, techFac = null;            // techFac : faction dont on édite l'arbre
+  let techTab = null, techZoom = 1, techZoomUser = false, _tuiP = null, techFac = null;            // techFac : faction dont on édite l'arbre
   const loadTechUI = () => window.TWW3_TECHUI ? Promise.resolve() : (_tuiP ??= new Promise(done => {
     const l = document.getElementById("techuisrc"), s = document.createElement("script");
     s.src = l ? l.getAttribute("href") : "data/techui.js"; s.onload = s.onerror = () => done(); document.head.appendChild(s); }));
@@ -320,11 +320,12 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
       ${d ? `<p class="ttd">${esc(d)}</p>` : ""}${fx ? `<ul class="ttf">${fx}</ul>` : ""}
       ${n.e.length ? `<div class="ttu">Pris en compte par le site : ${esc(n.e.map(statTxt).join(" · "))}</div>` : `<div class="ttu dim">Effets de campagne : non pris en compte par le site</div>`}`;
   }
-  function drawTree() {
-    if (!window.TWW3_TECHUI) { tdlg.innerHTML = `<div class="tt-load">Chargement de l'arbre technologique…</div>`; loadTechUI().then(drawTree); return; }
+  function drawTree(fitN = 0) {
+    if (!window.TWW3_TECHUI) { tdlg.innerHTML = `<div class="tt-load">Chargement de l'arbre technologique…</div>`; loadTechUI().then(() => drawTree()); return; }
     const old = tdlg.querySelector(".tt-scroll"), keep = old ? [old.scrollLeft, old.scrollTop] : null;
     const f = techFac, T = tui(), m = techMode(f), hasSave = hasSaveFor(f), ts = tState(f);
     const tabs = techTabs(f); if (!tabs.some(t => t.id === techTab)) techTab = tabs[0] && tabs[0].id;
+    if (!tabs.length) { tdlg.innerHTML = `<div class="tt-head"><h2>Technologies — ${esc(D.factions[f] || f)}</h2><button class="x" type="button" data-tclose>✕</button></div><div class="tt-load">Pas d'arbre technologique pour cette faction.</div>`; return; }
     const cur = tabs.find(t => t.id === techTab), sk = cur.sk, all = TECH[sk].n, setNodes = setNodesFor(sk, f);
     const nodes = setNodes.filter(n => ((T.nodes[n.id] || {}).tab || "") === cur.tab), ids = new Set(setNodes.map(n => n.id)), vis = new Set(nodes.map(n => n.id));
     const sel = new Set(techSelected(f).map(n => n.id)), sinfo = T.sets[sk] || {bg: "skins/default", col: ""};
@@ -363,14 +364,18 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
       <div class="tt-tip" hidden></div>`;
     const sc = tdlg.querySelector(".tt-scroll");
     if (keep) { sc.scrollLeft = keep[0]; sc.scrollTop = keep[1]; }
+    if (!techZoomUser && fitN < 2 && sc.clientHeight > 0) {        // zoom automatique : tout l'arbre tient en hauteur (pas de défilement vertical), jamais au-delà de 100 %
+      const fit = Math.max(0.5, Math.min(1, Math.floor((sc.clientHeight - 2) / H * 100) / 100));
+      if (Math.abs(fit - techZoom) >= 0.01) { techZoom = fit; return drawTree(fitN + 1); }
+    }
     tdlg._tip = {all, ids, sel, byId: new Map(nodes.map(n => [n.id, n])), st: stOfN};
   }
   /* Factions ayant un arbre, groupées par race (ordre alphabétique) */
   const techFacOptions = cur => { const by = {}; Object.keys(D.facInfo).filter(f => techSets(f).length).forEach(f => (by[D.facInfo[f].culture] ??= []).push(f));
     return Object.keys(by).sort((a, b) => D.cultures[a].localeCompare(D.cultures[b], "fr")).map(c => `<optgroup label="${esc(D.cultures[c])}">${by[c].sort((a, b) => D.factions[a].localeCompare(D.factions[b], "fr")).map(f => `<option value="${esc(f)}"${f === cur ? " selected" : ""}>${esc(D.factions[f])}</option>`).join("")}</optgroup>`).join(""); };
   /* Ouvre l'arbre d'une faction : celle demandée, sinon la 1re faction affichée, sinon celle de « Ma campagne », sinon la dernière ouverte */
-  const openTree = f => { techFac = (f && D.facInfo[f] && techSets(f).length) ? f : viewFacs()[0] || (PROFILE.fac && techSets(PROFILE.fac).length ? PROFILE.fac : techFac) || Object.keys(D.facInfo).find(x => techSets(x).length);
-    techTab = null; drawTree(); if (!tdlg.open) tdlg.showModal(); };
+  const openTree = f => { techFac = (f && D.facInfo[f] && techSets(f).length) ? f : viewFacs().find(x => techSets(x).length) || (PROFILE.fac && techSets(PROFILE.fac).length ? PROFILE.fac : techFac) || Object.keys(D.facInfo).find(x => techSets(x).length);
+    techTab = null; if (!tdlg.open) tdlg.showModal(); drawTree(); };
   /* Après un changement de technologies : recalcul des stats, mémorisation, bandeaux, duels de la campagne si c'est sa faction, redessin des onglets */
   const techChanged = f => { saveTechs(); apply(); drawBar(); drawTechBtn(); if (typeof CampDuels !== "undefined") CampDuels.schedule(); document.dispatchEvent(new Event("rorchange")); };
   /* ---------- Import d'une sauvegarde (.save, voir savereader.js) : remplit, pour la faction jouée, son seigneur (niveau, compétences prises)
@@ -462,9 +467,9 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
     const tree = c && c.st ? SK.lords[c.st] : [], show = tree.map((t, i) => i).filter(i => !tree[i].bg);
     const lv = c ? c.lv : [], pts = c ? Math.max(0, c.lvl - 1) : 0, used = c && c.st ? skSpent(tree, lv) : 0;
     const t0 = Math.min(...show.map(i => tree[i].t)), rows = [...new Set(show.map(i => tree[i].x))].sort((a, b) => a - b), ri = new Map(rows.map((x, k) => [x, k]));
-    const CW = 214, CH = 66, PADS = 18, pos = new Map(show.map(i => [i, {x: PADS + (tree[i].t - t0) * CW, y: PADS + ri.get(tree[i].x) * CH}]));
-    const W = show.length ? Math.max(...[...pos.values()].map(p => p.x)) + 200 + PADS : 300, H = show.length ? Math.max(...[...pos.values()].map(p => p.y)) + 58 + PADS : 100;
-    const links = show.flatMap(i => tree[i].pa.filter(j => pos.has(j)).map(j => { const a = pos.get(j), b = pos.get(i), x1 = a.x + 200, y1 = a.y + 29, x2 = b.x, y2 = b.y + 29, mx = (x1 + x2) / 2;
+    const NW = 252, CW = NW + 14, CH = 66, PADS = 18, pos = new Map(show.map(i => [i, {x: PADS + (tree[i].t - t0) * CW, y: PADS + ri.get(tree[i].x) * CH}]));
+    const W = show.length ? Math.max(...[...pos.values()].map(p => p.x)) + NW + PADS : 300, H = show.length ? Math.max(...[...pos.values()].map(p => p.y)) + 58 + PADS : 100;
+    const links = show.flatMap(i => tree[i].pa.filter(j => pos.has(j)).map(j => { const a = pos.get(j), b = pos.get(i), x1 = a.x + NW, y1 = a.y + 29, x2 = b.x, y2 = b.y + 29, mx = (x1 + x2) / 2;
       return `<path d="M${x1} ${y1} H${mx} V${y2} H${x2}" class="${lv[j] > 0 ? "on" : ""}"/>`; })).join("");
     const cards = show.map(i => { const t = tree[i], p = pos.get(i), mx = maxLv(t), l = lv[i] || 0, lockBy = skLockedBy(tree, lv, i);
       const st = l >= mx ? "max" : l > 0 ? "has" : lockBy >= 0 ? "ex" : skCanAdd(tree, lv, i) && used < pts ? "av" : "lk";
@@ -516,7 +521,7 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
     if (e.target === tdlg || e.target.closest("[data-tclose]")) { tdlg.close(); return; }
     const nd = e.target.closest("[data-tnode]"); if (nd) { const id = nd.dataset.tnode; techToggle(techFac, id); techChanged(techFac); drawTree(); showTip(tdlg.querySelector(`[data-tnode="${CSS.escape(id)}"]`)); return; }
     const tb = e.target.closest("[data-ttab]"); if (tb) { techTab = tb.dataset.ttab; drawTree(); const s2 = tdlg.querySelector(".tt-scroll"); s2.scrollLeft = s2.scrollTop = 0; return; }
-    const z = e.target.closest("[data-tzoom]"); if (z) { const d = +z.dataset.tzoom; techZoom = d ? Math.min(1.5, Math.max(0.4, Math.round((techZoom + d * 0.15) * 100) / 100)) : 1; drawTree(); return; }
+    const z = e.target.closest("[data-tzoom]"); if (z) { const d = +z.dataset.tzoom; techZoomUser = true; techZoom = d ? Math.min(1.5, Math.max(0.4, Math.round((techZoom + d * 0.15) * 100) / 100)) : 1; drawTree(); return; }
     const b = e.target.closest("[data-tech]"); if (b && !b.disabled) { applyPreset(b.dataset.tech); }
   });
   /* Infobulle façon jeu : au survol (ou au focus clavier) d'une technologie, placée à côté du nœud et gardée dans la fenêtre */
@@ -549,7 +554,7 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
       txt = `<b>Seigneur</b> : ${st ? `${esc(lordLabel(st))}, niv. ${s.lv}${s.m === "custom" ? " (points à la main)" : ""}` : "aucun"} · <b>Technologies</b> : ${techSummary(one)}${nh ? ` · <b>Héros réglés</b> : ${nh}` : ""}${TECHVIEW.n ? ` · ${TECHVIEW.n} unité${TECHVIEW.n > 1 ? "s" : ""} modifiée${TECHVIEW.n > 1 ? "s" : ""}` : ""}.`;
     } else txt = `${vf.length} factions affichées, chacune avec son seigneur et ses technologies${TECHVIEW.n ? ` · ${TECHVIEW.n} unités modifiées` : ""}.`;
     const f = one || "";
-    document.querySelectorAll(".techbox").forEach(b => { b.innerHTML = `<div class="tbb"><button type="button" data-skopen="lord:${esc(f)}" ${one ? "" : "disabled"}>Seigneur…</button><button type="button" data-skopen="hero:${esc(f)}" ${one ? "" : "disabled"}>Héros…</button><button type="button" data-techopen="${esc(f)}"><img src="${TUI_IMG}skins/default/icon_tech.png" alt="">Technologies…</button></div><small>${txt}</small><small class="duelst">${esc(PROFILE.duelSt || "")}</small>`; });
+    document.querySelectorAll(".techbox").forEach(b => { b.innerHTML = `<div class="tbb"><button type="button" data-skopen="lord:${esc(f)}" ${one ? "" : "disabled"}>Seigneur…</button><button type="button" data-skopen="hero:${esc(f)}" ${one ? "" : "disabled"}>Héros…</button><button type="button" data-techopen="${esc(f)}" ${f && D.facInfo[f] && !techSets(f).length ? `disabled title="Pas d'arbre technologique pour cette faction"` : ""}><img src="${TUI_IMG}skins/default/icon_tech.png" alt="">Technologies…</button></div><small>${txt}</small><small class="duelst">${esc(PROFILE.duelSt || "")}</small>`; });
   }  // « Unités par faction » recopie son choix dans #faction (événement change) : une seule écoute suffit pour les deux onglets
   document.addEventListener("change", e => { if (e.target.id === "faction") { apply(); drawTechBtn(); drawBar(); if (typeof CampDuels !== "undefined") CampDuels.schedule(); } }, true);
   apply(); drawBar();
