@@ -1,5 +1,21 @@
 # TODO
 
+## Passe autonome : optimisation, mutualisation, graphismes (faite)
+
+**Fait** (mesures en Chromium headless / Node, 4 cœurs ; détail dans README « Performances et code partagé ») :
+- Simulateur `sim.js` ≈ 2,2 × plus rapide, résultats identiques au bit près ; `data/duels.js` 5,7 → 2,2 Mo (format 4, `tools/build_duels.js` + `util.js`) ; recalcul des duels « Ma campagne » 70 → 31 s ; Compositions 29 → 13 s ; chargement de la page 5,0 → 1,0 s.
+- Tier list, tableau, matrice et « Unités par faction » dessinés progressivement ; `content-visibility` sur les cartes ; écussons plus courts (6,5 → 5,6 Mo de HTML pour 1 096 cartes) ; onglet masqué non dessiné.
+- Mutualisation : `util.js` (`htmlEsc`, `verOf`, `siteVer`, `hwThreads`, `workerUrl`, `WorkerPool`, `mulberry`, `addEffect`, `UNIT_BY_ID`), `DuelCalc.raceTags` / `CULT_TAGS` partagés par app.js et battle.js.
+- Graphismes : cartes de la tier list en grille pleine largeur (bandeau de tier sur téléphone), focus clavier doré, cartes ouvrables au clavier (Entrée / Espace), transitions courtes, `prefers-reduced-motion`, Compositions (rang en médaillon, liseré par style).
+
+**Reste / idées non faites** (par ordre d'intérêt) :
+1. **Portraits en WebP** : `img/units/*.png` (2 286 fichiers, 53 Mo, ≈ 22 Ko chacun, RVB 60×130) tombent à ≈ 4 Ko en WebP qualité 88 (mesuré sur 39 fichiers) : ≈ 5 × moins d'octets quand on fait défiler « Toutes les factions ». Non fait : c'est une décision sur les fichiers du dépôt (et `tools/copy_icons.py` régénère des PNG).
+2. **Tier list : cartes créées à la demande** (IntersectionObserver) : le DOM des 1 096 cartes (≈ 80 000 nœuds, dont ≈ 30 000 SVG) coûte encore ≈ 430 ms de CPU par rendu « Toutes les factions », réparties sur une quinzaine d'images ; la création à la demande les ramènerait à quelques dizaines de cartes, au prix de sauts de hauteur au défilement (hauteur estimée).
+3. **`data/skills.js` (2,6 Mo) chargé au démarrage** alors qu'il ne sert qu'à `profile.js` : le charger à la demande demande de retoucher `profile.js` (il lit `SK` au chargement).
+4. **Compositions** : évaluer d'abord sur une partie du panel (une armée de référence sur deux) et ne rejouer en entier que les meilleures diviserait ≈ par 2 le nombre de batailles ; à valider sur la qualité des résultats avant de l'adopter (la recherche est aléatoire, les notes ne sont pas reproductibles à l'unité).
+5. **Simulateur** : la boucle est à ≈ 1 µs par tick pour un duel 1 contre 1 (la plupart des gains faciles sont pris) ; sortir les termes par défenseur de la boucle des paires n'a rien donné de mesurable. Aller plus loin demande de changer le modèle (donc les résultats).
+6. Pages à peaufiner : onglet « Combat d'armées » (hiérarchie d'affichage), colonne « Unité » du tableau trop large.
+
 Chantiers décidés, pas encore commencés. Les notes ci-dessous viennent de l'exploration faite dans la conversation de conception.
 
 ## 0. Profil de campagne GLOBAL (cadre commun des points 1, 3 et 4)
