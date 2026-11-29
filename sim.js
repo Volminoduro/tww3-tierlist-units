@@ -32,9 +32,10 @@ const MTAB = {tot: [[10,-2],[20,-4],[30,-7],[40,-11],[50,-16],[60,-22],[70,-32],
    ce qui donne « fatigué » après ~65 s de mêlée. fatigue_immune : jamais fatigué ; unyielding_assault : l'attaque de mêlée ne baisse jamais. */
 const FAT = {combat: 19, charging: 34, run: 4, runCav: 6, shoot: 18, walk: -1, idle: -18}, FMAX = 30000, FONE = {ma: 1, md: 1, arm: 1, ch: 1, ap: 1, rl: 1, sp: 1};
 const FLV = [[27000, {ma: .7, md: .9, arm: .75, ch: .7, ap: .9, rl: .9, sp: .85}], [18000, {ma: .75, md: 1, arm: .9, ch: .75, ap: .9, rl: 1, sp: .85}], [12600, {ma: .85, md: 1, arm: 1, ch: .9, ap: .9, rl: 1, sp: .9}], [6600, {ma: .95, md: 1, arm: 1, ch: 1, ap: .9, rl: 1, sp: .95}], [2800, {ma: .95, md: 1, arm: 1, ch: 1, ap: 1, rl: 1, sp: 1}]];
-const fatMul = f => { for (const [th, m] of FLV) if (f >= th) return m; return FONE; };
+const FLT = FLV.map(e => e[0]), FLM = FLV.map(e => e[1]);
+const fatMul = f => { for (let i = 0; i < FLT.length; i++) if (f >= FLT[i]) return FLM[i]; return FONE; };
 const UAF = new Map();   // multiplicateurs de fatigue avec « unyielding_assault » (attaque jamais réduite), un objet par palier
-const mpen = (tab, pct) => { if (pct <= 0) return 0; let px = 0, py = 0; for (const [x, y] of tab) { if (pct <= x) return py + (y - py) * (pct - px) / (x - px); px = x; py = y; } return py; };
+const mpen = (tab, pct) => { if (pct <= 0) return 0; let px = 0, py = 0; for (let i = 0; i < tab.length; i++) { const x = tab[i][0], y = tab[i][1]; if (pct <= x) return py + (y - py) * (pct - px) / (x - px); px = x; py = y; } return py; };
 const clamp = (v,a,b) => Math.min(b, Math.max(a, v));
 const upk = (BON, side, e) => e.u.cost * (1 - BON[side].up/100); // base de comparaison = COÛT DE RECRUTEMENT (le champ « up » du camp = réduction de ce coût, en %)
 
@@ -126,7 +127,7 @@ function simulate(ARMY, BON, opts) {
             cav: /^cav/.test(u.cls || ""), lg: isLarge(u), inf: isInf(u), isBk: isBack(u), fim: (u.at || []).includes("fatigue_immune") || !!m.pv || !!u.pvx, fUA: (u.at || []).includes("unyielding_assault"), fMFM: (u.at || []).includes("mounted_fire_move"),
             fCD: (u.at || []).includes("charge_defense"), fCDL: (u.at || []).includes("charge_defense_vs_large"), fOG: (u.at || []).includes("ogre_charge"), fOGU: (u.at || []).includes("ogre_charge_upgraded"), fCR: (u.at || []).includes("charge_reflection"),
             fGC: (u.at || []).includes("glorious_charge"), fFear: (u.at || []).includes("causes_fear"), fTerr: (u.at || []).includes("causes_terror"), fFree: (u.at || []).includes("immune_to_psychology") || (u.at || []).includes("unbreakable"), fUnb: (u.at || []).includes("unbreakable"),
-            din: 0, min: 0, ein: 0, rin: 0, mHas: false, cf: 1, raw: 0, pdyn: true, pext: null, psig: -1, rsc: null};
+            sI: side === "A" ? 0 : 1, din: 0, min: 0, ein: 0, rin: 0, mHas: false, cf: 1, raw: 0, pdyn: true, pext: null, psig: -1, rsc: null};
   });
   const S = {A: mk("A"), B: mk("B")}, G = {dead: {A: 0, B: 0}};
   const ALL = S.A.concat(S.B);
@@ -186,7 +187,7 @@ function simulate(ARMY, BON, opts) {
   const surv = s => S[s].reduce((a,x) => a + (x.out ? 0 : x.up * x.pool/x.pool0), 0);
   /* Boucle par seconde. Optimisée sans changer l'ordre des opérations flottantes (résultats identiques au bit près) : un seul tableau ALL, champs par entrée (din, min, ein, rin, cf)
      au lieu de Map recréées à chaque tick, enregistrements de contributions réutilisés, indicateurs d'attributs précalculés (x.f…), passifs statiques non recalculés. */
-  const tgBuf = {A: [], B: []}, cpool = [], tmax = opts.tmax ?? SIM.TMAX;
+  const SIDES = ["A", "B"], flv = new Float64Array(2), armyCas = new Float64Array(2), enP = new Float64Array(2), glo = new Uint8Array(2), scary = new Uint8Array(2), terr = new Uint8Array(2), tgBuf = {A: [], B: []}, cpool = [], tmax = opts.tmax ?? SIM.TMAX;
   let t = 0;
   for (; t < tmax; t++) {
     if (t % 5 === 0) timeline.push([t, surv("A"), surv("B")]);
@@ -281,32 +282,33 @@ function simulate(ARMY, BON, opts) {
        TERREUR (causes_terror) : choc de panique −TERROR_LD (ume_concerned_panic = −50) à la première rencontre ; si moral − 50 < TERROR_THR (13, morale_shock_terror_morale_threshold) l'unité fuit
        SHOCK_ROUT s (14) puis revient, insensible au choc SHOCK_IMMUNE s (85). Immunisées : immune_to_psychology et unbreakable (qui ne fuit jamais). Interprétation des constantes du jeu, non validée en jeu. */
     for (const x of ALL) x.hist.push(x.pool);
-    const fl = {A: 0, B: 0}, armyCas = {A: 0, B: 0};                                       // pertes récentes et pertes cumulées par camp (part des PV de départ)
-    for (const side of ["A", "B"]) { let p0 = 0, lost = 0, rec = 0; for (const x of S[side]) { p0 += x.pool0; lost += x.pool0 - x.pool; const W0 = Math.max(0, x.hist.length - 1 - SIM.RECENT_WIN); rec += Math.max(0, x.hist[W0] - x.pool); } fl[side] = p0 ? rec / p0 : 0; armyCas[side] = p0 ? lost / p0 : 0; }
-    const glo = {A: false, B: false};                                                      // glorious_charge : tant que son bonus dure, l'ennemi subit le malus de moral « attaqué de flanc » (was_attacked_in_flank = −6)
-    if (inC) for (const side of ["A", "B"]) for (const e of S[side]) if (!e.out && !e.flee && e.pool > 0 && e.fGC && rawF(e, t) > 0) glo[side === "A" ? "B" : "A"] = true;
-    /* Malus d'ennemis proches (enemy_morale_penalty_* : de −3 à −24 quand la « puissance de combat » des ennemis à moins de 70 m passe de 4 à 32). « Puissance de combat » = melee_cp + missile_cp de main_units (dump : colonnes cp, ≈ coût) ; E = somme des cp des ennemis restants ÷ ENEMY_POWER_UNIT (100 : un fantassin de 400 cp vaut 4 = le minimum de la table) ; actif au contact. Tous les ennemis sont « proches » dans ce modèle agrégé. */
-    const enP = {A: 0, B: 0};
-    if (inC) for (const side of ["A", "B"]) { let E = 0; for (const e of S[side === "A" ? "B" : "A"]) if (!e.out && !e.flee && e.pool > 0) E += (e.u.cp || e.u.cost || 0) * e.cnt * e.pool / e.pool0; E /= SIM.ENEMY_POWER_UNIT;
-      enP[side] = -SIM.ENEMY_PEN_K * (E <= 4 ? 3 * E / 4 : E >= 32 ? 24 : 3 + 21 * (E - 4) / 28); }
-    const scary = {A: false, B: false}, terr = {A: false, B: false};                     // le camp adverse compte-t-il des unités qui causent peur / terreur (actives au contact) ?
-    if (inC) for (const side of ["A", "B"]) for (const e of S[side]) if (!e.out && !e.flee && e.pool > 0) { const o = side === "A" ? "B" : "A"; if (e.fFear || e.fTerr) scary[o] = true; if (e.fTerr) terr[o] = true; }
+    flv[0] = flv[1] = armyCas[0] = armyCas[1] = 0;                                         // pertes récentes et pertes cumulées par camp (part des PV de départ)
+    for (let si = 0; si < 2; si++) { let p0 = 0, lost = 0, rec = 0; for (const x of S[SIDES[si]]) { p0 += x.pool0; lost += x.pool0 - x.pool; const W0 = Math.max(0, x.hist.length - 1 - SIM.RECENT_WIN); rec += Math.max(0, x.hist[W0] - x.pool); } flv[si] = p0 ? rec / p0 : 0; armyCas[si] = p0 ? lost / p0 : 0; }
+    glo[0] = glo[1] = scary[0] = scary[1] = terr[0] = terr[1] = 0; enP[0] = enP[1] = 0;
+    if (inC) {
+      // glorious_charge : tant que son bonus dure, l'ennemi subit le malus de moral « attaqué de flanc » (was_attacked_in_flank = −6)
+      /* Malus d'ennemis proches (enemy_morale_penalty_* : de −3 à −24 quand la « puissance de combat » des ennemis à moins de 70 m passe de 4 à 32). « Puissance de combat » = melee_cp + missile_cp de main_units (dump : colonnes cp, ≈ coût) ; E = somme des cp des ennemis restants ÷ ENEMY_POWER_UNIT (100 : un fantassin de 400 cp vaut 4 = le minimum de la table) ; actif au contact. Tous les ennemis sont « proches » dans ce modèle agrégé. */
+      for (let si = 0; si < 2; si++) { let E = 0; for (const e of S[SIDES[1 - si]]) if (!e.out && !e.flee && e.pool > 0) E += (e.u.cp || e.u.cost || 0) * e.cnt * e.pool / e.pool0; E /= SIM.ENEMY_POWER_UNIT;
+        enP[si] = -SIM.ENEMY_PEN_K * (E <= 4 ? 3 * E / 4 : E >= 32 ? 24 : 3 + 21 * (E - 4) / 28); }
+      // le camp adverse compte-t-il des unités qui causent peur / terreur (actives au contact) ?
+      for (const e of ALL) if (!e.out && !e.flee && e.pool > 0) { const o = 1 - e.sI; if (e.fGC && rawF(e, t) > 0) glo[o] = 1; if (e.fFear || e.fTerr) scary[o] = 1; if (e.fTerr) terr[o] = 1; }
+    }
     for (const x of ALL) {
       if (x.out) continue;
       if (x.flee) { if (t >= x.back) { x.flee = false; x.imm = t + SIM.SHOCK_IMMUNE; } else continue; }
       const free = x.fFree;
       let ld = x.ld;
-      if (!free && scary[x.side]) ld -= SIM.FEAR_LD;
-      if (!free && terr[x.side] && t >= x.imm && x.ld - SIM.TERROR_LD < SIM.TERROR_THR && x.pool > 0.5) { x.flee = true; x.back = t + SIM.SHOCK_ROUT; continue; }
+      if (!free && scary[x.sI]) ld -= SIM.FEAR_LD;
+      if (!free && terr[x.sI] && t >= x.imm && x.ld - SIM.TERROR_LD < SIM.TERROR_THR && x.pool > 0.5) { x.flee = true; x.back = t + SIM.SHOCK_ROUT; continue; }
       const c = 1 - x.pool/x.pool0;
       if (x.pool <= 0.5) x.out = true;
       else if (!x.fUnb) {
         if (SIM.MORALE_MODEL === "threshold") { if (c >= SIM.MORALE_BASE + clamp(ld,0,100)/100 * SIM.MORALE_K) x.out = x.routed = true; }
         else {
-          const W0 = Math.max(0, x.hist.length - 1 - SIM.RECENT_WIN), rec = (x.hist[W0] - x.pool) / x.pool0 * 100, o = x.side === "A" ? "B" : "A";
-          const own = fl[x.side], foe = fl[o];                                                 // pertes récentes (part des PV de départ) de chaque camp : qui gagne le combat ?
+          const W0 = Math.max(0, x.hist.length - 1 - SIM.RECENT_WIN), rec = (x.hist[W0] - x.pool) / x.pool0 * 100, o = 1 - x.sI;
+          const own = flv[x.sI], foe = flv[o];                                                 // pertes récentes (part des PV de départ) de chaque camp : qui gagne le combat ?
           let cb = 0; if (own + foe > 0.01) { const r = foe / Math.max(own, 1e-6); cb = r >= 3 ? 8 : r >= 1.5 ? 6 : r >= 1.1 ? 3 : (1 / Math.max(r, 1e-6)) >= 3 ? -8 : (1 / Math.max(r, 1e-6)) >= 1.5 ? -3 : 0; }
-          const target = clamp(ld, 0, 100) + mpen(MTAB.tot, c * 100) + mpen(MTAB.rec, rec) + SIM.ARMY_PEN_K * mpen(MTAB.ext, armyCas[x.side] * 100) + cb + enP[x.side] - (glo[x.side] ? SIM.FLANK_PEN : 0);
+          const target = clamp(ld, 0, 100) + mpen(MTAB.tot, c * 100) + mpen(MTAB.rec, rec) + SIM.ARMY_PEN_K * mpen(MTAB.ext, armyCas[x.sI] * 100) + cb + enP[x.sI] - (glo[x.sI] ? SIM.FLANK_PEN : 0);
           const diff = target - x.M, step = Math.max(Math.abs(diff) * SIM.MORALE_UPD, Math.min(Math.abs(diff), SIM.MORALE_MINSTEP));
           x.M += Math.sign(diff) * Math.min(Math.abs(diff), step);
           if (x.M <= 0) x.out = x.routed = true;
