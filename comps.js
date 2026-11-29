@@ -104,11 +104,15 @@
       ready.push(new Promise((res, rej) => { w.onmessage = e => { if (e.data.type === "ready") res(); }; w.onerror = e => rej(new Error(e.message || "erreur du worker")); }));
       w.postMessage({type: "init", units: U, panel, lordA}); }
     let id = 0;
-    /* Évalue une liste de compositions : renvoie pour chacune les marges contre chaque armée du panel */
-    const evalAll = async (comps, auto) => { await Promise.all(ready); const P = panel.length, out = new Array(comps.length), per = Math.ceil(comps.length / W);
-      await Promise.all(workers.map((w, k) => { const part = comps.slice(k * per, (k + 1) * per); if (!part.length) return null; const my = ++id;
-        return new Promise((res, rej) => { w.onmessage = e => { if (e.data.type === "done" && e.data.id === my) { part.forEach((_, q) => { out[k * per + q] = Array.from(e.data.out.slice(q * P, (q + 1) * P)); }); res(); } };
-          w.onerror = e => rej(new Error(e.message || "erreur du worker")); w.postMessage({type: "eval", id: my, comps: part, auto}); }); }));
+    /* Évalue une liste de compositions : renvoie pour chacune les marges contre chaque armée du panel.
+       Répartition DYNAMIQUE : chaque worker prend la composition suivante dès qu'il a fini (les batailles n'ont pas toutes la même durée : un découpage en parts égales attendait le plus lent). */
+    const evalAll = async (comps, auto) => { await Promise.all(ready); const P = panel.length, out = new Array(comps.length); let next = 0;
+      await new Promise((res, rej) => { let alive = workers.length;
+        const feed = w => { if (next >= comps.length) { if (--alive === 0) res(); return; }
+          const a = next++, my = ++id;
+          w.onmessage = e => { if (e.data.type === "done" && e.data.id === my) { out[a] = Array.from(e.data.out.slice(0, P)); feed(w); } };
+          w.onerror = e => rej(new Error(e.message || "erreur du worker")); w.postMessage({type: "eval", id: my, comps: [comps[a]], auto}); };
+        workers.forEach(feed); });
       return out; };
     return {W, workers, evalAll};
   }
