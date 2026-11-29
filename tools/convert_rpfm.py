@@ -100,7 +100,7 @@ NEEDED = {"main_units", "land_units", "battle_entities", "melee_weapons", "missi
           "units_custom_battle_mounts",
           # effets par défaut des seigneurs (tools/effects_extract.py)
           "agent_subtypes", "faction_starting_general_effects", "effect_bundles_to_effects_junctions", "character_skill_nodes",
-          "character_skill_node_sets", "character_skill_node_set_items", "character_skill_node_links", "character_skill_level_to_effects_junctions",
+          "character_skill_node_sets", "character_skill_node_set_items", "character_skill_node_links", "character_skill_nodes_skill_locks", "character_skills", "character_skill_level_to_effects_junctions",
           # arbres technologiques (TODO.md point 3)
           "technology_node_sets", "technology_nodes", "technology_node_links", "technology_effects_junction",
           "effect_bonus_value_ids_unit_sets", "unit_set_to_unit_junctions", "frontend_faction_leaders",
@@ -483,6 +483,7 @@ def main():
     from effects_extract import build_effects  # effets par défaut des seigneurs et de leur trait
     effects = build_effects(T, units, loc, facinfo)
     skills = {"sets": effects.pop("skillSets"), "lords": effects.pop("skills")}   # arbres de compétences -> data/skills.js (chargé par profile.js)
+    effects.pop("techs", None); effects.pop("heroes", None)                          # arbres technologiques et de héros : data/skills.js (tools/skills_only.py), pas effects.js
     def remap(o):                                   # les unités fusionnées (doublons identiques) renvoient à celle conservée
         if isinstance(o, dict): return {k: (removed.get(v, v) if k == "unit" and isinstance(v, str) else remap(v)) for k, v in o.items()}
         if isinstance(o, list): return [remap(x) for x in o]

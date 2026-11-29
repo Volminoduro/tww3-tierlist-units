@@ -22,7 +22,6 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
   const autoLord = f => (FX.leaders[f] || [])[0] || null;
   const lordChoices = f => Object.keys(FX.lords).filter(st => { const u = UN[FX.lords[st].unit]; return u ? inFac(u, f) : (FX.leaders[f] || []).includes(st); })
     .sort((a, b) => lordLabel(a).localeCompare(lordLabel(b), "fr"));
-  const stOf = () => !PROFILE.fac ? null : PROFILE.lord === "none" ? null : PROFILE.lord === "auto" ? autoLord(PROFILE.fac) : PROFILE.lord;
   const effOf = st => { const l = st && FX.lords[st]; return l ? l.effects.filter(e => e.stat && !e.cond) : []; };
   const hits = (e, u, lord) => e.units == null || (e.units === "lord" ? !!lord && u.id === lord.unit : (e.units instanceof Set ? e.units.has(u.id) : e.units.includes(u.id)));
 
@@ -58,38 +57,46 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
   /* Valeur approximative d'une unité de chaque stat (en % de puissance) ; ×  la part de la faction touchée par l'effet. Heuristique : le but est d'ordonner les compétences, pas de mesurer leur gain exact. */
   const W = {ma: 1.5, md: 1.5, arm: 0.8, ld: 0.4, charge: 0.4, ws: 1, ms: 1, spd: 0.3, hp: 1, ammo: 0.2, range: 0.2, vig: -0.05, pv: 4}, BASE = {ma: 40, md: 35, arm: 45, ld: 65, charge: 35};
   const RANGED_ONLY = new Set(["ms", "ammo", "range"]);
-  let pool = null, poolFac = null; const memo = {};
-  const getPool = () => { if (poolFac !== PROFILE.fac) { poolFac = PROFILE.fac; pool = D.units.filter(u => inFac(u, PROFILE.fac) && u.role !== "lord" && u.role !== "hero" && !u.ror); Object.keys(memo).forEach(k => delete memo[k]); } return pool; };
-  const cover = e => {                                   // part de la faction qui profite de l'effet
+  let pool = null, poolFac = null, ALLOC_FAC = null, ALLOC_SELF = false; const memo = {};
+  const getPool = () => { if (poolFac !== ALLOC_FAC) { poolFac = ALLOC_FAC; pool = D.units.filter(u => inFac(u, ALLOC_FAC) && u.role !== "lord" && u.role !== "hero" && !u.ror); Object.keys(memo).forEach(k => delete memo[k]); } return pool; };
+  const cover = e => {                                   // part de la faction qui profite de l'effet (héros : seuls ses propres effets comptent)
+    if (ALLOC_SELF) return e.u === "lord" ? 1 : 0;
     if (e.u === "lord") return 0.04;                     // le seigneur seul : un modèle sur ~25
     const P = getPool(), ranged = RANGED_ONLY.has(e.s), key = (e.u === null ? "a" : e.u) + (ranged ? "r" : "m");
     return memo[key] ??= (P.filter(u => (e.u === null || setOf(e.u).has(u.id)) && (!ranged || u._b.r)).length / Math.max(1, P.length));
   };
   const effValue = effs => effs.reduce((a, e) => a + (e.c ? 0 : 1) * W[e.s] * (e.p && BASE[e.s] ? BASE[e.s] * e.v / 100 : e.v) * cover(e), 0);
   const atLevel = (t, l) => (l > 0 ? t.L[l] || [] : []);
-  /* Dépense `points` points : à chaque étape on prend le niveau de compétence qui apporte le plus (valeur ajoutée par rapport au niveau actuel), compétence débloquée si ses prérequis (parents avec au moins 1 point) sont remplis. */
-  function allocate(st, points) {
-    const tree = SK.lords[st] || [], lv = tree.map(() => 0);
-    tree.forEach((t, i) => { if (t.p0 > 0 && t.L[1]) lv[i] = 1; });                      // compétence innée : donnée à la création
+  /* Règles d'un arbre de compétences (seigneurs et héros, data/skills.js) :
+     - les traits de personnalité (bg) sont tirés au hasard par le jeu : jamais achetables ;
+     - prérequis : au moins required_num_parents parents avec un point (0 = tous les parents), comme pour les technologies ;
+     - exclusivité (character_skill_nodes_skill_locks, champ lk = [[nœud verrouillé, niveau]]) : prendre une compétence à ce niveau verrouille l'autre. */
+  const skNeed = t => t.rq > 0 ? Math.min(t.rq, t.pa.length) : t.pa.length;
+  const skLockedBy = (tree, lv, i) => tree.findIndex((t, j) => j !== i && lv[j] > 0 && (t.lk || []).some(([x, l]) => x === i && lv[j] >= l));   // -1 : libre
+  const skCanAdd = (tree, lv, i) => { const t = tree[i]; return !t.bg && lv[i] < maxLv(t) && !!t.L[lv[i] + 1] && t.pa.filter(j => lv[j] > 0).length >= skNeed(t) && skLockedBy(tree, lv, i) < 0; };
+  const skInnate = tree => tree.map(t => (t.p0 > 0 && t.L[1] && !t.bg ? 1 : 0));                     // compétence innée : donnée à la création
+  const skSpent = (tree, lv) => lv.reduce((a, l, i) => a + Math.max(0, l - (tree[i].p0 > 0 && !tree[i].bg ? 1 : 0)), 0);
+  /* Dépense `points` points : à chaque étape on prend le niveau de compétence qui apporte le plus (valeur ajoutée par rapport au niveau actuel).
+     fac : faction dont on mesure la part d'unités touchées ; self : héros (seuls ses propres effets comptent). Renvoie les niveaux par nœud. */
+  function allocateLv(st, points, fac, self) {
+    ALLOC_FAC = fac; if (ALLOC_SELF !== !!self) { ALLOC_SELF = !!self; Object.keys(memo).forEach(k => delete memo[k]); }
+    const tree = SK.lords[st] || [], lv = skInnate(tree);
     for (let p = 0; p < points; p++) {
       let best = -1, bg = 0;
       tree.forEach((t, i) => {
-        if (lv[i] >= maxLv(t) || !t.L[lv[i] + 1]) return;
-        if (t.rq > 0 && t.pa.filter(j => lv[j] > 0).length < t.rq) return;
+        if (!skCanAdd(tree, lv, i)) return;
         const g = effValue(t.L[lv[i] + 1]) - effValue(atLevel(t, lv[i]));
         if (g > bg) { bg = g; best = i; }
       });
       if (best < 0) break;
       lv[best]++;
     }
-    return tree.map((t, i) => ({i, n: (window.LANG === "en" ? t.n : (t.nf || t.n)), lv: lv[i], max: maxLv(t), effs: atLevel(t, lv[i]), innate: t.p0 > 0})).filter(x => x.lv > 0);
+    return lv;
   }
-  /* Compétences réellement prises dans la sauvegarde (clé de compétence -> niveau), au lieu de la dépense automatique. */
-  function fromSaveAlloc(st) {
-    const tree = SK.lords[st] || [], got = (PROFILE.sv && PROFILE.sv.lords[st] || {}).skills || {};
-    return tree.map((t, i) => ({i, n: (window.LANG === "en" ? t.n : (t.nf || t.n)), lv: Math.min(maxLv(t), got[t.k] || 0), max: maxLv(t), innate: t.p0 > 0})).filter(x => x.lv > 0).map(x => ({...x, effs: atLevel(tree[x.i], x.lv)}));
-  }
-  const usingSave = st => !!(PROFILE.fromSave && PROFILE.sv && st && PROFILE.sv.lords[st]);
+  /* Liste des compétences prises (affichage et effets) à partir des niveaux par nœud */
+  const allocList = (st, lv) => { const tree = SK.lords[st] || [];
+    return tree.map((t, i) => ({i, n: (window.LANG === "en" ? t.n : (t.nf || t.n)), lv: lv[i] || 0, max: maxLv(t), effs: atLevel(t, lv[i] || 0), innate: t.p0 > 0})).filter(x => x.lv > 0); };
+  function allocate(st, points, fac, self) { return allocList(st, allocateLv(st, points, fac === undefined ? PROFILE.fac : fac, self)); }
   const toEff = (e, src, label) => ({stat: e.s, v: e.v, pct: !!e.p, units: e.u === null ? null : e.u === "lord" ? "lord" : setOf(e.u), cond: !!e.c, c: e.c, label: label || "", src: src || "compétence"});
   /* ---------- Technologies (TODO point 3) : arbre de la faction (un arbre propre à la faction remplace celui de sa culture), nœuds réservés à une autre faction écartés ----------
      Modes : « save » = technologies recherchées dans la sauvegarde importée (si c'est la même faction), « tier » = tout ce qu'on atteint en N étapes de recherche (techDepth : prérequis compris), « all » = tout l'arbre, « none ». « auto » = save si disponible, sinon aucune.
@@ -177,66 +184,84 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
   const techName = n => window.LANG === "en" ? n.n : (n.nf || n.n);
   const techEffs = f => techSelected(f).filter(n => n.e.length).flatMap(n => n.e.map(e => toEff(e, "technologie", techName(n))));
   /* Factions affichées par la tier list / « Unités par faction » (sélecteur partagé #faction) : seules les factions (pas les races ni « toutes ») */
-  const viewFacs = () => { const el = document.getElementById("faction"); if (!el || typeof keysOf !== "function") return []; return keysOf(el.value).filter(k => D.facInfo[k] && techSets(k).length); };
+  const viewFacs = () => { const el = document.getElementById("faction"); if (!el || typeof keysOf !== "function") return []; return keysOf(el.value).filter(k => D.facInfo[k]); };
   const TECHVIEW = {facs: [], n: 0};                                                // pour le bouton « Technologies… » (nombre d'unités modifiées par les technologies affichées)
-  const spent = () => PROFILE.alloc.reduce((a, x) => a + x.lv - (x.innate ? 1 : 0), 0);
+
+  /* ---------- Seigneur PAR FACTION et compétences des HÉROS (indépendants de « Ma campagne », qui ne sert plus qu'à importer une sauvegarde) ----------
+     LORDST[faction] = {st: "auto" | "none" | sous-type, lv: niveau 1-50, m: "auto" (points répartis par le site) | "custom" (à la main), al: {nœud: niveau}}, PREF « lords ».
+     HEROST[sous-type] = {lv, al}, PREF « heroes » : compétences d'un héros, qui ne modifient QUE ses propres stats (toutes ses variantes d'unité).
+     Le seigneur d'une faction s'applique quand la tier list / « Unités par faction » affiche cette faction (comme ses technologies). */
+  const HEROES = SK.heroes || {}, LORDST = {}, HEROST = {};
+  const lState = f => (LORDST[f] ??= {st: "auto", lv: 1, m: "auto", al: {}});
+  const hState = st => (HEROST[st] ??= {lv: 1, al: {}});
+  const saveLords = () => { PREF.set("lords", LORDST); PREF.set("heroes", HEROST); };
+  const lordOf = f => { const s = lState(f).st; return s === "none" ? null : s === "auto" ? autoLord(f) : (FX.lords[s] ? s : autoLord(f)); };
+  /* Niveaux par nœud : répartition automatique, ou réglage à la main revalidé (prérequis, exclusivités, points disponibles) */
+  function sanitize(st, lvl, al) {
+    const tree = SK.lords[st] || [], lv = skInnate(tree), want = tree.map((t, i) => Math.min(maxLv(t), Math.max(lv[i], +al[i] || 0))), pts = Math.max(0, lvl - 1);
+    let ch = true;                                      // on rajoute les niveaux demandés dans l'ordre des paliers, tant que c'est permis et qu'il reste des points
+    while (ch) { ch = false; for (let i = 0; i < tree.length; i++) if (lv[i] < want[i] && skSpent(tree, lv) < pts && skCanAdd(tree, lv, i)) { lv[i]++; ch = true; } }
+    return lv;
+  }
+  const lordLv = f => { const st = lordOf(f), s = lState(f); if (!st) return []; return s.m === "custom" ? sanitize(st, s.lv, s.al) : allocateLv(st, Math.max(0, s.lv - 1), f, false); };
+  const heroLv = st => { const s = HEROST[st]; return s ? sanitize(st, s.lv, s.al) : []; };
+  const lordEffs = f => { const st = lordOf(f); return st ? effOf(st).concat(allocList(st, lordLv(f)).flatMap(x => x.effs.map(e => toEff(e)))) : []; };
+  const heroEffs = st => allocList(st, heroLv(st)).flatMap(x => x.effs.map(e => toEff(e))).filter(e => e.units === "lord");   // héros : ses propres stats seulement
+  const heroOfUnit = {}; for (const [st, h] of Object.entries(HEROES)) for (const id of h.units) heroOfUnit[id] ??= st;
+  const spent = () => { const st = PROFILE.st, tree = SK.lords[st] || []; return st ? skSpent(tree, PROFILE.lv || []) : 0; };
+
   function apply() {
-    const st = PROFILE.on ? stOf() : null, lord = st ? FX.lords[st] : null;
-    PROFILE.alloc = !st ? [] : usingSave(st) ? fromSaveAlloc(st) : allocate(st, Math.max(0, PROFILE.level - 1));
-    const eff0 = effOf(st).concat(PROFILE.alloc.flatMap(x => x.effs.map(e => toEff(e))));
-    // Technologies : factions affichées d'abord (ordre du sélecteur), puis celle de « Ma campagne » si elle est active ; une unité prend celles de la 1re faction qui la contient
-    const tf = [...new Set(viewFacs().concat(PROFILE.on && PROFILE.fac ? [PROFILE.fac] : []))], tEff = new Map(tf.map(f => [f, techEffs(f)]));
-    const campT = PROFILE.on ? (tEff.get(PROFILE.fac) || []) : [];
-    PROFILE.techList = PROFILE.on ? techSelected(PROFILE.fac).filter(n => n.e.length) : [];
-    PROFILE.techSig = PROFILE.on ? techMode(PROFILE.fac) + ":" + PROFILE.techList.length : "";
-    PROFILE.condEff = eff0.concat(campT).filter(e => e.cond);                      // effets conditionnels (compétences, technologies de la campagne) : appliqués par le Combat selon le contexte (battle.js)
-    const lordEff = eff0.filter(e => !e.cond);
-    PROFILE.st = st; PROFILE.n = 0; TECHVIEW.facs = viewFacs(); TECHVIEW.n = 0;
+    const vf = viewFacs(), tEff = new Map(), lEff = new Map(), lords = new Map();
+    for (const f of vf) { tEff.set(f, techEffs(f)); const st = lordOf(f); lords.set(f, st ? FX.lords[st] : null); lEff.set(f, lordEffs(f)); }
+    // Compatibilité (Combat, duels recalculés, fiche) : PROFILE décrit le seigneur de la 1re faction affichée qui en a un
+    const pf = vf.find(f => lords.get(f)) || null, pst = pf ? lordOf(pf) : null;
+    Object.assign(PROFILE, {on: !!pf, fac: pf || PROFILE.fac, st: pst, lv: pf ? lordLv(pf) : [], level: pf ? lState(pf).lv : 1, alloc: pf ? allocList(pst, lordLv(pf)) : [], fromSave: false});
+    PROFILE.condEff = pf ? lEff.get(pf).concat(tEff.get(pf)).filter(e => e.cond) : [];       // effets conditionnels : appliqués par le Combat selon le contexte (battle.js)
+    PROFILE.techList = pf ? techSelected(pf).filter(n => n.e.length) : []; PROFILE.techSig = pf ? techMode(pf) + ":" + PROFILE.techList.length : "";
+    PROFILE.n = 0; TECHVIEW.facs = vf; TECHVIEW.n = 0;
+    const heroOn = Object.keys(HEROST).filter(st => HEROES[st] && heroEffs(st).length), hEff = new Map(heroOn.map(st => [st, heroEffs(st).filter(e => !e.cond)]));
     for (const u of D.units) {
       restore(u);
-      const inCamp = PROFILE.on && (inFac(u, PROFILE.fac) || (lord && u.id === lord.unit));
-      const f = tf.find(x => inFac(u, x) && tEff.get(x).length);
-      const eff = (inCamp ? lordEff : []).concat(f ? tEff.get(f).filter(e => !e.cond) : []);
-      if (!eff.length) continue;
-      const m = modsFor(u, f === PROFILE.fac || inCamp ? lord : null, eff);
-      if (Object.keys(m).length) { modify(u, m); if (inCamp) PROFILE.n++; if (f && TECHVIEW.facs.includes(f)) TECHVIEW.n++; }
+      // une unité prend le seigneur et les technologies de la 1re faction affichée qui la contient (ou dont elle est le seigneur)
+      const f = vf.find(x => inFac(u, x) || (lords.get(x) && u.id === lords.get(x).unit)), lord = f ? lords.get(f) : null;
+      let eff = f ? lEff.get(f).concat(tEff.get(f)).filter(e => !e.cond) : [];
+      const hs = heroOfUnit[u.id], he = hs && hEff.get(hs);
+      if (!eff.length && !he) continue;
+      let m = eff.length ? modsFor(u, lord, eff) : {};
+      if (he) { const mh = modsFor(u, {unit: u.id}, he); for (const [k, v] of Object.entries(mh)) m[k] = (m[k] || 0) + v; }
+      if (Object.keys(m).length) { modify(u, m); if (f === pf) PROFILE.n++; TECHVIEW.n++; }
     }
-    // pour campduels.js : ce qui change les duels du côté des technologies affichées (clé de cache) et le nombre d'unités qu'elles modifient
-    PROFILE.viewN = TECHVIEW.n; PROFILE.viewSig = TECHVIEW.facs.map(f => f + ":" + techSelected(f).filter(n => n.e.length).map(n => n.id).join(",")).join(";");
+    // pour campduels.js : signature de tout ce qui change les duels (seigneurs, technologies, héros) et nombre d'unités modifiées
+    PROFILE.viewN = TECHVIEW.n;
+    PROFILE.viewSig = vf.map(f => f + ":" + (lordOf(f) || "-") + ":" + lordLv(f).join("") + ":" + techSelected(f).filter(n => n.e.length).map(n => n.id).join(",")).join(";") + "|" + heroOn.map(st => st + ":" + heroLv(st).join("")).join(";");
   }
-  const save = () => PREF.set("profile", {on: PROFILE.on, fac: PROFILE.fac, lord: PROFILE.lord, level: PROFILE.level, sv: PROFILE.sv, fromSave: PROFILE.fromSave});
-  const changed = () => { apply(); save(); drawBar(); drawTechBtn(); if (typeof CampDuels !== "undefined") CampDuels.schedule(); document.dispatchEvent(new Event("rorchange")); };
+  const save = () => PREF.set("profile", {sv: PROFILE.sv});
+  const changed = () => { saveLords(); apply(); save(); drawBar(); drawTechBtn(); if (typeof CampDuels !== "undefined") CampDuels.schedule(); document.dispatchEvent(new Event("rorchange")); };
 
-    { const s = PREF.get("profile", null), t = PREF.get("techs", null);
+    { const s = PREF.get("profile", null), t = PREF.get("techs", null), l = PREF.get("lords", null), h = PREF.get("heroes", null);
     if (t && typeof t === "object") for (const [f, v] of Object.entries(t)) if (D.facInfo[f] && v && typeof v.m === "string") TECHST[f] = {m: v.m, tier: Math.max(1, +v.tier || 3), sel: Array.isArray(v.sel) ? v.sel : []};
-    if (s && s.fac && facs.includes(s.fac)) { PROFILE.fac = s.fac; PROFILE.lord = typeof s.lord === "string" ? s.lord : "auto"; PROFILE.on = !!s.on; PROFILE.level = Math.min(50, Math.max(1, Math.round(+s.level) || 1)); if (s.sv && s.sv.lords) { PROFILE.sv = s.sv; PROFILE.fromSave = !!s.fromSave; }
-      if (!t && typeof s.tech === "string") { TECHST[s.fac] = {m: s.tech, tier: Math.max(1, +s.techTier || 3), sel: Array.isArray(s.techSel) ? s.techSel : []}; saveTechs(); } } }   // reprise des technologies réglées dans l'ancienne « Ma campagne »
-  if (!PROFILE.fac) PROFILE.fac = facs.find(f => f === "wh_main_emp_empire") || facs[0] || null;
+    const clampLv = v => Math.min(50, Math.max(1, Math.round(+v) || 1));
+    if (l && typeof l === "object") for (const [f, v] of Object.entries(l)) if (D.facInfo[f] && v) LORDST[f] = {st: typeof v.st === "string" ? v.st : "auto", lv: clampLv(v.lv), m: v.m === "custom" ? "custom" : "auto", al: v.al && typeof v.al === "object" ? v.al : {}};
+    if (h && typeof h === "object") for (const [st, v] of Object.entries(h)) if (HEROES[st] && v) HEROST[st] = {lv: clampLv(v.lv), al: v.al && typeof v.al === "object" ? v.al : {}};
+    if (s && s.sv && s.sv.lords) PROFILE.sv = s.sv;
+    // reprise de l'ancienne « Ma campagne » (faction + seigneur + niveau + technologies) : devient le réglage de cette faction
+    if (!l && s && s.fac && D.facInfo[s.fac] && s.on) { LORDST[s.fac] = {st: typeof s.lord === "string" ? s.lord : "auto", lv: clampLv(s.level), m: "auto", al: {}}; saveLords(); }
+    if (!t && s && s.fac && typeof s.tech === "string") { TECHST[s.fac] = {m: s.tech, tier: Math.max(1, +s.techTier || 3), sel: Array.isArray(s.techSel) ? s.techSel : []}; saveTechs(); } }
   if (!facs.length) { document.querySelectorAll("[data-profui]").forEach(e => e.remove()); return; }
 
-  /* ---------- Bandeau permanent (sous les onglets) : on sait toujours si un profil est actif ---------- */
+  /* ---------- Bandeau (sous les onglets) : import d'une sauvegarde, état du recalcul des duels ---------- */
   const bar = document.createElement("div"); bar.className = "profbar"; bar.dataset.profui = "1";
   const nav = document.getElementById("nav"); (nav ? nav.parentNode : document.body).insertBefore(bar, nav ? nav.nextSibling : null);
   function drawBar() {
-    const st = PROFILE.on ? PROFILE.st : null;
-    if (PROFILE.on) {
-      const who = st ? lordLabel(st) : "sans seigneur", fn = D.factions[PROFILE.fac] || PROFILE.fac;
-      bar.className = "profbar on";
-      bar.innerHTML = `<span class="pbtxt">⚑ <b>Ma campagne</b> : ${esc(fn)} — ${esc(who)}${PROFILE.level > 1 ? ` niv. ${PROFILE.level}` : ""} · stats modifiées de ${PROFILE.n} unité${PROFILE.n > 1 ? "s" : ""}</span>` +
-        `<small class="pbst">${esc(PROFILE.duelSt || "")}</small><button type="button" data-pedit>Modifier</button><button type="button" data-poff>Désactiver</button>`;
-    } else { bar.className = "profbar"; bar.innerHTML = `<button type="button" data-pedit>Ma campagne…</button><small>Applique à tout le site le seigneur et les bonus de ta faction.</small>`; }
+    const v = PROFILE.sv;
+    bar.className = "profbar" + (PROFILE.viewN ? " on" : "");
+    bar.innerHTML = `<button type="button" data-pedit>${v ? "Ma sauvegarde…" : "Importer ma sauvegarde…"}</button>` +
+      `<small>${v ? `${esc(v.name || "Sauvegarde")} · ${esc(D.factions[v.fac] || v.fac)}` : "Remplit le seigneur, ses compétences et les technologies de ta faction."}</small><small class="pbst">${esc(PROFILE.duelSt || "")}</small>`;
   }
 
-  /* ---------- Fenêtre de réglage ---------- */
+  /* ---------- Fenêtre « Ma sauvegarde » (import seulement) ---------- */
   const dlg = document.createElement("dialog"); dlg.id = "profdlg"; dlg.dataset.profui = "1"; document.body.appendChild(dlg);
-  const byCul = {}; facs.forEach(f => (byCul[D.facInfo[f].culture] ??= []).push(f));
-
-  /* ---------- Sélecteurs avec icônes (faction : blason ; seigneur : portrait) ---------- */
-  const lordIcon = st => { const u = FX.lords[st] && UN[FX.lords[st].unit]; return u && typeof portrait === "function" ? portrait(u, "pks") : ""; };
-  const facBtn = f => `${crest(f, "s")}<span class="pkt">${esc(D.factions[f] || f)}</span>`;
-  const lordBtn = () => { const st = stOf(); return `${st ? lordIcon(st) : ""}<span class="pkt">${st ? esc(lordLabel(st)) + (PROFILE.lord === "auto" ? " (auto)" : "") : "Aucun seigneur"}</span>`; };
-  const pkItem = (kind, v, ic, label, sel) => `<div class="pki${sel ? " sel" : ""}" data-pk-${kind}="${esc(v)}" data-q="${esc(label.toLowerCase())}">${ic}<span class="pkt">${esc(label)}</span></div>`;
-  const picker = (kind, label, btn, items) => `<div class="pkw"><small>${label}</small><button type="button" class="pkb" data-pkbtn="${kind}">${btn}<i>▾</i></button><div class="pkp" hidden><input class="pkq" placeholder="Filtrer…" spellcheck="false"><div class="pkl">${items}</div></div></div>`;
+  const lordIcon = st => { const u = FX.lords[st] && UN[FX.lords[st].unit] || (HEROES[st] && UN[HEROES[st].unit]); return u && typeof portrait === "function" ? portrait(u, "pks") : ""; };
   const techPresets = (m, hasSave, mt) => { const btn = (v, t, dis, tip) => `<button type="button" data-tech="${v}" class="${m === v ? "on" : ""}" ${dis ? "disabled" : ""}${tip ? ` title="${tip}"` : ""}>${t}</button>`;
     return `${btn("none", "Aucune")}${btn("save", "Ma sauvegarde", !hasSave)}${btn("tier", "Jusqu'à N étapes…", false, "Recherche tout ce qu'on peut atteindre en N recherches depuis le début de l'arbre (prérequis respectés)")}${btn("all", "Toutes")}`; };
   /* Résumé des technologies d'une faction (mode, nombre recherché, effets de stats) */
@@ -244,11 +269,6 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
     const m = techMode(f), s = techSelected(f), fx = s.filter(n => n.e.length).length, k = tState(f).tier;
     const how = m === "save" ? " (recherchées dans ta sauvegarde)" : m === "custom" ? " (ta sélection)" : m === "tier" ? ` (jusqu'à ${k} étape${k > 1 ? "s" : ""} de recherche)` : m === "all" ? " (tout l'arbre)" : "";
     return s.length ? `${s.length} recherchée${s.length > 1 ? "s" : ""}${how}, ${fx} avec effets de stats d'unités` : "aucune recherchée";
-  };
-  const techBlock = () => {
-    const tot = techNodes(PROFILE.fac).length;
-    return `<h3>Technologies</h3><p class="dlcp">${tot ? `${esc(D.factions[PROFILE.fac] || PROFILE.fac)} : ${techSummary(PROFILE.fac)}. Les technologies se règlent <b>par faction</b>, indépendamment de « Ma campagne » (bouton « Technologies… » sous le choix de faction) ; celles de ta faction s'appliquent aussi tant que ta campagne est active.` : "Pas d'arbre technologique connu pour cette faction."}</p>
-      ${tot ? `<button type="button" data-techopen="${esc(PROFILE.fac)}">Ouvrir l'arbre technologique…</button>` : ""}`;
   };
   /* ---------- Arbre technologique interactif (fenêtre à part), dessiné comme l'écran du jeu (ui_ref/NOTES.md, layout technology_panel) ----------
      Paliers = colonnes (gauche -> droite), indentation = lignes, + décalages en pixels du jeu ; nœud = bannière 230×67 avec icône ronde 72×72 à gauche,
@@ -353,29 +373,26 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
     techTab = null; drawTree(); if (!tdlg.open) tdlg.showModal(); };
   /* Après un changement de technologies : recalcul des stats, mémorisation, bandeaux, duels de la campagne si c'est sa faction, redessin des onglets */
   const techChanged = f => { saveTechs(); apply(); drawBar(); drawTechBtn(); if (typeof CampDuels !== "undefined") CampDuels.schedule(); document.dispatchEvent(new Event("rorchange")); };
-  const draw = () => {
-    const st = stOf(), lord = st ? FX.lords[st] : null, eff = effOf(st), cond = lord ? lord.effects.filter(e => e.stat && e.cond).length : 0;
-    const cults = D.cultureOrder.filter(c => byCul[c]).sort((a, b) => D.cultures[a].localeCompare(D.cultures[b], "fr"));
-    const auto = autoLord(PROFILE.fac), tgt = e => e.units === "lord" ? "le seigneur seul" : e.units == null ? "toutes les unités de la faction" : `certaines unités (${e.units.length} type${e.units.length > 1 ? "s" : ""})`;
-    dlg.innerHTML = `<div class="dlch"><h2>Ma campagne</h2><button class="x" type="button" data-close>✕</button></div>
-      <p class="dlcp">Choisis ta faction et son seigneur : ses bonus de stats par défaut sont appliqués aux unités de la faction <b>partout sur le site</b> (tier list, unités par faction, fiche d'unité, combat). Les rangs « Top / Bottom % » se recalculent sur les stats modifiées.</p>
-      <label class="chk dlcmain"><input type="checkbox" data-on ${PROFILE.on ? "checked" : ""}> Activer ma campagne</label>
-      <div class="profsv"><b>Ma sauvegarde</b> <input type="file" id="profsave" accept=".save,*/*" hidden><button type="button" data-svbtn>${PROFILE.sv ? "Importer une autre sauvegarde…" : "Importer ma sauvegarde (.save)…"}</button><button type="button" data-svpath title="%AppData%\\The Creative Assembly\\Warhammer3\\save_games">Copier le dossier des sauvegardes</button><small data-svmsg>${PROFILE.sv ? svInfo() : "Lue dans ton navigateur, rien n'est envoyé. Remplit la faction, le seigneur, son niveau et ses compétences prises, et retient les technologies recherchées."}</small>${PROFILE.sv && !PROFILE.fromSave ? `<button type="button" data-svuse>Reprendre les compétences de la sauvegarde</button>` : ""}</div>
-      <div class="profrow">${picker("fac", "Faction", facBtn(PROFILE.fac), cults.map(c => `<div class="pkh">${esc(D.cultures[c])}</div>` + byCul[c].sort((a, b) => D.factions[a].localeCompare(D.factions[b], "fr")).map(f => pkItem("fac", f, crest(f, "s"), D.factions[f], f === PROFILE.fac)).join("")).join(""))}
-      ${picker("lord", "Seigneur", lordBtn(), pkItem("lord", "auto", auto ? lordIcon(auto) : "", "Auto — " + (auto ? lordLabel(auto) : "aucun seigneur de départ connu"), PROFILE.lord === "auto") + pkItem("lord", "none", "", "Aucun seigneur", PROFILE.lord === "none") + lordChoices(PROFILE.fac).sort((a, b) => ((svLord(b) || {}).rank || 0) - ((svLord(a) || {}).rank || 0)).map(x => pkItem("lord", x, lordIcon(x), lordLabel(x) + (svLord(x) ? ` — niv. ${svLord(x).rank} (sauvegarde)` : ""), PROFILE.lord === x)).join(""))}</div>
-      <div class="profrow"><label><span>Niveau du seigneur : <b data-lvtxt>${PROFILE.level}</b> <small>(${Math.max(0, PROFILE.level - 1)} point${PROFILE.level > 2 ? "s" : ""} de compétence${PROFILE.alloc.length ? `, ${spent()} dépensé${spent() > 1 ? "s" : ""} dans les bonus d'armée` : ""})</small></span>
-        <input type="range" min="1" max="50" value="${PROFILE.level}" data-level></label><button type="button" data-lvmax>Tout au max (niveau 50)</button></div>
-      ${TECH && Object.keys(TECH).length ? techBlock() : ""}
-      <h3>Effets appliqués${st ? " — " + esc(lordLabel(st)) : ""}</h3>
-      <ul class="proflist">${eff.length ? eff.map(e => `<li title="${esc(e.label)} (${esc(e.src)})">${LAB[e.stat]} ${e.v > 0 ? "+" : ""}${e.v}${e.pct ? " %" : ""} — ${tgt(e)}</li>`).join("") : `<li class="none">${st ? "Aucun effet de stats par défaut (ses effets de départ sont surtout des effets de campagne)." : "Aucun seigneur : aucun effet."}</li>`}${cond ? `<li class="none">${cond} effet(s) conditionnel(s) non appliqué(s) (terrain, embuscade, race adverse…).</li>` : ""}</ul>
-      ${PROFILE.alloc.length ? `<h3>${usingSave(st) ? "Compétences prises dans ta sauvegarde" : "Compétences choisies automatiquement"}</h3><ul class="proflist">${PROFILE.alloc.map(x => `<li>${esc(x.n)} <b>${x.lv}/${x.max}</b> — ${x.effs.map(e => `${LAB[e.s]} ${e.v > 0 ? "+" : ""}${e.v}${e.p ? " %" : ""}${e.u === "lord" ? " (seigneur)" : ""}${e.c ? ` <i>si ${e.c.map(g => (typeof TAG_TXT !== "undefined" && TAG_TXT[g]) || g).join(" / ")} (Combat)</i>` : ""}`).join(", ")}${x.innate ? " · innée" : ""}</li>`).join("")}</ul>` : ""}
-      <p class="dlcp">Le site dépense les points tout seul, en priorisant ce qui apporte le plus à la faction (heuristique) ; pas de choix compétence par compétence. Les technologies de la faction sont réglables ci-dessus ; pas encore pris en compte : les autres bonus de faction (bâtiments, ressources, rituels). Les duels et le classement par duels sont recalculés automatiquement pour ton profil (voir le bandeau). Dans le Combat, l'effet de ce même seigneur n'est pas compté deux fois.</p>
-      <p class="dlcp" style="margin-bottom:16px"><button type="button" data-poff2>Désactiver et revenir aux stats du jeu</button></p>`;
-  };
-
-  /* ---------- Import d'une sauvegarde (.save) : voir savereader.js ---------- */
+  /* ---------- Import d'une sauvegarde (.save, voir savereader.js) : remplit, pour la faction jouée, son seigneur (niveau, compétences prises)
+     et ses technologies recherchées ; tout reste ensuite modifiable (boutons « Seigneur… », « Héros… », « Technologies… » sous le choix de faction). ---------- */
   const svLord = st => PROFILE.sv && PROFILE.sv.lords[st];
-  const svInfo = () => { const v = PROFILE.sv, n = Object.keys(v.lords).length; return `${esc(v.name || "Sauvegarde")} · ${esc(D.factions[v.fac] || v.fac)} · ${n} seigneur${n > 1 ? "s" : ""} lu${n > 1 ? "s" : ""}, ${v.techs.length} technologie${v.techs.length > 1 ? "s" : ""} recherchée${v.techs.length > 1 ? "s" : ""}${PROFILE.fromSave ? " · compétences de la sauvegarde appliquées" : ""}`; };
+  const alFromSave = st => { const tree = SK.lords[st] || [], got = (svLord(st) || {}).skills || {}, al = {}; tree.forEach((t, i) => { const l = Math.min(maxLv(t), got[t.k] || 0); if (l) al[i] = l; }); return al; };
+  /* Seigneur de la sauvegarde -> réglage de sa faction ; puis la tier list affiche cette faction */
+  function useSaveLord(st) {
+    const v = PROFILE.sv; if (!v || !D.facInfo[v.fac] || !svLord(st)) return;
+    LORDST[v.fac] = {st, lv: Math.min(50, Math.max(1, svLord(st).rank)), m: "custom", al: alFromSave(st)};
+    tState(v.fac).m = "save"; saveTechs();
+    showFaction(v.fac); changed();
+  }
+  const showFaction = f => { const el = document.getElementById("faction"); if (!el || typeof setFac !== "function" || el.value === f) return; setFac(el, f); el.dispatchEvent(new Event("change")); };
+  function drawImport() {
+    const v = PROFILE.sv, lords = v ? Object.keys(v.lords).sort((a, b) => v.lords[b].rank - v.lords[a].rank) : [];
+    dlg.innerHTML = `<div class="dlch"><h2>Ma sauvegarde</h2><button class="x" type="button" data-close>✕</button></div>
+      <p class="dlcp">Importe une sauvegarde (.save) : elle est lue dans ton navigateur, rien n'est envoyé. Elle remplit, pour la faction jouée, <b>son seigneur</b> (niveau et compétences réellement prises) et <b>ses technologies recherchées</b>, puis la tier list affiche cette faction. Tout reste modifiable ensuite avec les boutons « Seigneur… », « Héros… » et « Technologies… » sous le choix de faction.</p>
+      <div class="profsv"><input type="file" id="profsave" accept=".save,*/*" hidden><button type="button" data-svbtn>${v ? "Importer une autre sauvegarde…" : "Importer ma sauvegarde (.save)…"}</button><button type="button" data-svpath title="%AppData%\\The Creative Assembly\\Warhammer3\\save_games">Copier le dossier des sauvegardes</button><small data-svmsg>${v ? `${esc(v.name || "Sauvegarde")} · ${esc(D.factions[v.fac] || v.fac)} · ${lords.length} seigneur${lords.length > 1 ? "s" : ""}, ${v.techs.length} technologie${v.techs.length > 1 ? "s" : ""} recherchée${v.techs.length > 1 ? "s" : ""}` : ""}</small></div>
+      ${v && D.facInfo[v.fac] ? `<h3>Seigneurs de la sauvegarde</h3><ul class="proflist">${lords.map(st => `<li>${lordIcon(st)} ${esc(lordLabel(st))} — niv. ${v.lords[st].rank}${lState(v.fac).st === st && lState(v.fac).m === "custom" ? " · <b>utilisé</b>" : ""} <button type="button" data-svlord="${esc(st)}">Utiliser pour ${esc(D.factions[v.fac])}</button></li>`).join("") || `<li class="none">Aucun seigneur reconnu.</li>`}</ul>
+        <p class="dlcp"><button type="button" data-svshow>Afficher ${esc(D.factions[v.fac])} dans la tier list</button></p>` : v ? `<p class="dlcp">Faction « ${esc(v.fac)} » inconnue du site.</p>` : ""}`;
+  }
   async function importSave(file) {
     const msg = t => { const m = dlg.querySelector("[data-svmsg]"); if (m) m.textContent = t; };
     if (!window.SaveReader) { msg("Lecteur de sauvegarde indisponible."); return; }
@@ -387,30 +404,15 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
       if (!hk) { msg("Aucune faction jouée par un joueur dans cette sauvegarde."); return; }
       const f = res.factions[hk], lords = {};
       for (const c of f.chars) if (c.type === "general" && FX.lords[c.st] && !lords[c.st]) lords[c.st] = {rank: c.rank, xp: c.xp, unspent: c.unspent, skills: c.skills};
+      PROFILE.sv = {name: file.name.replace(/\.save$/i, "").replace(/_/g, " "), fac: hk, techs: f.techs, lords}; save();
       const best = Object.keys(lords).sort((a, b) => lords[b].rank - lords[a].rank)[0];
-      PROFILE.sv = {name: file.name.replace(/\.save$/i, "").replace(/_/g, " "), fac: hk, techs: f.techs, lords};
-      if (D.facInfo[hk]) PROFILE.fac = hk;
-      PROFILE.lord = best || "auto"; PROFILE.level = best ? Math.min(50, lords[best].rank) : PROFILE.level; PROFILE.fromSave = !!best; PROFILE.on = true;
-      changed(); draw();
-      const m = dlg.querySelector("[data-svmsg]"); if (m && !D.facInfo[hk]) m.textContent += " · faction « " + hk + " » inconnue du site : choisis-la à la main.";
+      if (D.facInfo[hk]) { if (best) useSaveLord(best); else { tState(hk).m = "save"; saveTechs(); showFaction(hk); changed(); } }
+      drawImport(); drawBar();
     } catch (e) { msg("Échec de lecture : " + (e && e.message || e)); console.error(e); }
   }
-  const open = () => { draw(); dlg.showModal(); };
-  document.addEventListener("click", e => { if (e.target.closest("[data-pedit]")) open(); const o = e.target.closest("[data-poff]"); if (o) { PROFILE.on = false; changed(); } });
-  dlg.addEventListener("click", e => { if (e.target === dlg || e.target.closest("[data-close]")) dlg.close();
-    if (e.target.closest("[data-poff2]")) { PROFILE.on = false; changed(); draw(); } });
+  document.addEventListener("click", e => { if (e.target.closest("[data-pedit]")) { drawImport(); dlg.showModal(); } });
   dlg.addEventListener("click", e => {
-    const b = e.target.closest("[data-pkbtn]");
-    if (b) { const p = b.parentNode.querySelector(".pkp"), was = p.hidden; dlg.querySelectorAll(".pkp").forEach(x => { x.hidden = true; }); p.hidden = !was; if (!p.hidden) { const q = p.querySelector(".pkq"); q.value = ""; p.querySelectorAll(".pki,.pkh").forEach(x => { x.hidden = false; }); q.focus(); const sel = p.querySelector(".pki.sel"); if (sel) sel.scrollIntoView({block: "nearest"}); } return; }
-    const f = e.target.closest("[data-pk-fac]"), l = e.target.closest("[data-pk-lord]");
-    if (f) { PROFILE.fac = f.dataset.pkFac; PROFILE.lord = "auto"; PROFILE.on = true; changed(); draw(); return; }
-    if (l) { PROFILE.lord = l.dataset.pkLord; PROFILE.on = true; const sl = svLord(PROFILE.lord); if (sl) { PROFILE.fromSave = true; PROFILE.level = Math.min(50, sl.rank); } changed(); draw(); return; }
-    if (!e.target.closest(".pkp")) dlg.querySelectorAll(".pkp").forEach(x => { x.hidden = true; });
-  });
-  dlg.addEventListener("input", e => { const q = e.target.closest(".pkq"); if (!q) return; const t = q.value.trim().toLowerCase();
-    q.parentNode.querySelectorAll(".pki").forEach(x => { x.hidden = !!t && !x.dataset.q.includes(t); });
-    q.parentNode.querySelectorAll(".pkh").forEach(h => { let n = h.nextElementSibling, any = false; while (n && n.classList.contains("pki")) { if (!n.hidden) any = true; n = n.nextElementSibling; } h.hidden = !!t && !any; }); });
-  dlg.addEventListener("click", e => {
+    if (e.target === dlg || e.target.closest("[data-close]")) { dlg.close(); return; }
     if (e.target.closest("[data-svbtn]")) {
       if (window.showOpenFilePicker) {                       // Chrome / Edge : le sélecteur retient le dernier dossier (id) ; un navigateur ne peut pas imposer un chemin
         showOpenFilePicker({id: "tww3save", startIn: "documents", types: [{description: "Sauvegarde Warhammer III", accept: {"application/octet-stream": [".save"]}}]})
@@ -419,22 +421,99 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
     }
     if (e.target.closest("[data-svpath]")) { const p = "%AppData%\\The Creative Assembly\\Warhammer3\\save_games", m = dlg.querySelector("[data-svmsg]");
       (navigator.clipboard ? navigator.clipboard.writeText(p) : Promise.reject()).then(() => { m.textContent = "Chemin copié : colle-le dans la barre d'adresse de la fenêtre de sélection."; }, () => { m.textContent = "Chemin : " + p; }); }
-    if (e.target.closest("[data-svuse]")) { PROFILE.fromSave = true; const l = svLord(stOf()); if (l) PROFILE.level = Math.min(50, l.rank); changed(); draw(); }
+    const sl = e.target.closest("[data-svlord]"); if (sl) { useSaveLord(sl.dataset.svlord); drawImport(); }
+    if (e.target.closest("[data-svshow]") && PROFILE.sv) { showFaction(PROFILE.sv.fac); dlg.close(); }
   });
   dlg.addEventListener("change", e => { if (e.target.id === "profsave" && e.target.files[0]) importSave(e.target.files[0]); });
-  dlg.addEventListener("input", e => { if ("level" in e.target.dataset) dlg.querySelector("[data-lvtxt]").textContent = e.target.value; });     // pendant le glissement : seulement l'affichage
-  dlg.addEventListener("click", e => { if (e.target.closest("[data-lvmax]")) { PROFILE.level = 50; PROFILE.fromSave = false; PROFILE.on = true; changed(); draw(); } });
-  dlg.addEventListener("change", e => { const c = e.target;
-    if ("level" in c.dataset) { PROFILE.level = +c.value; PROFILE.fromSave = false; PROFILE.on = true; }
-    else if ("on" in c.dataset) PROFILE.on = c.checked;
-    else if ("fac" in c.dataset) { PROFILE.fac = c.value; PROFILE.lord = "auto"; PROFILE.on = true; }
-    else if ("lord" in c.dataset) { PROFILE.lord = c.value; PROFILE.on = true; }
-    else return;
-    changed(); draw(); });
+
+  /* ---------- Arbre de compétences (seigneur d'une faction, ou héros) : un clic = +1 niveau, « − » = −1 ; prérequis, exclusivités et points disponibles respectés ----------
+     Lignes = lignes de compétences du jeu (indent), colonnes = paliers ; les traits de personnalité (tirés au hasard par le jeu) ne sont pas affichés. */
+  const sdlg = document.createElement("dialog"); sdlg.id = "skilldlg"; sdlg.dataset.profui = "1"; document.body.appendChild(sdlg);
+  let skCtx = null;                                     // {kind: "lord", fac} | {kind: "hero", fac, st}
+  const heroesOf = f => Object.keys(HEROES).filter(st => SK.lords[st] && HEROES[st].units.some(id => UN[id] && inFac(UN[id], f))).sort((a, b) => lordLabel(a).localeCompare(lordLabel(b), "fr"));
+  const skNm = t => window.LANG === "en" ? t.n : (t.nf || t.n);
+  /* Sous-type, niveau du personnage et niveaux par nœud de l'arbre affiché */
+  function skCur() {
+    if (!skCtx) return null;
+    if (skCtx.kind === "lord") { const st = lordOf(skCtx.fac), s = lState(skCtx.fac); return st ? {st, lvl: s.lv, lv: lordLv(skCtx.fac), auto: s.m === "auto"} : {st: null, lvl: s.lv, lv: [], auto: s.m === "auto"}; }
+    const st = skCtx.st; if (!st) return {st: null, lvl: 1, lv: [], auto: false};
+    const s = HEROST[st]; return {st, lvl: s ? s.lv : 1, lv: s ? heroLv(st) : skInnate(SK.lords[st] || []), auto: false};
+  }
+  /* Écrit des niveaux à la main (passe le seigneur en mode « à la main ») */
+  function skSet(lv) {
+    const al = {}; lv.forEach((l, i) => { if (l) al[i] = l; });
+    if (skCtx.kind === "lord") Object.assign(lState(skCtx.fac), {m: "custom", al}); else hState(skCtx.st).al = al;
+    changed(); drawSkills();
+  }
+  function skClick(i, minus) {
+    const c = skCur(); if (!c || !c.st) return; const tree = SK.lords[c.st], lv = c.lv.slice(), inn = skInnate(tree);
+    if (minus) { if (lv[i] <= inn[i]) return; lv[i]--; skSet(sanitize(c.st, c.lvl, Object.fromEntries(lv.map((l, j) => [j, l])))); return; }
+    const lockBy = skLockedBy(tree, lv, i);
+    if (lockBy >= 0) {                                   // verrouillée par une compétence exclusive prise : on change de choix
+      lv[lockBy] = inn[lockBy]; const keep = sanitize(c.st, c.lvl, Object.fromEntries(lv.map((l, j) => [j, l]))); keep.forEach((l, j) => { lv[j] = l; });
+    }
+    if (skSpent(tree, lv) >= Math.max(0, c.lvl - 1)) { skFlash("Plus de point disponible : monte le niveau du personnage ou retire un point ailleurs."); return; }
+    if (!skCanAdd(tree, lv, i)) { skFlash("Prérequis non remplis."); return; }
+    lv[i]++; skSet(lv);
+  }
+  const skFlash = t => { const m = sdlg.querySelector("[data-skmsg]"); if (m) { m.textContent = t; m.classList.add("warn"); setTimeout(() => m.classList.remove("warn"), 1600); } };
+  function drawSkills() {
+    const c = skCur(), f = skCtx.fac, isLord = skCtx.kind === "lord";
+    const tree = c && c.st ? SK.lords[c.st] : [], show = tree.map((t, i) => i).filter(i => !tree[i].bg);
+    const lv = c ? c.lv : [], pts = c ? Math.max(0, c.lvl - 1) : 0, used = c && c.st ? skSpent(tree, lv) : 0;
+    const t0 = Math.min(...show.map(i => tree[i].t)), rows = [...new Set(show.map(i => tree[i].x))].sort((a, b) => a - b), ri = new Map(rows.map((x, k) => [x, k]));
+    const CW = 214, CH = 66, PADS = 18, pos = new Map(show.map(i => [i, {x: PADS + (tree[i].t - t0) * CW, y: PADS + ri.get(tree[i].x) * CH}]));
+    const W = show.length ? Math.max(...[...pos.values()].map(p => p.x)) + 200 + PADS : 300, H = show.length ? Math.max(...[...pos.values()].map(p => p.y)) + 58 + PADS : 100;
+    const links = show.flatMap(i => tree[i].pa.filter(j => pos.has(j)).map(j => { const a = pos.get(j), b = pos.get(i), x1 = a.x + 200, y1 = a.y + 29, x2 = b.x, y2 = b.y + 29, mx = (x1 + x2) / 2;
+      return `<path d="M${x1} ${y1} H${mx} V${y2} H${x2}" class="${lv[j] > 0 ? "on" : ""}"/>`; })).join("");
+    const cards = show.map(i => { const t = tree[i], p = pos.get(i), mx = maxLv(t), l = lv[i] || 0, lockBy = skLockedBy(tree, lv, i);
+      const st = l >= mx ? "max" : l > 0 ? "has" : lockBy >= 0 ? "ex" : skCanAdd(tree, lv, i) && used < pts ? "av" : "lk";
+      const next = t.L[Math.min(mx, l + 1)] || [], eff = (l ? t.L[l] : next) || [];
+      return `<div class="sk-n ${st}" data-sk="${i}" style="left:${p.x}px;top:${p.y}px" title="${esc(skTip(t, l, lockBy >= 0 ? tree[lockBy] : null, tree))}">
+        <b>${esc(skNm(t))}</b><span class="sk-pips">${Array.from({length: mx}, (_, k) => `<i class="${k < l ? "on" : ""}"></i>`).join("")}</span>
+        <small>${esc(eff.slice(0, 2).map(statTxt).join(" · "))}</small>${l > (t.p0 > 0 ? 1 : 0) ? `<button type="button" class="sk-minus" data-skminus="${i}" title="Retirer un point">−</button>` : ""}${lockBy >= 0 ? `<img class="sk-lock" src="${TUI_IMG}skins/default/padlock.png" alt="">` : ""}</div>`; }).join("");
+    const opts = isLord ? [["auto", "Auto — " + (autoLord(f) ? lordLabel(autoLord(f)) : "aucun seigneur de départ connu")], ["none", "Aucun seigneur"]].concat(lordChoices(f).map(st => [st, lordLabel(st)]))
+      : heroesOf(f).map(st => [st, lordLabel(st) + (HEROST[st] ? " ★" : "")]);
+    const curSel = isLord ? lState(f).st : skCtx.st;
+    sdlg.innerHTML = `<div class="tt-head"><h2>${isLord ? "Seigneur" : "Héros"} — ${esc(D.factions[f] || f)}</h2><button class="x" type="button" data-skclose>✕</button></div>
+      <div class="sk-bar"><label><span>${isLord ? "Seigneur" : "Héros"}</span><select data-skwho>${opts.map(([v, t]) => `<option value="${esc(v)}"${v === curSel ? " selected" : ""}>${esc(t)}</option>`).join("")}</select></label>
+        ${c && c.st ? `<label class="sk-lvl"><span>Niveau <b data-sklvtxt>${c.lvl}</b></span><input type="range" min="1" max="50" value="${c.lvl}" data-sklv></label>
+        <span class="sk-pts ${used > pts ? "over" : ""}">Points : <b>${used}</b> / ${pts}</span>
+        <button type="button" data-skauto ${isLord && c.auto ? 'class="on"' : ""}>Répartir automatiquement</button><button type="button" data-skclear>Tout retirer</button>` : ""}</div>
+      <p class="dlcp" data-skmsg>${!c || !c.st ? (isLord ? "Aucun seigneur pour cette faction." : heroesOf(f).length ? "Choisis un héros." : "Aucun héros avec un arbre de compétences connu pour cette faction.")
+        : isLord ? (c.auto ? "Points répartis automatiquement (ce qui apporte le plus à la faction). Clique une compétence pour passer à la main." : "Répartition à la main. Clique une compétence pour ajouter un point, « − » pour en retirer un.")
+        : "Les compétences d'un héros ne modifient que ses propres stats. Clique une compétence pour ajouter un point, « − » pour en retirer un."}
+        Compétences exclusives : en prendre une verrouille l'autre (cadenas) ; clique la verrouillée pour changer de choix.</p>
+      <div class="sk-scroll"><div class="sk-canvas" style="width:${W}px;height:${H}px"><svg width="${W}" height="${H}">${links}</svg>${cards}</div></div>`;
+  }
+  const skTip = (t, l, lockT, tree) => [skNm(t) + (l ? ` — niveau ${l}/${maxLv(t)}` : ""), ...Object.keys(t.L).map(k => `Niveau ${k} : ${t.L[k].map(statTxt).join(", ")}`),
+    lockT ? `Verrouillée : exclusive avec « ${skNm(lockT)} »` : "", (t.lk || []).length ? `Exclusive avec : ${t.lk.map(([x]) => skNm(tree[x])).join(", ")}` : "",
+    t.pa.length ? `Prérequis : ${t.pa.map(j => skNm(tree[j])).join(", ")}` : ""].filter(Boolean).join("\n");
+  function openSkills(kind, f) {
+    f = f && D.facInfo[f] ? f : viewFacs()[0] || PROFILE.fac; if (!f) return;
+    const hs = heroesOf(f); skCtx = kind === "hero" ? {kind, fac: f, st: (skCtx && skCtx.kind === "hero" && hs.includes(skCtx.st) ? skCtx.st : hs.find(st => HEROST[st]) || hs[0] || null)} : {kind: "lord", fac: f};
+    drawSkills(); if (!sdlg.open) sdlg.showModal();
+  }
+  document.addEventListener("click", e => { const b = e.target.closest("[data-skopen]"); if (b) { const [k, f] = b.dataset.skopen.split(":"); openSkills(k, f); } });
+  sdlg.addEventListener("click", e => {
+    if (e.target === sdlg || e.target.closest("[data-skclose]")) { sdlg.close(); return; }
+    const mi = e.target.closest("[data-skminus]"); if (mi) { e.stopPropagation(); skClick(+mi.dataset.skminus, true); return; }
+    const n = e.target.closest("[data-sk]"); if (n) { skClick(+n.dataset.sk, false); return; }
+    if (e.target.closest("[data-skauto]")) { const c = skCur(); if (!c || !c.st) return;
+      if (skCtx.kind === "lord") { lState(skCtx.fac).m = "auto"; changed(); drawSkills(); } else skSet(allocateLv(c.st, Math.max(0, c.lvl - 1), skCtx.fac, true)); return; }
+    if (e.target.closest("[data-skclear]")) { const c = skCur(); if (c && c.st) skSet(skInnate(SK.lords[c.st])); }
+  });
+  sdlg.addEventListener("input", e => { if ("sklv" in e.target.dataset) sdlg.querySelector("[data-sklvtxt]").textContent = e.target.value; });
+  sdlg.addEventListener("change", e => {
+    const c = e.target;
+    if ("sklv" in c.dataset) { const v = +c.value; if (skCtx.kind === "lord") lState(skCtx.fac).lv = v; else hState(skCtx.st).lv = v; changed(); drawSkills(); }
+    else if ("skwho" in c.dataset) { if (skCtx.kind === "lord") { Object.assign(lState(skCtx.fac), {st: c.value, m: "auto", al: {}}); changed(); } else skCtx.st = c.value; drawSkills(); }
+  });
+
   const applyPreset = m => { tState(techFac).m = m; techChanged(techFac); drawTree(); };
   document.addEventListener("click", e => { const b = e.target.closest("[data-techopen]"); if (b) openTree(b.dataset.techopen); });
   tdlg.addEventListener("click", e => {
-    if (e.target === tdlg || e.target.closest("[data-tclose]")) { tdlg.close(); if (dlg.open) draw(); return; }
+    if (e.target === tdlg || e.target.closest("[data-tclose]")) { tdlg.close(); return; }
     const nd = e.target.closest("[data-tnode]"); if (nd) { const id = nd.dataset.tnode; techToggle(techFac, id); techChanged(techFac); drawTree(); showTip(tdlg.querySelector(`[data-tnode="${CSS.escape(id)}"]`)); return; }
     const tb = e.target.closest("[data-ttab]"); if (tb) { techTab = tb.dataset.ttab; drawTree(); const s2 = tdlg.querySelector(".tt-scroll"); s2.scrollLeft = s2.scrollTop = 0; return; }
     const z = e.target.closest("[data-tzoom]"); if (z) { const d = +z.dataset.tzoom; techZoom = d ? Math.min(1.5, Math.max(0.4, Math.round((techZoom + d * 0.15) * 100) / 100)) : 1; drawTree(); return; }
@@ -460,14 +539,19 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
 
   /* ---------- Bouton « Technologies… » sous le choix de faction (tier list et « Unités par faction ») ----------
      Le sélecteur de faction est partagé par les deux onglets : quand il change, les stats sont recalculées AVANT que l'onglet se redessine (écoute en phase de capture). */
+  /* Encadré sous le choix de faction : seigneur, héros et technologies de la faction affichée (réglés par faction, indépendamment de l'import de sauvegarde) */
   function drawTechBtn() {
-    const vf = viewFacs(), txt = !vf.length ? "Choisis une faction (pas une race entière) pour régler ses technologies."
-      : vf.length === 1 ? `${esc(D.factions[vf[0]])} : ${techSummary(vf[0])}${TECHVIEW.n ? ` · ${TECHVIEW.n} unité${TECHVIEW.n > 1 ? "s" : ""} modifiée${TECHVIEW.n > 1 ? "s" : ""}` : ""}.`
-      : `${vf.length} factions affichées, chacune avec ses technologies${TECHVIEW.n ? ` · ${TECHVIEW.n} unités modifiées` : ""}.`;
-    document.querySelectorAll(".techbox").forEach(b => { b.innerHTML = `<button type="button" data-techopen="${vf.length === 1 ? esc(vf[0]) : ""}"><img src="${TUI_IMG}skins/default/icon_tech.png" alt="">Technologies…</button><small>${txt}</small><small class="duelst">${esc(PROFILE.duelSt || "")}</small>`; });
-  }
-  // « Unités par faction » recopie son choix dans #faction (événement change) : une seule écoute suffit pour les deux onglets
-  document.addEventListener("change", e => { if (e.target.id === "faction") { apply(); drawTechBtn(); if (typeof CampDuels !== "undefined") CampDuels.schedule(); } }, true);
+    const vf = viewFacs(), one = vf.length === 1 ? vf[0] : null;
+    let txt;
+    if (!vf.length) txt = "Choisis une faction (pas une race entière) pour régler son seigneur, ses héros et ses technologies.";
+    else if (one) {
+      const st = lordOf(one), s = lState(one), nh = heroesOf(one).filter(h => HEROST[h] && heroLv(h).some((l, i) => l > (SK.lords[h][i].p0 > 0 ? 1 : 0))).length;
+      txt = `<b>Seigneur</b> : ${st ? `${esc(lordLabel(st))}, niv. ${s.lv}${s.m === "custom" ? " (points à la main)" : ""}` : "aucun"} · <b>Technologies</b> : ${techSummary(one)}${nh ? ` · <b>Héros réglés</b> : ${nh}` : ""}${TECHVIEW.n ? ` · ${TECHVIEW.n} unité${TECHVIEW.n > 1 ? "s" : ""} modifiée${TECHVIEW.n > 1 ? "s" : ""}` : ""}.`;
+    } else txt = `${vf.length} factions affichées, chacune avec son seigneur et ses technologies${TECHVIEW.n ? ` · ${TECHVIEW.n} unités modifiées` : ""}.`;
+    const f = one || "";
+    document.querySelectorAll(".techbox").forEach(b => { b.innerHTML = `<div class="tbb"><button type="button" data-skopen="lord:${esc(f)}" ${one ? "" : "disabled"}>Seigneur…</button><button type="button" data-skopen="hero:${esc(f)}" ${one ? "" : "disabled"}>Héros…</button><button type="button" data-techopen="${esc(f)}"><img src="${TUI_IMG}skins/default/icon_tech.png" alt="">Technologies…</button></div><small>${txt}</small><small class="duelst">${esc(PROFILE.duelSt || "")}</small>`; });
+  }  // « Unités par faction » recopie son choix dans #faction (événement change) : une seule écoute suffit pour les deux onglets
+  document.addEventListener("change", e => { if (e.target.id === "faction") { apply(); drawTechBtn(); drawBar(); if (typeof CampDuels !== "undefined") CampDuels.schedule(); } }, true);
   apply(); drawBar();
   // profile.js est chargé AVANT app.js / browse.js : boutons et 1er calcul une fois tous les scripts exécutés (sélecteurs construits, faction mémorisée restaurée)
   setTimeout(() => {

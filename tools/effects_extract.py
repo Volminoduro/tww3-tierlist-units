@@ -159,8 +159,27 @@ def build_effects(T, units, loc, facinfo, loc_fr=None):
         L = loc if L is None else L
         v = tr_(L.get("character_skills_localised_name_" + k) or "", L)
         return v or ("" if L is not loc else k)
+    # Héros : sous-types dont l'unité associée est un héros (rôle « hero ») ; leurs compétences ne modifient que leurs propres stats (profile.js).
+    # Variantes de l'unité (montures, numérotées) : même base de clé, ou unité montée de units_custom_battle_mounts.
+    role_of = {u["id"]: u.get("role") for u in units}
+    base_ = lambda k: re.sub(r"_\d+$", "", k or "")
+    mounted_of = defaultdict(list)
+    for r in T.get("units_custom_battle_mounts", []):
+        if r.get("base_unit") and r.get("mounted_unit"): mounted_of[r["base_unit"]].append(r["mounted_unit"])
+    def variants(unit):
+        b = base_(unit); out = {x for x in ids if base_(x) == b} | {x for x in mounted_of.get(unit, []) if x in ids}
+        return sorted(out | ({unit} if unit in ids else set()))
+    heroes = {}
+    for st, ag in agents.items():
+        unit = ag.get("associated_unit_override")
+        if unit and role_of.get(unit) == "hero" and sub_sets.get(st): heroes[st] = {"unit": unit, "units": variants(unit)}
+    # Verrous d'exclusivité : prendre la compétence K (au niveau N) verrouille tel nœud (character_skill_nodes_skill_locks)
+    locks_of = defaultdict(list)
+    for r in T.get("character_skill_nodes_skill_locks", []):
+        if r.get("character_skill") and r.get("character_skill_node"): locks_of[r["character_skill"]].append((r["character_skill_node"], int(r.get("level") or 1)))
+    bg_skill = {r["key"] for r in T.get("character_skills", []) if r.get("is_background_skill") == "true"}   # traits de personnalité tirés au hasard : pas achetables avec des points
     skills = {}
-    for st in lords:
+    for st in list(lords) + [h for h in heroes if h not in lords]:
         tree, pos = [], {}
         for ss in sub_sets.get(st, []):
             for it in set_items.get(ss, []):
@@ -179,8 +198,11 @@ def build_effects(T, units, loc, facinfo, loc_fr=None):
                     if effs: L[lv] = effs
                 if not L: continue
                 pos[it] = len(tree)
-                tree.append({"id": it, "k": n["character_skill_key"], "n": nm_(n["character_skill_key"]), **({"nf": nm_(n["character_skill_key"], loc_fr)} if loc_fr and nm_(n["character_skill_key"], loc_fr) else {}), "t": int(n.get("tier") or 0), "p0": int(n.get("points_on_creation") or 0),
+                tree.append({"id": it, "k": n["character_skill_key"], "n": nm_(n["character_skill_key"]), **({"nf": nm_(n["character_skill_key"], loc_fr)} if loc_fr and nm_(n["character_skill_key"], loc_fr) else {}), "t": int(n.get("tier") or 0), "x": int(n.get("indent") or 0), "p0": int(n.get("points_on_creation") or 0), **({"bg": 1} if n["character_skill_key"] in bg_skill else {}),
                              "rq": int(n.get("required_num_parents") or 0), "r": 0, "L": L})
+        for t in tree:
+            lk = [[pos[nd], lv] for nd, lv in locks_of.get(t["k"], []) if nd in pos and nd != t["id"]]
+            if lk: t["lk"] = lk                                  # [index du nœud verrouillé, niveau qui verrouille]
         for t in tree: t["pa"] = [pos[p] for p in parents.get(t.pop("id"), []) if p in pos]
         if tree: skills[st] = tree
 
@@ -216,4 +238,4 @@ def build_effects(T, units, loc, facinfo, loc_fr=None):
                        "t": int(n.get("tier") or 0), "x": int(n.get("indent") or 0), "rp": int(n.get("research_points_required") or 0), "rq": int(n.get("required_parents") or 0), **({"fk": n["faction_key"]} if n.get("faction_key") else {}), "e": effs})
         for x in nl: x["pa"] = [pos[p] for p in tparents.get(x["id"], []) if p in pos]   # id = clé du nœud (sélection mémorisée)
         techs[sk] = {"f": ns.get("faction_key") or "", "c": ns.get("culture") or "", "n": nl}
-    return {"leaders": dict(leaders), "lords": lords, "skills": skills, "skillSets": sets_, "techs": techs}
+    return {"leaders": dict(leaders), "lords": lords, "skills": skills, "skillSets": sets_, "techs": techs, "heroes": {st: h for st, h in heroes.items() if st in skills}}

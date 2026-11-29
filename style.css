@@ -477,3 +477,31 @@ aside details.adv[open]>summary{border-bottom:1px solid var(--gold3)}aside detai
 #techdlg .tt-head{width:max-content;min-width:min(520px,92%);max-width:calc(100% - 110px);padding:0 182px;box-sizing:border-box;border-image-width:0 173px 0 173px}
 #techdlg .tt-head h2{min-width:0}
 @media(max-width:700px){#techdlg .tt-head{width:auto;min-width:0;max-width:none;margin-left:8px;margin-right:48px;padding:0 92px;border-image-width:0 90px 0 90px}#techdlg .tt-head h2{font-size:12px;letter-spacing:.06em}}
+/* ---------- Arbre de compétences (seigneur / héros), profile.js drawSkills : même cadre que l'arbre technologique ---------- */
+#skilldlg{width:min(1500px,98vw);height:min(860px,94vh);max-width:none;max-height:none;padding:0;overflow:hidden;display:none;flex-direction:column;color:#FFF8D7;border:0;
+ background:linear-gradient(#0b0907e6,#0b0907f0),url(img/skin/panel_back_tile_stone.png) 0 0/256px,#0b0907;border-image:url(img/skin/panel_back_border.png) 16 / 8px / 0 stretch;box-shadow:0 10px 40px #000}
+#skilldlg[open]{display:flex}#skilldlg::backdrop{background:#000c}
+#skilldlg .tt-head{display:flex;justify-content:center;align-items:center;margin:10px auto 2px;height:52px;width:max-content;min-width:min(480px,92%);max-width:calc(100% - 110px);padding:0 182px;box-sizing:border-box;
+ border-style:solid;border-width:0;border-image:url(img/techui/skins/default/panel_title_large.png) 0 230 0 230 fill / 0 173px 0 173px stretch}
+#skilldlg .tt-head h2{margin:0;font:700 18px var(--serif);letter-spacing:.12em;text-transform:uppercase;color:#FFF8D7;text-shadow:0 2px 3px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#skilldlg .tt-head h2::after{display:none}#skilldlg .tt-head .x{position:absolute;right:12px;top:18px;z-index:3}
+#skilldlg .sk-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:6px 16px}
+#skilldlg .sk-bar label{display:inline-flex;align-items:center;gap:6px;font:700 11px var(--serif);letter-spacing:.08em;text-transform:uppercase;color:#d9c48f}#skilldlg .sk-bar select{max-width:280px}
+#skilldlg .sk-lvl{flex:1;min-width:200px}#skilldlg .sk-lvl input{flex:1}
+#skilldlg .sk-pts{font:600 13px var(--sans)}#skilldlg .sk-pts.over{color:#ef9c8c}
+#skilldlg .dlcp{margin:0 16px 6px;font-size:12px;color:#cbbf9f}#skilldlg .dlcp.warn{color:#ffb38a}
+#skilldlg .sk-scroll{flex:1;overflow:auto;margin:0 10px 10px;border-top:1px solid #7d643155}
+#skilldlg .sk-canvas{position:relative}#skilldlg svg{position:absolute;inset:0;pointer-events:none}
+#skilldlg svg path{fill:none;stroke:#6b5530;stroke-width:2}#skilldlg svg path.on{stroke:#c9a45a;stroke-width:3}
+#skilldlg .sk-n{position:absolute;width:200px;height:58px;box-sizing:border-box;padding:5px 26px 4px 9px;cursor:pointer;display:flex;flex-direction:column;gap:2px;overflow:hidden;
+ border-style:solid;border-width:0;border-image:url(img/techui/skins/default/tech_skills_tab_active.png) 0 40 0 60 fill / 0 20px 0 30px stretch;text-shadow:0 1px 2px #000}
+#skilldlg .sk-n b{font:700 11.5px/1.15 var(--serif);color:#FFF8D7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#skilldlg .sk-n small{font-size:10.5px;color:#d9cfb5;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#skilldlg .sk-pips{display:flex;gap:3px}#skilldlg .sk-pips i{width:10px;height:10px;border-radius:50%;border:1px solid #c9a45a;background:#0008}#skilldlg .sk-pips i.on{background:radial-gradient(#ffe7a3,#c9962b)}
+#skilldlg .sk-n.has,#skilldlg .sk-n.max{border-image-source:url(img/techui/skins/default/tech_skills_tab_selected.png)}
+#skilldlg .sk-n.lk,#skilldlg .sk-n.ex{border-image-source:url(img/techui/skins/default/tech_skills_tab_inactive.png)}#skilldlg .sk-n.lk b,#skilldlg .sk-n.ex b{color:#b8ae9a}
+#skilldlg .sk-n:hover{filter:brightness(1.2)}
+#skilldlg .sk-minus{position:absolute;right:4px;top:4px;width:20px;height:20px;padding:0;line-height:16px;font-weight:700;border-image:none;background:#2a1410;border:1px solid #c9a45a;border-radius:50%}
+#skilldlg .sk-lock{position:absolute;right:4px;bottom:4px;width:18px;height:22px;filter:drop-shadow(0 0 4px #b46bff)}
+.techbox .tbb{display:flex;flex-wrap:wrap;gap:4px}
+@media(max-width:700px){#skilldlg .tt-head{width:auto;min-width:0;max-width:none;margin-left:8px;margin-right:48px;padding:0 92px;border-image-width:0 90px 0 90px}#skilldlg .tt-head h2{font-size:12px}#skilldlg .tt-head .x{right:6px;top:14px}}

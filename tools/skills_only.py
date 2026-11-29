@@ -28,7 +28,7 @@ if "--loc-fr" in sys.argv:
                 for k_, t_ in C.read_loc_binary(path): loc_fr[k_] = t_
     print("localisation française :", len(loc_fr), "entrées")
 eff = build_effects(T, D["units"], loc, D["facInfo"], loc_fr)
-skills = {"sets": eff.pop("skillSets"), "lords": eff.pop("skills"), "techs": eff.pop("techs")}
+skills = {"sets": eff.pop("skillSets"), "lords": eff.pop("skills"), "techs": eff.pop("techs"), "heroes": eff.pop("heroes")}   # « lords » : arbres de compétences (seigneurs ET héros) ; « heroes » : unités de chaque héros
 # Technologies mutuellement exclusives : déclarées dans le script de campagne (pas dans la base) ; rechercher l'une verrouille les autres
 # du même groupe (script/campaign/wh3_campaign_mutually_exclusive_techs.lua). Groupes de clés de technologies, lus par profile.js.
 lua = os.path.join(src, "script", "campaign", "wh3_campaign_mutually_exclusive_techs.lua")

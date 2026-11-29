@@ -61,7 +61,7 @@ const CampDuels = (() => {
   /* Signature de ce qui change les duels : faction, seigneur, compétences, nombre d'unités modifiées, effets conditionnels. */
   const sig = () => [PROFILE.fac, PROFILE.st, (PROFILE.alloc || []).map(x => x.i + ":" + x.lv).join(","), PROFILE.n, (PROFILE.condEff || []).length, PROFILE.techSig, PROFILE.on, PROFILE.viewSig || ""].join("|");
   const say = t => { PROFILE.duelSt = t; document.querySelectorAll(".profbar .pbst, .techbox .duelst").forEach(el => { el.textContent = t; }); };
-  const who = () => PROFILE.on ? (PROFILE.viewN ? "ma campagne et les technologies affichées" : "ma campagne") : "les technologies affichées";
+  const who = () => "les réglages de la faction affichée";
   const MODE_TXT = {cost: "à coût équivalent", count: "20 contre 20"};
   /* Duels affichés : précalculés, avec les modes déjà recalculés pour ce profil (ceux du cache) à leur place. */
   function apply(s) {
