@@ -37,6 +37,7 @@ function loadPrevious() {
   if (process.argv.includes("--full")) return null;
   let old; try { old = JSON.parse(fs.readFileSync(path.join(OUT, "duels.js"), "utf8").replace(/^window\.TWW3_DUELS=/, "").replace(/;$/, "")); } catch (e) { return null; }
   if (!old.fp || old.fp.code !== CODE_FP || !old.matrix) return null;
+  try { old.fp.units = JSON.parse(fs.readFileSync(path.join(OUT, "duels_fp.json"), "utf8")); } catch (e) { if (!old.fp.units) return null; }   // empreintes par unité : fichier à part (non chargé par le site)
   const ids = old.matrix.ids, no = ids.length, idx = new Map(ids.map((id, i) => [id, i])), mats = {}; let precise = true;
   for (const key of MODES) {
     const tri = fs.existsSync(path.join(CACHE_DIR, key + ".f32")) && fs.existsSync(path.join(CACHE_DIR, "ids.json")) && JSON.stringify(JSON.parse(fs.readFileSync(path.join(CACHE_DIR, "ids.json"), "utf8"))) === JSON.stringify(ids)
@@ -99,13 +100,20 @@ const result = {version: 2, budget: DuelCalc.BUDGET, maxArmy: DuelCalc.MAX_ARMY,
     fs.writeFileSync(path.join(OUT, files[key]), Buffer.from(tri.buffer));
   }
   result.matrix = {files, n, scale: 127, ids: units.map(u => u.id)};
-  result.fp = {code: CODE_FP, units: Object.fromEntries(units.map((u, i) => [u.id, UNIT_FP[i]]))};
+  const fpUnits = Object.fromEntries(units.map((u, i) => [u.id, UNIT_FP[i]]));
+  result.fp = {code: CODE_FP};
   if (!LIMIT) {   // cache pleine précision (hors dépôt) : triangle supérieur en Float32
     fs.mkdirSync(CACHE_DIR, {recursive: true});
     for (const key of Object.keys(mats)) { const M0 = mats[key], f = new Float32Array(n * (n - 1) / 2); let p = 0; for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) f[p++] = M0[i * n + j]; fs.writeFileSync(path.join(CACHE_DIR, key + ".f32"), Buffer.from(f.buffer)); }
     fs.writeFileSync(path.join(CACHE_DIR, "ids.json"), JSON.stringify(result.matrix.ids));
   }
-  fs.writeFileSync(path.join(OUT, "duels.json"), JSON.stringify(result));
-  fs.writeFileSync(path.join(OUT, "duels.js"), "window.TWW3_DUELS=" + JSON.stringify(result) + ";");
+  /* Format compact (version 3) : les listes best / worst citent l'unité par son INDEX dans matrix.ids au lieu de son identifiant (≈ 2,5 Mo en moins à parser) ;
+     util.js les redéveloppe au chargement (expandDuels), les consommateurs voient donc la même structure [identifiant, marge] qu'avant. */
+  const idx = new Map(result.matrix.ids.map((id, i) => [id, i])), pack = l => l.map(([id, m]) => [idx.get(id), m]);
+  const modesC = {}; for (const k of Object.keys(result.modes)) { modesC[k] = {}; for (const id of Object.keys(result.modes[k])) { const e = result.modes[k][id]; modesC[k][id] = {...e, best: pack(e.best), worst: pack(e.worst)}; } }
+  const compact = {...result, version: 3, modes: modesC};
+  fs.writeFileSync(path.join(OUT, "duels_fp.json"), JSON.stringify(fpUnits));
+  fs.writeFileSync(path.join(OUT, "duels.json"), JSON.stringify(compact));
+  fs.writeFileSync(path.join(OUT, "duels.js"), "window.TWW3_DUELS=" + JSON.stringify(compact) + ";");
   console.log(`écrit ${path.join(OUT, "duels.js")} (${(fs.statSync(path.join(OUT, "duels.js")).size / 1e6).toFixed(2)} Mo) et les matrices ${Object.values(files).join(", ")}`);
 })();

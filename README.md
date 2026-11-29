@@ -35,7 +35,7 @@ Les portraits sont copiés dans `img/units/` et remplacent automatiquement les e
 
 ## Simulateur partagé et duels précalculés
 `sim.js` est **le seul** simulateur : il est chargé par le navigateur (onglet Combat) et par Node (`tools/build_duels.js`), donc aucune différence possible entre le site et les duels précalculés.
-`node tools/build_duels.js` joue tous les duels deux à deux **à budget équivalent** (entretien, puis coût de recrutement ; budget 2000, ≥ 1 et ≤ 20 exemplaires par camp si possible) et écrit `data/duels.json`/`duels.js` (~4 Mo, ~2 min) : taux de victoire global et par catégorie, meilleurs adversaires et pires adversaires de chaque unité.
+`node tools/build_duels.js` joue tous les duels deux à deux **à budget équivalent** (entretien, puis coût de recrutement ; budget 2000, ≥ 1 et ≤ 20 exemplaires par camp si possible) et écrit `data/duels.json`/`duels.js` (~3 Mo, ~5,5 min sur 4 cœurs) : taux de victoire global et par catégorie, meilleurs adversaires et pires adversaires de chaque unité. Format compact (version 3) : les listes `best` / `worst` citent l'unité par son index dans `matrix.ids` (≈ 2,5 Mo de moins à charger), `util.js` les redéveloppe au chargement en `[identifiant, marge]` ; les empreintes par unité (reconstruction incrémentale) sont dans `data/duels_fp.json`, que le site ne charge pas.
 **Seigneurs et héros inclus**, mais leurs sorts, capacités et objets ne sont pas modélisés : leurs résultats sont indicatifs (voir `notes` dans le fichier).
 Le workflow `.github/workflows/build-data.yml` régénère données et duels (déclenchement manuel).
 

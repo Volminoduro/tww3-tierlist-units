@@ -11,14 +11,12 @@
    - Calcul réparti sur des Web Workers (compworker.js) ; résultat gardé dans le navigateur (localStorage) tant que les données et le simulateur ne changent pas.
    Limites : celles du simulateur (pas de flanquement, de ciblage ni de terrain), qui pèsent plus sur une armée que sur un duel ; pas de seigneur ni de héros (point 4 de TODO.md). */
 (() => {
-  const $c = s => document.querySelector(s), E = s => htmlEsc(s);
+  const $c = s => document.querySelector(s), E = htmlEsc;
   let MAXN = 20; const MAXCOPY = 8, POP = 20, GENS = 25, STALL = 6, FINAL = 16;
   const GROUPS = {front: ["inf_melee"], ranged: ["inf_ranged", "artillery", "cav_ranged"], shock: ["cav_melee", "chariot"], big: ["monster", "beast"]};
   const GSHARE = {front: 0.35, ranged: 0.25, shock: 0.15, big: 0.25};      // parts du budget des armées de référence
   const grp = u => Object.keys(GROUPS).find(g => GROUPS[g].includes(u.role));
   const STYLES = [["melee", "Mêlée", s => s < 0.15], ["mix", "Équilibrée", s => s >= 0.15 && s <= 0.4], ["ranged", "Tir", s => s > 0.4]];
-  const verOf = name => { const u = [...document.scripts].map(x => x.src).concat([...document.querySelectorAll("link[href]")].map(x => x.href)).find(u => u.split("?")[0].endsWith("/" + name) && u.includes("?v="));
-    return u ? u.split("?v=")[1] : ""; };
   const VER = ["units.js", "duels.js", "sim.js", "comps.js", "compworker.js"].map(verOf).join(".");
 
   /* ---------- Interface ---------- */
@@ -96,14 +94,13 @@
     let c = canon([...m]); const top = cand.slice().sort((a, b) => U[b]._wr - U[a]._wr).slice(0, 6), r = mulberry(7);
     return fill(c, top, U, B, r, 6);
   }
-  function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
   /* ---------- Workers ---------- */
   let ctl = null;
   function stop() { if (ctl) { ctl.cancelled = true; ctl.workers.forEach(w => w.terminate()); ctl = null; } goEl.textContent = "Chercher les meilleures compositions"; }
   function pool(U, panel, lordA) {
-    const W = Math.max(1, Math.min(navigator.hardwareConcurrency || 4, 8)), workers = [], ready = [];
-    for (let k = 0; k < W; k++) { const w = new Worker(`compworker.js?v=${verOf("compworker.js")}&sim=${verOf("sim.js")}`); workers.push(w);
+    const W = hwThreads(), workers = [], ready = [];
+    for (let k = 0; k < W; k++) { const w = new Worker(workerUrl("compworker.js", {sim: "sim.js"})); workers.push(w);
       ready.push(new Promise((res, rej) => { w.onmessage = e => { if (e.data.type === "ready") res(); }; w.onerror = e => rej(new Error(e.message || "erreur du worker")); }));
       w.postMessage({type: "init", units: U, panel, lordA}); }
     let id = 0;

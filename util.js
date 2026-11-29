@@ -1,0 +1,30 @@
+"use strict";
+/* Utilitaires partagés par les scripts du site (chargé juste après prep.js, avant icons.js / app.js…).
+   Les constantes de premier niveau sont partagées entre scripts classiques ; les fonctions sont aussi regroupées dans window.TWW3U. */
+
+/* data/duels.js au format compact (version 3, voir tools/build_duels.js) : les listes « best » / « worst » citent l'unité par son index dans matrix.ids.
+   On les redéveloppe ici, une fois, en [identifiant, marge] : tout le reste du site (app.js, campduels.js, duelcalc.js) voit la même structure qu'avec le format 2. */
+(function expandDuels(o) {
+  if (!o || o.version !== 3 || !o.matrix) return;
+  const ids = o.matrix.ids, un = l => { for (let k = 0; k < l.length; k++) l[k][0] = ids[l[k][0]]; };
+  for (const mode of Object.keys(o.modes)) for (const e of Object.values(o.modes[mode])) { un(e.best); un(e.worst); }
+  o.version = 2;
+})(window.TWW3_DUELS);
+
+/* Échappement HTML (texte et attributs) : une seule version pour tout le site (avant : htmlEsc, esc dans profile.js / icons.js, E dans comps.js). */
+const htmlEsc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+
+/* Empreinte (?v=, posée par tools/cache_bust.py) d'un fichier chargé par la page : script ou <link> (dont les workers, préchargés par un <link rel="prefetch">). */
+const _srcs = () => [...document.scripts].map(x => x.src).concat([...document.querySelectorAll("link[href]")].map(x => x.href));
+const verOf = name => { const u = _srcs().find(u => u.split("?")[0].endsWith("/" + name) && u.includes("?v=")); return u ? u.split("?v=")[1] : ""; };
+/* Version du site entière (hachages ?v= de tous les scripts et feuilles de style) : clé de validité des caches du navigateur (IndexedDB, localStorage). */
+const siteVer = () => _srcs().map(src => (src.match(/\/([^/?]+)\?v=([0-9a-f]+)/) || []).slice(1).join("=")).filter(Boolean).sort().join("&");
+
+/* Web Workers : nombre de threads (un par cœur, 8 au plus) et adresse d'un worker avec les versions de ses dépendances
+   (workerUrl("duelworker.js", {sim: "sim.js", calc: "duelcalc.js"}) -> duelworker.js?v=…&sim=…&calc=… : jamais un sim.js périmé du cache HTTP). */
+const hwThreads = () => Math.max(1, Math.min(navigator.hardwareConcurrency || 4, 8));
+const workerUrl = (file, deps = {}) => `${file}?v=${verOf(file)}` + Object.keys(deps).map(k => `&${k}=${verOf(deps[k])}`).join("");
+
+/* Générateur pseudo-aléatoire déterministe (mulberry32) : tirage reproductible dans [0, 1). */
+const mulberry = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+window.TWW3U = {htmlEsc, verOf, siteVer, hwThreads, workerUrl, mulberry};

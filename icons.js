@@ -96,7 +96,6 @@ function loadAbil() {
     s.src = l ? l.getAttribute("href") : "data/abilities.js"; s.onload = s.onerror = () => done(); document.head.appendChild(s);
   });
 }
-const htmlEsc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
 function abilItem(a, isAttr, extra = "") {
   const en = window.LANG === "en", n = (en ? a.ne : a.n) || a.ne || a.n, d = (en ? a.de : a.d) || a.de || a.d || "";
   const L = en ? {sp: "Spell", pa: "Passive", ac: "Active", cd: "cooldown", u: "uses"} : {sp: "Sort", pa: "Passif", ac: "Actif", cd: "recharge", u: "util."};   // ligne assemblée : écrite directement dans la langue
@@ -175,7 +174,7 @@ function crest(key, cls = "", labelOverride = "") {
 }
 function factionBanner(key, n) {
   if (isMulti(key)) {   // sélection multiple : factions et races combinées
-    const ks = keysOf(key), MAX = 12, esc = t => String(t).replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+    const ks = keysOf(key), MAX = 12, esc = htmlEsc;
     const nm = k => k.startsWith(RACE) ? D.cultures[k.slice(RACE.length)] : D.factions[k] || k;
     const ic = k => `<span class="fi" title="${esc(nm(k))}">${k.startsWith(RACE) ? crest(mainFacOf(k.slice(RACE.length)), "", D.cultures[k.slice(RACE.length)]) : crest(k)}</span>`;
     const more = ks.length > MAX ? `<span class="fbmore" title="${esc(ks.slice(MAX).map(nm).join(", "))}">+${ks.length - MAX}</span>` : "";
@@ -192,7 +191,7 @@ function factionBanner(key, n) {
    on ne donne que la race (icône de sa faction principale, nom de la race). */
 function facIcons(u, key) {
   const fl = facsInScope(u, key), set = new Set(fl), out = [], done = new Set();
-  const esc = t => String(t).replace(/&/g, "&amp;").replace(/"/g, "&quot;");
+  const esc = htmlEsc;
   const cults = [...new Set(fl.map(f => D.facInfo[f].culture))].sort((a, b) => D.cultures[a].localeCompare(D.cultures[b], "fr"));
   for (const c of cults) {
     const all = factionsOfRace(c);

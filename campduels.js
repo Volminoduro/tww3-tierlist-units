@@ -17,19 +17,15 @@ const CampDuels = (() => {
   const baseKey = u => { const b = u._b; return b ? statKey({ma: b.ma, md: b.md, armour: b.armour, ld: b.ld, charge: b.charge, speed: b.speed, hp: b.hp, melee: b.m, ranged: b.r, vig: 0, pvx: false}) + "#" : ""; };
   /* Cache persistant (IndexedDB) : les duels recalculés survivent au rafraîchissement. Clé = signature des réglages + mode + version du site
      (hachages ?v= de tous les scripts, dont les données) : une mise à jour du site ou des données invalide tout. 12 résultats au plus. */
-  /* Empreinte (?v=, posée par tools/cache_bust.py) d'un fichier chargé par la page (script ou <link>, dont duelworker.js) */
-  const verOf = name => { const u = [...document.scripts].map(x => x.src).concat([...document.querySelectorAll("link[href]")].map(x => x.href)).find(u => u.split("?")[0].endsWith("/" + name) && u.includes("?v="));
-    return u ? u.split("?v=")[1] : ""; };
-  const VER = [...document.scripts].map(x => x.src).concat([...document.querySelectorAll("link[href]")].map(x => x.href)).map(src => (src.match(/\/([^/?]+)\?v=([0-9a-f]+)/) || []).slice(1).join("=")).filter(Boolean).sort().join("&");
   const IDB = (() => { let dbp = null;
     const db = () => dbp ??= new Promise((res, rej) => { const q = indexedDB.open("tww3-campduels", 1); q.onupgradeneeded = () => q.result.createObjectStore("r"); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
     const tx = async (mode, fn) => { const d = await db(); return new Promise((res, rej) => { const t = d.transaction("r", mode), st = t.objectStore("r"), q = fn(st); t.oncomplete = () => res(q && q.result); t.onerror = () => rej(t.error); }); };
     return {
-      async get(k) { try { const v = await tx("readonly", st => st.get(k)); return v && v.ver === VER ? v.r : null; } catch (e) { return null; } },
-      async set(k, r) { try { await tx("readwrite", st => st.put({ver: VER, t: Date.now(), r}, k));
+      async get(k) { try { const v = await tx("readonly", st => st.get(k)); return v && v.ver === siteVer() ? v.r : null; } catch (e) { return null; } },
+      async set(k, r) { try { await tx("readwrite", st => st.put({ver: siteVer(), t: Date.now(), r}, k));
         const all = await tx("readonly", st => st.getAll()), keys = await tx("readonly", st => st.getAllKeys());
-        const old = keys.map((k2, i) => [k2, all[i]]).filter(([, v]) => v.ver !== VER).map(([k2]) => k2)
-          .concat(keys.map((k2, i) => [k2, all[i].t]).filter(([, t], i) => all[i].ver === VER).sort((x, y) => y[1] - x[1]).slice(12).map(([k2]) => k2));
+        const old = keys.map((k2, i) => [k2, all[i]]).filter(([, v]) => v.ver !== siteVer()).map(([k2]) => k2)
+          .concat(keys.map((k2, i) => [k2, all[i].t]).filter(([, t], i) => all[i].ver === siteVer()).sort((x, y) => y[1] - x[1]).slice(12).map(([k2]) => k2));
         if (old.length) await tx("readwrite", st => { old.forEach(k2 => st.delete(k2)); });
       } catch (e) { /* stockage indisponible (navigation privée, quota) : cache en mémoire seulement */ } } };
   })();
@@ -58,7 +54,7 @@ const CampDuels = (() => {
       const K = units.map(u => unitKey(prof, u)), K0 = prev ? prev.K : units.map(baseKey);
       const touched = units.map((u, i) => K[i] !== K0[i]);
       const pairs = []; for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) if ((touched[i] || touched[j]) && !Number.isNaN(M[i * n + j])) pairs.push(i, j);
-      const total = pairs.length / 2, W = Math.max(1, Math.min(navigator.hardwareConcurrency || 4, 8)), CH = 3000;
+      const total = pairs.length / 2, W = hwThreads(), CH = 3000;
       progress(`${total.toLocaleString("fr-FR")} duels à rejouer (${touched.filter(Boolean).length} unité${touched.filter(Boolean).length > 1 ? "s" : ""} modifiée${touched.filter(Boolean).length > 1 ? "s" : ""} depuis ${prev ? "le dernier calcul" : "le précalcul"}) sur ${W} thread${W > 1 ? "s" : ""}…`);
       let next = 0, done = 0; const t0 = Date.now(), workers = [];
       await new Promise((resolve, reject) => {
@@ -69,7 +65,7 @@ const CampDuels = (() => {
           const chunk = Int32Array.from(pairs.slice(2 * a, 2 * b)); w.postMessage({type: "run", id: a, pairs: chunk}, [chunk.buffer]);
         };
         for (let k = 0; k < W; k++) {
-          const w = new Worker(`duelworker.js?v=${verOf("duelworker.js")}&sim=${verOf("sim.js")}&calc=${verOf("duelcalc.js")}`); workers.push(w);
+          const w = new Worker(workerUrl("duelworker.js", {sim: "sim.js", calc: "duelcalc.js"})); workers.push(w);
           w.onerror = e => { workers.forEach(x => x.terminate()); reject(new Error(e.message || "erreur du worker")); };
           w.onmessage = e => { const m = e.data;
             if (m.type === "ready") feed(w);
