@@ -33,6 +33,7 @@ const MTAB = {tot: [[10,-2],[20,-4],[30,-7],[40,-11],[50,-16],[60,-22],[70,-32],
 const FAT = {combat: 19, charging: 34, run: 4, runCav: 6, shoot: 18, walk: -1, idle: -18}, FMAX = 30000, FONE = {ma: 1, md: 1, arm: 1, ch: 1, ap: 1, rl: 1, sp: 1};
 const FLV = [[27000, {ma: .7, md: .9, arm: .75, ch: .7, ap: .9, rl: .9, sp: .85}], [18000, {ma: .75, md: 1, arm: .9, ch: .75, ap: .9, rl: 1, sp: .85}], [12600, {ma: .85, md: 1, arm: 1, ch: .9, ap: .9, rl: 1, sp: .9}], [6600, {ma: .95, md: 1, arm: 1, ch: 1, ap: .9, rl: 1, sp: .95}], [2800, {ma: .95, md: 1, arm: 1, ch: 1, ap: 1, rl: 1, sp: 1}]];
 const fatMul = f => { for (const [th, m] of FLV) if (f >= th) return m; return FONE; };
+const UAF = new Map();   // multiplicateurs de fatigue avec « unyielding_assault » (attaque jamais réduite), un objet par palier
 const mpen = (tab, pct) => { if (pct <= 0) return 0; let px = 0, py = 0; for (const [x, y] of tab) { if (pct <= x) return py + (y - py) * (pct - px) / (x - px); px = x; py = y; } return py; };
 const clamp = (v,a,b) => Math.min(b, Math.max(a, v));
 const upk = (BON, side, e) => e.u.cost * (1 - BON[side].up/100); // base de comparaison = COÛT DE RECRUTEMENT (le champ « up » du camp = réduction de ce coût, en %)
@@ -45,9 +46,23 @@ const upk = (BON, side, e) => e.u.cost * (1 - BON[side].up/100); // base de comp
 const PSUP = new Set(["stat_melee_attack","stat_morale","stat_melee_damage_ap","stat_melee_damage_base","stat_melee_defence","scalar_speed","stat_resistance_all","stat_resistance_physical","stat_resistance_magic","stat_resistance_missile",
   "stat_charge_bonus","stat_reloading","stat_armour","stat_accuracy","scalar_missile_damage_ap","scalar_missile_damage_base","scalar_missile_range","stat_damage_reflection"]);
 const HEALTH_SCALED = new Set(["wh3_main_unit_passive_single_entity"]);
+/* Optimisation : l'analyse d'une capacité (conditions, intensité, effets utiles) est faite UNE fois par capacité (WeakMap), et non à chaque tick.
+   Les effets cumulés sont rangés dans deux tableaux réutilisés (PA : sommes des « add », PM : produits des « mult ») indexés par statistique : même ordre de cumul qu'avant, donc mêmes résultats au bit près. */
+const PIDX = new Map([...PSUP].map((s, k) => [s, k])), PA = new Float64Array(PIDX.size), PM = new Float64Array(PIDX.size), PPARSE = new WeakMap();
+const IK = {time_in_melee: 0, kills_made: 1, damage_taken: 2, nearby_all_deaths: 3, nearby_enemy_deaths: 4};
+const ST = Object.fromEntries([...PSUP].map(s => [s, PIDX.get(s)]));
+function parseP(p) {
+  let q = PPARSE.get(p); if (q) return q;
+  q = {moving: false, hab: [], hth: [], hs: HEALTH_SCALED.has(p.k), ik: -1, inv: false, imx: 0, e: []};
+  if (p.c) for (const c of p.c) { if (c === "moving") q.moving = true; else { const r = /^health_(above|below)_(\d+)%/.exec(c); if (r) { q.hab.push(r[1] === "above"); q.hth.push(+r[2]); } } }
+  if (p.i) { const [srcN, ty, mx] = p.i; q.ik = IK[srcN] ?? -2; q.inv = ty === "inverse_linear_multiplier"; q.imx = mx; }
+  for (const [st, v, how] of p.e) { if (!PSUP.has(st)) continue; q.e.push(PIDX.get(st), v, how === "a" ? 1 : 0); }
+  q.dyn = q.hab.length > 0 || q.hs || q.ik !== -1 || !!p.d;      // dépend de la santé / de l'intensité : à recalculer à chaque tick
+  PPARSE.set(p, q); return q;
+}
 function passiveLists(S) {     // x.pl = effets qui s'appliquent à l'entrée x (soi, auras alliées, auras ennemies), dédoublonnés par capacité
   for (const side of ["A", "B"]) for (const x of S[side]) x.pl = new Map();
-  const put = (x, p, w, src) => { const k = p.k + "|" + p.t, o = x.pl.get(k); if (!o || w > o.w) x.pl.set(k, {p, w, src}); };
+  const put = (x, p, w, src) => { const k = p.k + "|" + p.t, o = x.pl.get(k); if (!o || w > o.w) x.pl.set(k, {p, w, src, q: parseP(p)}); };
   for (const side of ["A", "B"]) { const foe = side === "A" ? "B" : "A";
     for (const src of S[side]) for (const p of (src.u.pas || [])) {
       if (!p.h && !p.d && !p.e.some(e => PSUP.has(e[0]))) continue;
@@ -55,37 +70,45 @@ function passiveLists(S) {     // x.pl = effets qui s'appliquent à l'entrée x 
       if (p.t.includes("f")) for (const x of S[side]) if (x !== src) put(x, p, SIM.AURA_COV, src);
       if (p.t.includes("e")) for (const x of S[foe]) put(x, p, SIM.AURA_COV, src);
     } }
-  for (const side of ["A", "B"]) for (const x of S[side]) x.pl = [...x.pl.values()];
+  for (const side of ["A", "B"]) for (const x of S[side]) {
+    x.pl = [...x.pl.values()];
+    const ext = []; let dyn = false; for (const en of x.pl) { if (en.q.dyn) dyn = true; if (en.src !== x && !ext.includes(en.src)) ext.push(en.src); }
+    x.pdyn = dyn || ext.length > 48; x.pext = ext; x.psig = -1;   // statique : le résultat ne dépend que de « au contact ? » et des sources d'aura encore actives (signature)
+  }
 }
-function passiveMods(x, inC, G) {   // effets cumulés {a: sommes des « add », m: produits des « mult »} de l'entrée x à cet instant
-  const a = {}, m = {}; let hf = 0, dot = 0;
-  for (const {p, w, src} of x.pl) {
+const pSig = (x, inC) => { let s = inC ? 1 : 0, w = 2; for (const e of x.pext) { if (e.out || e.flee) s += w; w *= 2; } return s; };
+function applyPassives(x, inC, G) {
+  PA.fill(0); PM.fill(1);
+  let hf = 0, dot = 0; const pl = x.pl;
+  for (let i = 0; i < pl.length; i++) {
+    const en = pl[i], p = en.p, src = en.src, q = en.q;
     if (src !== x && (src.out || src.flee)) continue;
-    let f = w;
-    if (p.c) { let off = false; for (const c of p.c) { if (c === "moving") { if (!inC) off = true; } else { const q = /^health_(above|below)_(\d+)%/.exec(c); if (q) { const h = x.pool / x.pool0 * 100; if (q[1] === "above" ? h > +q[2] : h < +q[2]) off = true; } } } if (off) continue; }
-    if (HEALTH_SCALED.has(p.k)) f *= clamp(1 - x.pool / x.pool0, 0, 1);
-    if (p.i) {
-      const [srcN, ty, mx] = p.i; let amt = 0;
-      if (srcN === "time_in_melee") amt = x.tm; else if (srcN === "kills_made") amt = x.kills; else if (srcN === "damage_taken") amt = x.pool0 - x.pool;
-      else if (srcN === "nearby_all_deaths") amt = (G.dead.A + G.dead.B) * SIM.NEARBY_K; else if (srcN === "nearby_enemy_deaths") amt = G.dead[x.side === "A" ? "B" : "A"] * SIM.NEARBY_K;
+    let f = en.w;
+    if (q.moving && !inC) continue;
+    if (q.hab.length) { const h = x.pool / x.pool0 * 100; let off = false; for (let j = 0; j < q.hab.length; j++) if (q.hab[j] ? h > q.hth[j] : h < q.hth[j]) off = true; if (off) continue; }
+    if (q.hs) f *= clamp(1 - x.pool / x.pool0, 0, 1);
+    if (q.ik !== -1) {
+      let amt = 0; const k = q.ik;
+      if (k === 0) amt = x.tm; else if (k === 1) amt = x.kills; else if (k === 2) amt = x.pool0 - x.pool;
+      else if (k === 3) amt = (G.dead.A + G.dead.B) * SIM.NEARBY_K; else if (k === 4) amt = G.dead[x.side === "A" ? "B" : "A"] * SIM.NEARBY_K;
       else continue;
-      const q = mx > 0 ? clamp(amt / mx, 0, 1) : 0; f *= ty === "inverse_linear_multiplier" ? 1 - q : q;
+      const r = q.imx > 0 ? clamp(amt / q.imx, 0, 1) : 0; f *= q.inv ? 1 - r : r;
     }
     if (f <= 0) continue;
     if (p.h) hf += p.h * f; if (p.d) dot += p.d[0] * Math.min(p.d[1] > 0 ? p.d[1] : 1, x.pool / x.hp) * f;
-    for (const [st, v, how] of p.e) { if (!PSUP.has(st)) continue; if (how === "a") a[st] = (a[st] || 0) + v * f; else m[st] = (m[st] ?? 1) * (1 + (v - 1) * f); }
+    const e = q.e; for (let j = 0; j < e.length; j += 3) { const s = e[j]; if (e[j + 2]) PA[s] = (PA[s] || 0) + e[j + 1] * f; else PM[s] = PM[s] * (1 + (e[j + 1] - 1) * f); }
   }
-  return {a, m, hf, dot};
-}
-function applyPassives(x, inC, G) {
-  const {a, m, hf, dot} = passiveMods(x, inC, G), b = x.b, ga = k => a[k] || 0, gm = k => m[k] ?? 1;
-  x.ma = (b.ma + ga("stat_melee_attack")) * gm("stat_melee_attack"); x.md = b.md + ga("stat_melee_defence"); x.ld = b.ld + ga("stat_morale");
-  x.charge = (b.charge + ga("stat_charge_bonus")) * gm("stat_charge_bonus"); x.arm = b.arm >= 100 ? 100 : Math.min(100, b.arm + ga("stat_armour"));
-  x.pdm = gm("stat_melee_damage_base"); x.pap = gm("stat_melee_damage_ap"); x.prd = gm("scalar_missile_damage_base"); x.prap = gm("scalar_missile_damage_ap");
-  x.prl = 1 + ga("stat_reloading") / 100; x.pacc = 1 + ga("stat_accuracy") / 100; x.refl = ga("stat_damage_reflection") / 100;
-  x.hf = hf; x.dot = inC ? dot : 0; x.spd = b.spd * gm("scalar_speed"); x.range = b.range * gm("scalar_missile_range");
-  const r0 = x.u.res, ra = ga("stat_resistance_all"), rp = ga("stat_resistance_physical"), rm = ga("stat_resistance_magic"), rmi = ga("stat_resistance_missile");
-  x.rs = (ra || rp || rm || rmi) ? {...(r0 || {}), all: ((r0 && r0.all) || 0) + ra, ph: ((r0 && r0.ph) || 0) + rp, ma: ((r0 && r0.ma) || 0) + rm, mi: ((r0 && r0.mi) || 0) + rmi} : r0;
+  const b = x.b;
+  x.ma = (b.ma + (PA[ST.stat_melee_attack] || 0)) * PM[ST.stat_melee_attack]; x.md = b.md + (PA[ST.stat_melee_defence] || 0); x.ld = b.ld + (PA[ST.stat_morale] || 0);
+  x.charge = (b.charge + (PA[ST.stat_charge_bonus] || 0)) * PM[ST.stat_charge_bonus]; x.arm = b.arm >= 100 ? 100 : Math.min(100, b.arm + (PA[ST.stat_armour] || 0));
+  x.pdm = PM[ST.stat_melee_damage_base]; x.pap = PM[ST.stat_melee_damage_ap]; x.prd = PM[ST.scalar_missile_damage_base]; x.prap = PM[ST.scalar_missile_damage_ap];
+  x.prl = 1 + (PA[ST.stat_reloading] || 0) / 100; x.pacc = 1 + (PA[ST.stat_accuracy] || 0) / 100; x.refl = (PA[ST.stat_damage_reflection] || 0) / 100;
+  x.hf = hf; x.dot = inC ? dot : 0; x.spd = b.spd * PM[ST.scalar_speed]; x.range = b.range * PM[ST.scalar_missile_range];
+  const r0 = x.u.res, ra = PA[ST.stat_resistance_all] || 0, rp = PA[ST.stat_resistance_physical] || 0, rm = PA[ST.stat_resistance_magic] || 0, rmi = PA[ST.stat_resistance_missile] || 0;
+  if (ra || rp || rm || rmi) { const c = x.rsc;   // même objet réutilisé tant que les valeurs ne changent pas (évite une allocation par tick)
+    if (c && c.all === ((r0 && r0.all) || 0) + ra && c.ph === ((r0 && r0.ph) || 0) + rp && c.ma === ((r0 && r0.ma) || 0) + rm && c.mi === ((r0 && r0.mi) || 0) + rmi) x.rs = c;
+    else x.rs = x.rsc = {...(r0 || {}), all: ((r0 && r0.all) || 0) + ra, ph: ((r0 && r0.ph) || 0) + rp, ma: ((r0 && r0.ma) || 0) + rm, mi: ((r0 && r0.mi) || 0) + rmi}; }
+  else x.rs = r0;
 }
 
 function simulate(ARMY, BON, opts) {
@@ -98,11 +121,17 @@ function simulate(ARMY, BON, opts) {
             ma: u.ma + (m.ma||0), md: u.md + (m.md||0) + ((u.at || []).includes("formed_attack") ? SIM.FORMED_MD : 0), charge: u.charge + (m.charge||0), spd: u.speed * (1 + (m.spd||0)/100),
             range: u.ranged ? u.ranged.range * (1 + (m.range||0)/100) : 0,
             vigK: Math.max(0, 1 + ((m.vig||0) + (u.vig||0))/100) * ((u.at || []).includes("fatigue_res") ? SIM.FATIGUE_RES : 1), pvOn: !!m.pv || !!u.pvx,   // perte de vigueur (% : −15 = 15 % de fatigue en moins) et vigueur parfaite (effets de seigneur, profil)
-            ld: u.ld * (1 + b.mor/100) + (m.ld||0), dead: 0, at: new Set(u.at || []), up: upk(BON, side, e) * cnt, ammo: u.ranged ? (u.ranged.ammo || 30) * (1 + (m.ammo||0)/100) : 0, out: false, routed: false, flee: false, back: 0, imm: 0, M: u.ld * (1 + b.mor/100) + (m.ld||0), hist: [], fat: 0, fm: null, tm: 0, kills: 0, pl: [], b: null, rs: u.res, pdm: 1, pap: 1, prd: 1, prap: 1, prl: 1, pacc: 1, refl: 0, hf: 0, dot: 0};
+            ld: u.ld * (1 + b.mor/100) + (m.ld||0), dead: 0, at: new Set(u.at || []), up: upk(BON, side, e) * cnt, ammo: u.ranged ? (u.ranged.ammo || 30) * (1 + (m.ammo||0)/100) : 0, out: false, routed: false, flee: false, back: 0, imm: 0, M: u.ld * (1 + b.mor/100) + (m.ld||0), hist: [], fat: 0, fm: null, tm: 0, kills: 0, pl: [], b: null, rs: u.res, pdm: 1, pap: 1, prd: 1, prap: 1, prl: 1, pacc: 1, refl: 0, hf: 0, dot: 0,
+            // indicateurs précalculés (évitent des recherches dans l'ensemble d'attributs et des regex à chaque tick) et champs d'accumulation par tick (remplacent les Map recréées à chaque seconde)
+            cav: /^cav/.test(u.cls || ""), lg: isLarge(u), inf: isInf(u), isBk: isBack(u), fim: (u.at || []).includes("fatigue_immune") || !!m.pv || !!u.pvx, fUA: (u.at || []).includes("unyielding_assault"), fMFM: (u.at || []).includes("mounted_fire_move"),
+            fCD: (u.at || []).includes("charge_defense"), fCDL: (u.at || []).includes("charge_defense_vs_large"), fOG: (u.at || []).includes("ogre_charge"), fOGU: (u.at || []).includes("ogre_charge_upgraded"), fCR: (u.at || []).includes("charge_reflection"),
+            fGC: (u.at || []).includes("glorious_charge"), fFear: (u.at || []).includes("causes_fear"), fTerr: (u.at || []).includes("causes_terror"), fFree: (u.at || []).includes("immune_to_psychology") || (u.at || []).includes("unbreakable"), fUnb: (u.at || []).includes("unbreakable"),
+            din: 0, min: 0, ein: 0, rin: 0, mHas: false, cf: 1, raw: 0, pdyn: true, pext: null, psig: -1, rsc: null};
   });
   const S = {A: mk("A"), B: mk("B")}, G = {dead: {A: 0, B: 0}};
-  for (const x of [...S.A, ...S.B]) x.b = {ma: x.ma, md: x.md, ld: x.ld, charge: x.charge, arm: x.arm, spd: x.spd, range: x.range};
-  if (SIM.PAS) { passiveLists(S); for (const x of [...S.A, ...S.B]) if (x.pl.length) { applyPassives(x, false, G); x.M = x.ld; } }   // passifs permanents : appliqués dès le départ (vitesse et portée comprises)
+  const ALL = S.A.concat(S.B);
+  for (const x of ALL) x.b = {ma: x.ma, md: x.md, ld: x.ld, charge: x.charge, arm: x.arm, spd: x.spd, range: x.range};
+  if (SIM.PAS) { passiveLists(S); for (const x of ALL) if (x.pl.length) { applyPassives(x, false, G); x.M = x.ld; if (!x.pdyn) x.psig = pSig(x, false); } }   // passifs permanents : appliqués dès le départ (vitesse et portée comprises)
   const spd = s => { let w=0, t=0; S[s].forEach(x => { w += x.cnt*x.u.men; t += x.cnt*x.u.men*x.spd; }); return w ? t/w*SIM.SPEED_SCALE : 0; };
   /* Charge (règles du jeu, voir TODO.md point 5) : seul le camp qui AVANCE charge ; un camp « tient sa position » (opts.hold.A / .B, ou opts.staticB pour B) ne reçoit pas de bonus de charge et
      peut être en bracing. Le bonus décroît linéairement sur CHARGE_DECAY = 13 s (charge_decay_duration). Attributs : charge_defense annule le bonus de tout attaquant face à un défenseur en bracing,
@@ -126,8 +155,8 @@ function simulate(ARMY, BON, opts) {
   /* Vitesse et fatigue : pendant l'approche la jauge monte (course 4 / cavalerie 6, marche −1, immobile −18, par 0,1 s) et les paliers ralentissent (scalar_speed : ×0,95 essoufflé … ×0,85 épuisé) ;
      le temps de contact T0 est intégré seconde par seconde (par camp : moyenne des unités pondérée par les effectifs). Ignoré pour le tir-fuite (KS). */
   if (SIM.FATIGUE && !KS && Number.isFinite(T0) && (vA > 0 || vB > 0)) {
-    const spAt = (side, tt) => { let w = 0, m = 0; for (const x of S[side]) { const n = x.cnt * x.u.men; if (x.at.has("fatigue_immune") || x.pvOn) { w += n; m += n; continue; }
-      const r = hold[side] ? FAT.idle : walk[side] ? FAT.walk : /^cav/.test(x.u.cls || "") ? FAT.runCav : FAT.run;
+    const spAt = (side, tt) => { let w = 0, m = 0; for (const x of S[side]) { const n = x.cnt * x.u.men; if (x.fim) { w += n; m += n; continue; }
+      const r = hold[side] ? FAT.idle : walk[side] ? FAT.walk : x.cav ? FAT.runCav : FAT.run;
       w += n; m += n * fatMul(clamp(r * SIM.FATIGUE_SCALE * (r > 0 ? x.vigK : 1) * tt, 0, FMAX)).sp; } return w ? m / w : 1; };
     let pos = 0, tt = 0, cl = 0; while (pos < opts.dist && tt < 600) { cl = Math.max(0.5, vA * spAt("A", tt) + vB * spAt("B", tt)); pos += cl; tt++; }
     T0 = Math.max(0, tt - (pos - opts.dist) / cl);
@@ -153,91 +182,96 @@ function simulate(ARMY, BON, opts) {
     const units = Math.max(1, d.cnt), w0 = d.u.men / (d.u.rd > 0 ? d.u.rd : SIM.RANK_DEFAULT); return SIM.FRONT_K * units * Math.min(w0, (d.pool / d.hp) / units);
   };
   const rawF = (a, t) => (hold[a.side] || walk[a.side] || t < T0) ? 0 : Math.max(0, 1 - (t - T0) / (SIM.CHARGE_DECAY * (a.at.has("glorious_charge") ? 2 : 1)));      // glorious_charge : durée du bonus de charge doublée
-  const chargeF = (a, d, t) => { let f = rawF(a, t);
-    if (f > 0 && hold[d.side] && (d.at.has("charge_defense") || (d.at.has("charge_defense_vs_large") && isLarge(a.u)))) f *= a.at.has("ogre_charge_upgraded") ? 0.75 : a.at.has("ogre_charge") ? 0.5 : 0;
-    return f; };
-  const reflected = (a, d, t) => hold[a.side] && a.at.has("charge_reflection") && rawF(d, t) >= SIM.REFLECT_MIN;
   const tot = {A: upTot("A"), B: upTot("B")}, timeline = [];
   const surv = s => S[s].reduce((a,x) => a + (x.out ? 0 : x.up * x.pool/x.pool0), 0);
-  const active = s => S[s].some(x => !x.out);
+  /* Boucle par seconde. Optimisée sans changer l'ordre des opérations flottantes (résultats identiques au bit près) : un seul tableau ALL, champs par entrée (din, min, ein, rin, cf)
+     au lieu de Map recréées à chaque tick, enregistrements de contributions réutilisés, indicateurs d'attributs précalculés (x.f…), passifs statiques non recalculés. */
+  const tgBuf = {A: [], B: []}, cpool = [], tmax = opts.tmax ?? SIM.TMAX;
   let t = 0;
-  for (; t < (opts.tmax ?? SIM.TMAX); t++) {
+  for (; t < tmax; t++) {
     if (t % 5 === 0) timeline.push([t, surv("A"), surv("B")]);
-    if (!active("A") || !active("B")) break;
-    for (const x of [...S.A, ...S.B]) {                                                    // fatigue : taux selon l'activité de l'unité ce tick, puis multiplicateurs du palier atteint
-      if (!SIM.FATIGUE || x.at.has("fatigue_immune") || x.pvOn) { x.fm = FONE; continue; }
-      const cav = /^cav/.test(x.u.cls || ""), idle = hold[x.side] && t < T0, kite = x.side === KS;
-      const rate = (t >= T0 && !x.out && !x.flee) ? FAT.combat : idle ? FAT.idle : walk[x.side] ? FAT.walk : (x.u.ranged && (kite || hold[x.side])) ? FAT.shoot : (t >= T0 - SIM.CHARGE_RUN && !kite) ? FAT.charging : cav ? FAT.runCav : FAT.run;
+    let actA = false, actB = false; for (const x of S.A) if (!x.out) { actA = true; break; } for (const x of S.B) if (!x.out) { actB = true; break; }
+    if (!actA || !actB) break;
+    const FATON = SIM.FATIGUE, inC = t >= T0;
+    for (const x of ALL) {                                                                 // fatigue : taux selon l'activité de l'unité ce tick, puis multiplicateurs du palier atteint
+      if (!FATON || x.fim) { x.fm = FONE; continue; }
+      const idle = hold[x.side] && t < T0, kite = x.side === KS;
+      const rate = (inC && !x.out && !x.flee) ? FAT.combat : idle ? FAT.idle : walk[x.side] ? FAT.walk : (x.u.ranged && (kite || hold[x.side])) ? FAT.shoot : (t >= T0 - SIM.CHARGE_RUN && !kite) ? FAT.charging : x.cav ? FAT.runCav : FAT.run;
       x.fat = clamp(x.fat + rate * SIM.FATIGUE_SCALE * (rate > 0 ? x.vigK : 1), 0, FMAX);
-      const m = fatMul(x.fat); x.fm = x.at.has("unyielding_assault") && m.ma < 1 ? {...m, ma: 1} : m;
+      const m = fatMul(x.fat); x.fm = x.fUA && m.ma < 1 ? (UAF.get(m) || (UAF.set(m, {...m, ma: 1}), UAF.get(m))) : m;
     }
-    if (SIM.PAS) for (const x of [...S.A, ...S.B]) if (x.pl.length && !x.out) applyPassives(x, t >= T0, G);   // passifs dynamiques (intensité, santé, conditions)
-    const contrib = [], capFac = new Map();
-    const dmgIn = {A: new Map(), B: new Map()}, meleeIn = {A: new Map(), B: new Map()}, engIn = {A: new Map(), B: new Map()}, radIn = {A: new Map(), B: new Map()};
+    if (SIM.PAS) for (const x of ALL) if (x.pl.length && !x.out) {                         // passifs dynamiques (intensité, santé, conditions) ; les statiques ne sont recalculés que si leur signature change
+      if (x.pdyn) applyPassives(x, inC, G); else { const sg = pSig(x, inC); if (sg !== x.psig) { applyPassives(x, inC, G); x.psig = sg; } } }
+    for (const x of ALL) { x.din = 0; x.min = 0; x.ein = 0; x.rin = 0; x.mHas = false; x.cf = 1; x.raw = rawF(x, t); }
+    let nc = 0;
+    const T0f = T0, ENG = SIM.ENGAGE, RANK2 = SIM.RANK2, RDEF = SIM.RANK_DEFAULT, REFL = SIM.REFLECT, CDMG = SIM.CHARGE_DMG, ACC = opts.acc;
     for (const me of ["A","B"]) {
-      const foe = me === "A" ? "B" : "A", tg = S[foe].filter(x => !x.out && !x.flee);
-      const W = tg.reduce((a,x) => a + x.pool/x.hp, 0);
+      const foe = me === "A" ? "B" : "A", tg = tgBuf[foe]; tg.length = 0; for (const x of S[foe]) if (!x.out && !x.flee) tg.push(x);
+      let W = 0; for (const x of tg) W += x.pool/x.hp;
       if (!W) continue;
       // Protection de l'arrière : tant qu'une unité de ligne du camp attaqué est debout, la mêlée adverse n'atteint les tireurs/artillerie qu'à (1 − protection)
-      const protF = (BON[foe].prot || 0) / 100, frontAlive = protF > 0 && tg.some(x => !isBack(x.u));
-      const wt = x => (frontAlive && isBack(x.u) ? 1 - protF : 1) * x.pool / x.hp;
-      const Wm = frontAlive ? tg.reduce((a, x) => a + wt(x), 0) : W;
+      const protF = (BON[foe].prot || 0) / 100; let frontAlive = false; if (protF > 0) for (const x of tg) if (!x.isBk) { frontAlive = true; break; }
+      let Wm = W; if (frontAlive) { Wm = 0; for (const x of tg) Wm += (x.isBk ? 1 - protF : 1) * x.pool / x.hp; }
       for (const a of S[me]) {
         if (a.out || a.flee) continue;
         const n = a.pool / a.hp, u = a.u;
         const kitingNow = kiteT && kiteT.side === me && t >= kiteT.Tg && t < T0;
-        const rf = t >= T0 ? meleeShoot(a) : (kitingNow && !a.at.has("mounted_fire_move") ? kiteT.duty : 1);     // part du temps / des modèles qui tirent
+        const rf = inC ? meleeShoot(a) : (kitingNow && !a.fMFM ? kiteT.duty : 1);     // part du temps / des modèles qui tirent
+        const m = u.melee, eng = n * (u.men <= 6 ? 1 : ENG);
+        const sh = u.men > 6 ? Math.min(1, (1 + RANK2) / (Math.max(1, u.rd || RDEF) * ENG)) : 1;   // part des modèles engagés qui chargent de plein fouet : seuls le 1er rang et une part du 2e (RANK2) heurtent à pleine vitesse
+        const r = u.ranged, aHold = hold[a.side];
         for (const d of tg) {
           const w = (d.pool/d.hp) / W; let dps = 0, dpsM = 0;
-          if (t >= T0) { // mêlée
-            const m = u.melee, eng = n * (u.men <= 6 ? 1 : SIM.ENGAGE);
-            const sh = u.men > 6 ? Math.min(1, (1 + SIM.RANK2) / (Math.max(1, u.rd || SIM.RANK_DEFAULT) * SIM.ENGAGE)) : 1;   // part des modèles engagés qui chargent de plein fouet : seuls le 1er rang et une part du 2e (RANK2) heurtent à pleine vitesse
-            const fa = a.fm || FONE, fd = d.fm || FONE, f = chargeF(a, d, t) * sh, ma = a.ma * fa.ma + f * a.charge * fa.ch, hit = clamp(35 + ma - d.md * fd.md, 8, 90) / 100;
-            let dm = m.dmg, ap = m.ap, bonus = isLarge(d.u) ? m.bvl : isInf(d.u) ? m.bvi : 0;
+          if (inC) { // mêlée
+            const fa = a.fm || FONE, fd = d.fm || FONE;
+            let fr = a.raw; if (fr > 0 && hold[d.side] && (d.fCD || (d.fCDL && a.lg))) fr *= a.fOGU ? 0.75 : a.fOG ? 0.5 : 0;
+            const f = fr * sh, ma = a.ma * fa.ma + f * a.charge * fa.ch, hit = clamp(35 + ma - d.md * fd.md, 8, 90) / 100;
+            let dm = m.dmg, ap = m.ap, bonus = d.lg ? m.bvl : d.inf ? m.bvi : 0;
             if (bonus && dm + ap > 0) { const s = dm + ap; dm += bonus*dm/s; ap += bonus*ap/s; }
-            const cm = 1 + f * a.charge * fa.ch / SIM.CHARGE_DMG;
-            dpsM = eng * hit * ((dm*cm*a.mdm*a.pdm) * (1 - d.arm * fd.arm/200) + ap*fa.ap*cm*a.mdm*a.pap) / Math.max(1, m.interval) * resMul(d, m, false) * (reflected(a, d, t) ? SIM.REFLECT : 1);
+            const cm = 1 + f * a.charge * fa.ch / CDMG;
+            dpsM = eng * hit * ((dm*cm*a.mdm*a.pdm) * (1 - d.arm * fd.arm/200) + ap*fa.ap*cm*a.mdm*a.pap) / Math.max(1, m.interval) * resMul(d, m, false) * (aHold && a.fCR && d.raw >= SIM.REFLECT_MIN ? REFL : 1);
             dps += dpsM;
-            const wm = frontAlive ? wt(d) / Wm : w;                                                          // part de la mêlée dirigée vers d
-            if (!impDone) { const Ee = Math.min(eng * wm * sh, contactCap(d, eng * wm * sh, u.rw || 0)), im = impactDmg(a, d, Ee); if (im > 0) dmgIn[foe].set(d, (dmgIn[foe].get(d) || 0) + im); }   // impact de la charge (une fois)
-            engIn[foe].set(d, (engIn[foe].get(d) || 0) + eng * wm);                                          // attaquants qui cherchent à engager d
-            radIn[foe].set(d, (radIn[foe].get(d) || 0) + eng * wm * (u.rw || 0));                            // … et leur demi-largeur cumulée (pour la taille moyenne des attaquants)
+            const wm = frontAlive ? (d.isBk ? 1 - protF : 1) * d.pool / d.hp / Wm : w;                       // part de la mêlée dirigée vers d
+            if (!impDone) { const Ee = Math.min(eng * wm * sh, contactCap(d, eng * wm * sh, u.rw || 0)), im = impactDmg(a, d, Ee); if (im > 0) d.din += im; }   // impact de la charge (une fois)
+            d.ein += eng * wm;                                                                              // attaquants qui cherchent à engager d
+            d.rin += eng * wm * (u.rw || 0);                                                                // … et leur demi-largeur cumulée (pour la taille moyenne des attaquants)
           }
-          const r = u.ranged;
           if (r && a.ammo > 0) { // distance : portée atteinte quand dist − closing·t ≤ portée
-            const inRange = opts.dist - closing*t <= a.range, f = rf;
-            if (inRange || t >= T0) dps += n * (r.share ?? 1) * r.shots * ((r.dmg*a.rdm*a.prd)*(1 - d.arm/200) + r.ap*a.rdm*a.prap) * opts.acc * a.pacc * f / (Math.max(1, r.reload) / ((a.fm || FONE).rl * a.prl)) * resMul(d, r, true);
+            const inRange = opts.dist - closing*t <= a.range;
+            if (inRange || inC) dps += n * (r.share ?? 1) * r.shots * ((r.dmg*a.rdm*a.prd)*(1 - d.arm/200) + r.ap*a.rdm*a.prap) * ACC * a.pacc * rf / (Math.max(1, r.reload) / ((a.fm || FONE).rl * a.prl)) * resMul(d, r, true);
           }
-          if (dps - dpsM) dmgIn[foe].set(d, (dmgIn[foe].get(d) || 0) + (dps - dpsM) * w);                      // tir : pas limité par le front
-          { const shM = frontAlive ? wt(d) / Wm : w; if (dpsM * shM > 0) contrib.push({a, d, v: dpsM * shM, m: true}); if (dps - dpsM > 0) contrib.push({a, d, v: (dps - dpsM) * w, m: false});   // contributions : créditent la jauge « kills_made » après plafond du front et PV restants
-            if (dpsM) { meleeIn[foe].set(d, (meleeIn[foe].get(d) || 0) + dpsM * shM);                                          // mêlée : limitée par le front, voir plus bas
-              if (d.refl > 0) dmgIn[me].set(a, (dmgIn[me].get(a) || 0) + dpsM * shM * d.refl); } }                             // réflexion des dégâts (stat_damage_reflection)
+          if (dps - dpsM) d.din += (dps - dpsM) * w;                                                      // tir : pas limité par le front
+          { const shM = frontAlive ? (d.isBk ? 1 - protF : 1) * d.pool / d.hp / Wm : w;
+            if (dpsM * shM > 0) { const c = cpool[nc] || (cpool[nc] = {a: null, d: null, v: 0, m: false}); nc++; c.a = a; c.d = d; c.v = dpsM * shM; c.m = true; }   // contributions : créditent la jauge « kills_made » après plafond du front et PV restants
+            if (dps - dpsM > 0) { const c = cpool[nc] || (cpool[nc] = {a: null, d: null, v: 0, m: false}); nc++; c.a = a; c.d = d; c.v = (dps - dpsM) * w; c.m = false; }
+            if (dpsM) { d.min += dpsM * shM; d.mHas = true;                                                 // mêlée : limitée par le front, voir plus bas
+              if (d.refl > 0) a.din += dpsM * shM * d.refl; } }                                             // réflexion des dégâts (stat_damage_reflection)
         }
-        if (u.ranged && a.ammo > 0 && (opts.dist - closing*t <= a.range || t >= T0)) a.ammo -= rf/Math.max(1, u.ranged.reload);
+        if (r && a.ammo > 0 && (opts.dist - closing*t <= a.range || inC)) a.ammo -= rf/Math.max(1, r.reload);
       }
     }
     // Front de combat : la mêlée subie par une unité est réduite si plus d'attaquants cherchent à l'engager que la surface de contact ne le permet
     // Unités à effectif ≥ 7 : capacité = FRONT_K × largeur du front. Largeur d'une unité = hommes ÷ rangs (rank_depth du jeu), conservée tant qu'il reste assez de survivants (les rangs arrière comblent
     // les trous : la profondeur baisse, pas la largeur), puis égale au nombre de survivants. Grands modèles (≤ 6) : FRONT_LARGE attaquants chacun.
-    for (const s of ["A","B"]) for (const [d, v] of meleeIn[s]) {
-      const Nd = d.pool / d.hp, E = engIn[s].get(d) || 0;
+    for (const d of ALL) if (d.mHas) {
+      const Nd = d.pool / d.hp, E = d.ein;
       let cap;
       if (d.u.men <= 6) { // grand modèle : attaquants qui tiennent autour de son corps (périmètre ÷ largeur d'un attaquant + π), selon la taille moyenne des attaquants
-        const rbar = E > 0 ? (radIn[s].get(d) || 0) / E : 0;
+        const rbar = E > 0 ? d.rin / E : 0;
         cap = (d.u.per > 0 && rbar > 0 ? d.u.per / (2 * rbar) + Math.PI : SIM.FRONT_LARGE) * Nd;
       }
       else { const units = Math.max(1, d.cnt), w0 = d.u.men / (d.u.rd > 0 ? d.u.rd : SIM.RANK_DEFAULT); cap = SIM.FRONT_K * units * Math.min(w0, Nd / units); }
-      const cf = E > cap && E > 0 ? cap / E : 1; capFac.set(d, cf);
-      dmgIn[s].set(d, (dmgIn[s].get(d) || 0) + v * cf);
+      const cf = E > cap && E > 0 ? cap / E : 1; d.cf = cf;
+      d.din += d.min * cf;
     }
-    if (t >= T0) impDone = true;
-    for (const c of contrib) { const tot = dmgIn[c.d.side].get(c.d) || 0; if (tot > 0) c.a.kills += c.v * (c.m ? (capFac.get(c.d) ?? 1) : 1) * Math.min(1, c.d.pool / tot) / c.d.hp; }   // victimes réelles : dégâts réellement appliqués ÷ PV d'un modèle
-    for (const s of ["A","B"]) for (const [d, v] of dmgIn[s]) d.pool = Math.max(0, d.pool - v);
-    for (const x of [...S.A, ...S.B]) if (x.dot > 0 && !x.out) x.pool = Math.max(0, x.pool - x.dot);                  // dégâts périodiques des auras ennemies (passifs)
-    for (const s of ["A","B"]) { let dd = 0; for (const x of S[s]) { dd += (x.pool0 - x.pool) / x.hp; if (t >= T0 && !x.out && !x.flee) x.tm++; } G.dead[s] = dd; }   // morts cumulées par camp ; secondes au contact
+    if (inC) impDone = true;
+    for (let k = 0; k < nc; k++) { const c = cpool[k], tt = c.d.din; if (tt > 0) c.a.kills += c.v * (c.m ? c.d.cf : 1) * Math.min(1, c.d.pool / tt) / c.d.hp; }   // victimes réelles : dégâts réellement appliqués ÷ PV d'un modèle
+    for (const d of ALL) if (d.din !== 0) d.pool = Math.max(0, d.pool - d.din);
+    for (const x of ALL) if (x.dot > 0 && !x.out) x.pool = Math.max(0, x.pool - x.dot);                  // dégâts périodiques des auras ennemies (passifs)
+    for (const s of ["A","B"]) { let dd = 0; for (const x of S[s]) { dd += (x.pool0 - x.pool) / x.hp; if (inC && !x.out && !x.flee) x.tm++; } G.dead[s] = dd; }   // morts cumulées par camp ; secondes au contact
     // Régénération (capacité passive, u.regen = fraction des PV max par seconde, par modèle vivant). Le soin ne ressuscite personne : les modèles morts
     // (PV perdus ÷ PV d'un modèle, au pire moment) sont définitivement perdus, donc le total ne dépasse jamais (modèles vivants × PV d'un modèle).
-    for (const x of [...S.A, ...S.B]) {
+    for (const x of ALL) {
       const rg = (x.u.regen || 0) + x.hf; if (!(rg > 0) || x.out) continue;
       x.dead = Math.max(x.dead, Math.floor((x.pool0 - x.pool) / x.hp + 1e-9));
       const maxPool = x.pool0 - x.dead * x.hp;
@@ -246,27 +280,27 @@ function simulate(ARMY, BON, opts) {
     /* Moral : seuil de pertes (voir MORALE_BASE / MORALE_K) + psychologie. PEUR (causes_fear) : −FEAR_LD de moral au contact (constante du jeu ume_concerned_unit_frightened = −8).
        TERREUR (causes_terror) : choc de panique −TERROR_LD (ume_concerned_panic = −50) à la première rencontre ; si moral − 50 < TERROR_THR (13, morale_shock_terror_morale_threshold) l'unité fuit
        SHOCK_ROUT s (14) puis revient, insensible au choc SHOCK_IMMUNE s (85). Immunisées : immune_to_psychology et unbreakable (qui ne fuit jamais). Interprétation des constantes du jeu, non validée en jeu. */
-    for (const x of [...S.A, ...S.B]) x.hist.push(x.pool);
+    for (const x of ALL) x.hist.push(x.pool);
     const fl = {A: 0, B: 0}, armyCas = {A: 0, B: 0};                                       // pertes récentes et pertes cumulées par camp (part des PV de départ)
     for (const side of ["A", "B"]) { let p0 = 0, lost = 0, rec = 0; for (const x of S[side]) { p0 += x.pool0; lost += x.pool0 - x.pool; const W0 = Math.max(0, x.hist.length - 1 - SIM.RECENT_WIN); rec += Math.max(0, x.hist[W0] - x.pool); } fl[side] = p0 ? rec / p0 : 0; armyCas[side] = p0 ? lost / p0 : 0; }
     const glo = {A: false, B: false};                                                      // glorious_charge : tant que son bonus dure, l'ennemi subit le malus de moral « attaqué de flanc » (was_attacked_in_flank = −6)
-    if (t >= T0) for (const side of ["A", "B"]) for (const e of S[side]) if (!e.out && !e.flee && e.pool > 0 && e.at.has("glorious_charge") && rawF(e, t) > 0) glo[side === "A" ? "B" : "A"] = true;
+    if (inC) for (const side of ["A", "B"]) for (const e of S[side]) if (!e.out && !e.flee && e.pool > 0 && e.fGC && rawF(e, t) > 0) glo[side === "A" ? "B" : "A"] = true;
     /* Malus d'ennemis proches (enemy_morale_penalty_* : de −3 à −24 quand la « puissance de combat » des ennemis à moins de 70 m passe de 4 à 32). « Puissance de combat » = melee_cp + missile_cp de main_units (dump : colonnes cp, ≈ coût) ; E = somme des cp des ennemis restants ÷ ENEMY_POWER_UNIT (100 : un fantassin de 400 cp vaut 4 = le minimum de la table) ; actif au contact. Tous les ennemis sont « proches » dans ce modèle agrégé. */
     const enP = {A: 0, B: 0};
-    if (t >= T0) for (const side of ["A", "B"]) { let E = 0; for (const e of S[side === "A" ? "B" : "A"]) if (!e.out && !e.flee && e.pool > 0) E += (e.u.cp || e.u.cost || 0) * e.cnt * e.pool / e.pool0; E /= SIM.ENEMY_POWER_UNIT;
+    if (inC) for (const side of ["A", "B"]) { let E = 0; for (const e of S[side === "A" ? "B" : "A"]) if (!e.out && !e.flee && e.pool > 0) E += (e.u.cp || e.u.cost || 0) * e.cnt * e.pool / e.pool0; E /= SIM.ENEMY_POWER_UNIT;
       enP[side] = -SIM.ENEMY_PEN_K * (E <= 4 ? 3 * E / 4 : E >= 32 ? 24 : 3 + 21 * (E - 4) / 28); }
     const scary = {A: false, B: false}, terr = {A: false, B: false};                     // le camp adverse compte-t-il des unités qui causent peur / terreur (actives au contact) ?
-    if (t >= T0) for (const side of ["A", "B"]) for (const e of S[side]) if (!e.out && !e.flee && e.pool > 0) { const o = side === "A" ? "B" : "A"; if (e.at.has("causes_fear") || e.at.has("causes_terror")) scary[o] = true; if (e.at.has("causes_terror")) terr[o] = true; }
-    for (const x of [...S.A, ...S.B]) {
+    if (inC) for (const side of ["A", "B"]) for (const e of S[side]) if (!e.out && !e.flee && e.pool > 0) { const o = side === "A" ? "B" : "A"; if (e.fFear || e.fTerr) scary[o] = true; if (e.fTerr) terr[o] = true; }
+    for (const x of ALL) {
       if (x.out) continue;
       if (x.flee) { if (t >= x.back) { x.flee = false; x.imm = t + SIM.SHOCK_IMMUNE; } else continue; }
-      const free = x.at.has("immune_to_psychology") || x.at.has("unbreakable");
+      const free = x.fFree;
       let ld = x.ld;
       if (!free && scary[x.side]) ld -= SIM.FEAR_LD;
       if (!free && terr[x.side] && t >= x.imm && x.ld - SIM.TERROR_LD < SIM.TERROR_THR && x.pool > 0.5) { x.flee = true; x.back = t + SIM.SHOCK_ROUT; continue; }
       const c = 1 - x.pool/x.pool0;
       if (x.pool <= 0.5) x.out = true;
-      else if (!x.at.has("unbreakable")) {
+      else if (!x.fUnb) {
         if (SIM.MORALE_MODEL === "threshold") { if (c >= SIM.MORALE_BASE + clamp(ld,0,100)/100 * SIM.MORALE_K) x.out = x.routed = true; }
         else {
           const W0 = Math.max(0, x.hist.length - 1 - SIM.RECENT_WIN), rec = (x.hist[W0] - x.pool) / x.pool0 * 100, o = x.side === "A" ? "B" : "A";
