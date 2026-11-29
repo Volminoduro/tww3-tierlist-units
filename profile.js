@@ -92,7 +92,7 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
   const usingSave = st => !!(PROFILE.fromSave && PROFILE.sv && st && PROFILE.sv.lords[st]);
   const toEff = (e, src, label) => ({stat: e.s, v: e.v, pct: !!e.p, units: e.u === null ? null : e.u === "lord" ? "lord" : setOf(e.u), cond: !!e.c, c: e.c, label: label || "", src: src || "compétence"});
   /* ---------- Technologies (TODO point 3) : arbre de la faction (un arbre propre à la faction remplace celui de sa culture), nœuds réservés à une autre faction écartés ----------
-     Modes : « save » = technologies recherchées dans la sauvegarde importée (si c'est la même faction), « tier » = tous les nœuds jusqu'au palier choisi, « all » = tout l'arbre, « none ». « auto » = save si disponible, sinon aucune.
+     Modes : « save » = technologies recherchées dans la sauvegarde importée (si c'est la même faction), « tier » = tout ce qu'on atteint en N étapes de recherche (techDepth : prérequis compris), « all » = tout l'arbre, « none ». « auto » = save si disponible, sinon aucune.
      Les prérequis ne sont pas vérifiés (palier ou arbre complet : meilleur cas). Seuls les effets de stats d'unités comptent ; les effets de campagne (économie, ordre public…) sont ignorés. */
   const TECH = SK.techs || {};
   const techSets = f => { const own = Object.keys(TECH).filter(k => TECH[k].f === f); return own.length ? own : Object.keys(TECH).filter(k => !TECH[k].f && TECH[k].c === (D.facInfo[f] || {}).culture); };
@@ -103,7 +103,23 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
   const setNodesFor = (k, f) => { const pool = TECH[k].n.filter(n => !otherCampaign(n)), own = pool.filter(n => n.fk === f), taken = new Set(own.map(n => n.t + ":" + n.x));
     return pool.filter(n => n.fk ? n.fk === f : !taken.has(n.t + ":" + n.x)); };
   const techNodes = f => techSets(f).flatMap(k => setNodesFor(k, f));
-  const techMaxTier = f => Math.max(0, ...techNodes(f).map(n => n.t));
+  /* « Étape » d'une technologie = nombre de recherches pour l'atteindre depuis le début de l'arbre, prérequis compris (1 = aucun prérequis).
+     Sert au préréglage « Jusqu'à N étapes » : marche pour tous les arbres (les paliers du jeu sont numérotés à la suite d'un onglet à l'autre
+     et certains arbres partent du centre), et la sélection respecte toujours les prérequis. */
+  const _depthMemo = new Map();
+  function techDepth(f) {
+    if (_depthMemo.has(f)) return _depthMemo.get(f);
+    const d = new Map();
+    for (const k of techSets(f)) {
+      const all = TECH[k].n, keep = new Set(setNodesFor(k, f).map(n => n.id)), memo = new Map(), busy = new Set();
+      const dep = n => { if (memo.has(n.id)) return memo.get(n.id); if (busy.has(n.id)) return 1; busy.add(n.id);
+        const ps = n.pa.map(i => all[i]).filter(p => keep.has(p.id)), need = Math.min(nodeNeed(n), ps.length);
+        const v = need ? 1 + ps.map(dep).sort((a, b) => a - b)[need - 1] : 1; busy.delete(n.id); memo.set(n.id, v); return v; };
+      for (const n of all) if (keep.has(n.id)) d.set(n.id, dep(n));
+    }
+    _depthMemo.set(f, d); return d;
+  }
+  const techMaxTier = f => Math.max(1, ...techDepth(f).values());
   /* Sélection manuelle (arbre interactif, comme en jeu) : un nœud se recherche si assez de parents le sont (required_parents ; 0 = tous), en recherchant au besoin ses prérequis ;
      retirer un nœud retire ceux qui en dépendent. Les technologies recherchées dans la sauvegarde ou les préréglages (aucune / palier / toutes) remplissent la sélection, qu'on peut ensuite retoucher. */
   const nodeNeed = n => n.rq > 0 ? Math.min(n.rq, n.pa.length) : n.pa.length;
@@ -128,7 +144,7 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
     const m = techMode(), nodes = techNodes(PROFILE.fac);
     if (m === "custom") return techSelNodes(PROFILE.fac);
     if (m === "save") { const got = new Set((PROFILE.sv && PROFILE.sv.fac === PROFILE.fac) ? PROFILE.sv.techs : []); return nodes.filter(n => got.has(n.k)); }
-    if (m === "tier") return nodes.filter(n => n.t <= PROFILE.techTier);
+    if (m === "tier") { const d = techDepth(PROFILE.fac); return nodes.filter(n => (d.get(n.id) || 1) <= PROFILE.techTier); }
     return m === "all" ? nodes : [];
   }
   const spent = () => PROFILE.alloc.reduce((a, x) => a + x.lv - (x.innate ? 1 : 0), 0);
@@ -179,12 +195,12 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
   const lordBtn = () => { const st = stOf(); return `${st ? lordIcon(st) : ""}<span class="pkt">${st ? esc(lordLabel(st)) + (PROFILE.lord === "auto" ? " (auto)" : "") : "Aucun seigneur"}</span>`; };
   const pkItem = (kind, v, ic, label, sel) => `<div class="pki${sel ? " sel" : ""}" data-pk-${kind}="${esc(v)}" data-q="${esc(label.toLowerCase())}">${ic}<span class="pkt">${esc(label)}</span></div>`;
   const picker = (kind, label, btn, items) => `<div class="pkw"><small>${label}</small><button type="button" class="pkb" data-pkbtn="${kind}">${btn}<i>▾</i></button><div class="pkp" hidden><input class="pkq" placeholder="Filtrer…" spellcheck="false"><div class="pkl">${items}</div></div></div>`;
-  const techPresets = (m, hasSave, mt) => { const btn = (v, t, dis) => `<button type="button" data-tech="${v}" class="${m === v ? "on" : ""}" ${dis ? "disabled" : ""}>${t}</button>`;
-    return `${btn("none", "Aucune")}${btn("save", "Ma sauvegarde", !hasSave)}${btn("tier", "Jusqu'à un palier")}${btn("all", "Toutes")}`; };
+  const techPresets = (m, hasSave, mt) => { const btn = (v, t, dis, tip) => `<button type="button" data-tech="${v}" class="${m === v ? "on" : ""}" ${dis ? "disabled" : ""}${tip ? ` title="${tip}"` : ""}>${t}</button>`;
+    return `${btn("none", "Aucune")}${btn("save", "Ma sauvegarde", !hasSave)}${btn("tier", "Jusqu'à N étapes…", false, "Recherche tout ce qu'on peut atteindre en N recherches depuis le début de l'arbre (prérequis respectés)")}${btn("all", "Toutes")}`; };
   const techBlock = () => {
     const m = techMode(), mt = techMaxTier(PROFILE.fac), hasSave = !!(PROFILE.sv && PROFILE.sv.fac === PROFILE.fac && PROFILE.sv.techs.length), sel = PROFILE.on ? PROFILE.techList : [], tot = techNodes(PROFILE.fac).length;
     const rp = techSelected().reduce((a, n) => a + n.rp, 0);
-    return `<h3>Technologies</h3><p class="dlcp">${tot ? `Arbre de la faction : ${tot} technologies, ${sel.length} avec effets de stats d'unités prise${sel.length > 1 ? "s" : ""} en compte${m === "save" ? " (recherchées dans ta sauvegarde)" : m === "custom" ? " (ta sélection)" : m === "none" ? "" : m === "tier" ? " (jusqu'au palier " + PROFILE.techTier + ")" : " (tout l'arbre)"} · ${techSelected().length} recherchée${techSelected().length > 1 ? "s" : ""}, ${rp.toLocaleString("fr-FR")} points de recherche.` : "Pas d'arbre technologique connu pour cette faction."}</p>
+    return `<h3>Technologies</h3><p class="dlcp">${tot ? `Arbre de la faction : ${tot} technologies, ${sel.length} avec effets de stats d'unités prise${sel.length > 1 ? "s" : ""} en compte${m === "save" ? " (recherchées dans ta sauvegarde)" : m === "custom" ? " (ta sélection)" : m === "none" ? "" : m === "tier" ? " (jusqu'à " + PROFILE.techTier + " étape" + (PROFILE.techTier > 1 ? "s" : "") + " de recherche)" : " (tout l'arbre)"} · ${techSelected().length} recherchée${techSelected().length > 1 ? "s" : ""}, ${rp.toLocaleString("fr-FR")} points de recherche.` : "Pas d'arbre technologique connu pour cette faction."}</p>
       ${tot ? `<button type="button" data-techopen>Ouvrir l'arbre technologique…</button>` : ""}`;
   };
   /* ---------- Arbre technologique interactif (fenêtre à part), dessiné comme l'écran du jeu (ui_ref/NOTES.md, layout technology_panel) ----------
@@ -194,7 +210,7 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
      Clic = rechercher (avec les prérequis) / retirer (avec ce qui en dépend), comme avant. */
   const tdlg = document.createElement("dialog"); tdlg.id = "techdlg"; tdlg.dataset.profui = "1"; document.body.appendChild(tdlg);
   const statTxt = e => `${LAB[e.s]} ${e.v > 0 ? "+" : ""}${e.v}${e.p ? " %" : ""}${e.u === "lord" ? " (seigneur)" : ""}${e.c ? " (conditionnel)" : ""}`;
-  const TUI_IMG = "img/techui/", NW = 230, NH = 67, COLW = 290, ROWH = 88, PAD = 60;
+  const TUI_IMG = "img/techui/", NW = 230, NH = 67, COLW = 260, ROWH = 78, PAD = 28;
   let techTab = null, techZoom = 1, _tuiP = null;
   const loadTechUI = () => window.TWW3_TECHUI ? Promise.resolve() : (_tuiP ??= new Promise(done => {
     const l = document.getElementById("techuisrc"), s = document.createElement("script");
@@ -226,11 +242,11 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
     return seg.join("");
   }
   function tipHTML(n, st, all, ids, sel) {
-    const T = tui(), x = T.nodes[n.id] || {}, en = window.LANG === "en", d = (en ? x.d : (x.df || x.d)) || "";
+    const T = tui(), x = T.nodes[n.id] || {}, en = window.LANG === "en", d0 = (en ? x.d : (x.df || x.d)) || "", d = /^\[[A-Z _]+\]$/.test(d0.trim()) ? "" : d0;   // « [HIDDEN] » : description vide côté jeu
     const ps = n.pa.map(i => all[i]).filter(p => ids.has(p.id)), need = Math.min(nodeNeed(n), ps.length);
     const stTxt = {tres: "Recherchée", av: "Disponible", lk2: "Verrouillée"}[st];
     const fx = (x.fx || []).map(e => `<li class="${e[2] ? "g" : "b"}">${e[3] ? `<img src="img/techfx/${e[3]}.png" alt="" onerror="this.remove()">` : ""}<span>${esc((en ? e[0] : (e[1] || e[0])))}</span></li>`).join("");
-    return `<div class="tth">${esc(tnm(n))}</div><div class="tts ${st}">${stTxt} · <img src="${TUI_IMG}skins/default/icon_tech.png" alt="">${n.rp.toLocaleString("fr-FR")} points de recherche</div>
+    return `<div class="tth">${esc(tnm(n))}</div><div class="tts ${st}">${stTxt} · étape ${techDepth(PROFILE.fac).get(n.id) || 1} · <img src="${TUI_IMG}skins/default/icon_tech.png" alt="">${n.rp.toLocaleString("fr-FR")} points de recherche</div>
       ${ps.length ? `<div class="ttr"><b>${need < ps.length ? `Prérequis (${need} sur ${ps.length})` : "Prérequis"}</b>${ps.map(p => `<span class="${sel.has(p.id) ? "ok" : "ko"}">${sel.has(p.id) ? "✓" : "✗"} ${esc(tnm(p))}</span>`).join("")}</div>` : ""}
       ${d ? `<p class="ttd">${esc(d)}</p>` : ""}${fx ? `<ul class="ttf">${fx}</ul>` : ""}
       ${n.e.length ? `<div class="ttu">Pris en compte par le site : ${esc(n.e.map(statTxt).join(" · "))}</div>` : `<div class="ttu dim">Effets de campagne : non pris en compte par le site</div>`}`;
@@ -249,7 +265,8 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
     { const placed = [];                                            // sécurité : une bannière qui en recouvre une autre descend d'un cran (rare : 1 cas chez les Lézards)
       for (const n of nodes) { const p = raw.get(n.id); while (placed.some(q => Math.abs(q.x - p.x) < NW - 10 && Math.abs(q.y - p.y) < NH - 10)) p.y += NH + 14; placed.push(p); } }
     const mx = Math.min(...[...raw.values()].map(p => p.x)), my = Math.min(...[...raw.values()].map(p => p.y));
-    const pos = new Map([...raw].map(([k, p]) => [k, {x: p.x - mx + PAD, y: p.y - my + PAD}]));
+    const TOP = 0;
+    const pos = new Map([...raw].map(([k, p]) => [k, {x: p.x - mx + PAD, y: p.y - my + PAD + TOP}]));
     const W = Math.max(...[...pos.values()].map(p => p.x)) + NW + PAD, H = Math.max(...[...pos.values()].map(p => p.y)) + NH + PAD;
     const ok = n => { const ps = n.pa.map(i => all[i]).filter(p => ids.has(p.id)); return ps.filter(p => sel.has(p.id)).length >= Math.min(nodeNeed(n), ps.length); };
     const stOfN = n => sel.has(n.id) ? "tres" : ok(n) ? "av" : "lk2";
@@ -267,7 +284,7 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
     tdlg.innerHTML = `<div class="tt-bgs" style="--bb:url('${bg}tech_tree_bg.png');--bm:url('${bg}tech_tree_bg_mid.png');--bf:url('${bg}tech_tree_bg_front.png')"></div>
       <div class="tt-head"><h2>Technologies — ${esc(D.factions[f] || f)}</h2><button class="x" type="button" data-tclose>✕</button></div>
       <div class="tt-bar"><div class="techsel" role="group">${techPresets(m, hasSave, 0)}</div>
-        ${m === "tier" ? `<label class="techtier"><span>Jusqu'au palier <b data-ttxt>${PROFILE.techTier}</b> sur ${techMaxTier(f)}</span><input type="range" min="0" max="${techMaxTier(f)}" value="${PROFILE.techTier}" data-techtier></label>` : ""}
+        ${m === "tier" ? `<label class="techtier"><span>Jusqu'à <b data-ttxt>${PROFILE.techTier}</b> étape(s) de recherche sur ${techMaxTier(f)}</span><input type="range" min="1" max="${techMaxTier(f)}" value="${PROFILE.techTier}" data-techtier></label>` : ""}
         <span class="tt-zoom"><button type="button" data-tzoom="-1" title="Dézoomer">−</button><button type="button" data-tzoom="0" title="Taille réelle">${Math.round(techZoom * 100)} %</button><button type="button" data-tzoom="1" title="Zoomer">+</button></span></div>
       ${tabs.length > 1 ? `<div class="tt-tabs" role="tablist">${tabs.map(t => `<button type="button" role="tab" class="${t.id === techTab ? "on" : ""}" data-ttab="${esc(t.id)}">${t.img ? `<img src="${TUI_IMG}${t.img}" alt="">` : ""}<span>${esc(t.name)}</span></button>`).join("")}</div>` : ""}
       <div class="tt-scroll"><div class="tt-zw" style="width:${W * techZoom}px;height:${H * techZoom}px"><div class="tt-canvas" style="width:${W}px;height:${H}px;transform:scale(${techZoom})${sinfo.col ? `;--tc:#${sinfo.col}` : ""}">${lines}${cards}</div></div></div>

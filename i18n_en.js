@@ -365,6 +365,8 @@ Object.assign(I18N.dict, {
   // ---------- Arbre technologique façon jeu ----------
   "Technologies — {}": "Technologies — {}",
   "Chargement de l'arbre technologique…": "Loading the technology tree…",
+  "Jusqu'à N étapes…": "Up to N steps…", "Jusqu'à # étape(s) de recherche sur #": "Up to # research step(s) out of #",
+  "Recherche tout ce qu'on peut atteindre en N recherches depuis le début de l'arbre (prérequis respectés)": "Researches everything reachable in N researches from the start of the tree (requirements respected)",
   "Recherchée": "Researched", "Disponible": "Available", "Verrouillée": "Locked",
   "# points de recherche": "# research points",
   "Prérequis": "Requirements", "Prérequis (# sur #)": "Requirements (# of #)",

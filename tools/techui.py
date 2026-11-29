@@ -100,6 +100,7 @@ for r in nodes:
         ic = fx_icon(er.get("icon") if v >= 0 or not er.get("icon_negative") else er.get("icon_negative"))
         fxs.append([fill(de, v) + (" " + se if se else ""), (fill(df, v) + (" " + sf if sf else "")) if df else "", 1 if good else 0, ic])
     de, df = tx("technologies_long_description_" + tk)
+    if re.fullmatch(r"\[[A-Z _]+\]", de): de, df = "", ""          # « [HIDDEN] » : pas de description côté jeu
     if not de: de, df = tx("technologies_short_description_" + tk)
     o = {"tab": tab_of.get(k, ""), "ck": r.get("campaign_key") or "", "px": int(num(r.get("pixel_offset_x"))), "py": int(num(r.get("pixel_offset_y"))),
          "l": links.get(k, []), "d": de, "df": df, "fx": fxs}

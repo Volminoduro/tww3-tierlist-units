@@ -441,7 +441,7 @@ aside details.adv[open]>summary{border-bottom:1px solid var(--gold3)}aside detai
 #techdlg .tt-cost{position:absolute;right:-5px;bottom:-7px;height:24px;display:inline-flex;align-items:center;gap:3px;padding:0 9px 0 4px;font:600 12px var(--sans);color:#FFF8D7;
  border-style:solid;border-width:0;border-image:url(img/techui/skins/default/icon_banner_bg.png) 0 15 0 0 fill / 0 15px 0 0 stretch}
 #techdlg .tt-cost img{width:20px;height:20px}
-#techdlg .tt-ok{position:absolute;right:-24px;top:20px;width:27px;height:25px;pointer-events:none}
+#techdlg .tt-ok{position:absolute;left:44px;top:40px;width:27px;height:25px;pointer-events:none;filter:drop-shadow(0 1px 2px #000)}
 #techdlg .tt-lock{position:absolute;left:18px;top:11px;width:32px;height:40px;pointer-events:none;filter:drop-shadow(0 2px 2px #000)}
 #techdlg .tt-fx{position:absolute;left:62px;top:3px;width:9px;height:9px;border-radius:50%;background:#6bd38a;box-shadow:0 0 6px #6bd38a,0 0 0 1px #000}
 /* Barre du bas (taux de recherche) */
