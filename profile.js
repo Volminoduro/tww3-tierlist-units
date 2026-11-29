@@ -29,8 +29,7 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
   function modsFor(u, lord, eff) {
     const m = {};
     for (const x of eff) { if (!hits(x, u, lord)) continue;
-      const base = {ma: u.ma, md: u.md, arm: u.armour, ld: u.ld, charge: u.charge}[x.stat];
-      m[x.stat] = (m[x.stat] || 0) + (x.pct && base !== undefined ? base * x.v / 100 : x.v); }
+      addEffect(m, x, u); }
     return m;
   }
   function restore(u) {

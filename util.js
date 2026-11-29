@@ -29,6 +29,10 @@ const workerUrl = (file, deps = {}) => `${file}?v=${verOf(file)}` + Object.keys(
 /* Générateur pseudo-aléatoire déterministe (mulberry32) : tirage reproductible dans [0, 1). */
 const mulberry = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 
+/* Effet de seigneur / compétence / technologie (e = {stat, v, pct}) ajouté aux modificateurs m d'une unité u : un effet en % sur une stat « en points » (ma, md, arm, ld, charge) devient des points
+   d'après la valeur de l'unité (avant : même code recopié dans battle.js, profile.js, app.js et, pour Node, duelcalc.js). */
+const addEffect = (m, e, u) => { const base = {ma: u.ma, md: u.md, arm: u.armour, ld: u.ld, charge: u.charge}[e.stat]; m[e.stat] = (m[e.stat] || 0) + (e.pct && base !== undefined ? base * e.v / 100 : e.v); };
+
 /* Table identifiant -> unité, une seule pour tout le site (les unités sont modifiées sur place par profile.js : la table reste valable). */
 const UNIT_BY_ID = Object.fromEntries(D.units.map(u => [u.id, u]));
 
@@ -70,4 +74,4 @@ class WorkerPool {
   cancel() { this.terminate(); this.abort(new Error("annulé")); }   // arrête les workers ; run() en cours (ou à venir) rejette « annulé »
   terminate() { this.workers.forEach(w => w.terminate()); }
 }
-window.TWW3U = {htmlEsc, verOf, siteVer, hwThreads, workerUrl, mulberry, WorkerPool, UNIT_BY_ID};
+window.TWW3U = {htmlEsc, verOf, siteVer, hwThreads, workerUrl, mulberry, WorkerPool, UNIT_BY_ID, addEffect};

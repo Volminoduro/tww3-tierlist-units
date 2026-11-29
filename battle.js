@@ -30,15 +30,13 @@ const LORD = {A: {sel: "auto"}, B: {sel: "auto"}};
 const CTX = {A: {}, B: {}};
 const CTX_BOX = [["attack", "Cette armée attaque"], ["ambush", "Embuscade tendue"], ["retreat", "Après une retraite"], ["siege", "Siège / encerclement"], ["settlement", "Bataille de colonie"], ["reinf", "Renforts en cours"], ["night", "Bataille de nuit"]];
 const CTX_TERRAIN = {"": "Terrain : sans effet", desert: "Désert", snow: "Neige", forest: "Forêt", jungle: "Jungle", underground: "Souterrain"};
-const CULT_TAGS = {emp: ["human"], brt: ["human", "bretonnia"], ksl: ["human"], cth: ["human"], dwf: ["dwarf"], hef: ["elf"], def: ["elf"], wef: ["elf"], grn: ["greenskin"], ogr: ["ogre"], skv: ["skaven", "corrupt"], lzd: ["lizardmen"],
-  bst: ["beastmen"], vmp: ["undead", "vmp", "corrupt"], tmb: ["undead", "tmb"], nag: ["undead"], cst: ["undead"], chs: ["wc", "corrupt"], dae: ["daemons", "corrupt"], kho: ["khorne", "daemons", "corrupt"],
-  nur: ["nurgle", "daemons", "corrupt"], sla: ["slaanesh", "daemons", "corrupt"], tze: ["tzeentch", "daemons", "corrupt"], chd: ["chd"], nor: ["norsca"]};
+const {raceTags} = DuelCalc;   // race de l'adversaire -> étiquettes de condition « vs:… » (une seule table, celle des duels : duelcalc.js)
 const TAG_TXT = {"vs:human": "Humains", "vs:elf": "Elfes", "vs:dwarf": "Nains", "vs:greenskin": "Peaux-Vertes", "vs:ogre": "Ogres", "vs:skaven": "Skavens", "vs:lizardmen": "Hommes-Lézards", "vs:beastmen": "Hommes-Bêtes",
   "vs:bretonnia": "Bretonnie", "vs:undead": "Mort-vivants", "vs:wc": "Guerriers du Chaos", "vs:daemons": "Démons", "vs:chd": "Nains du Chaos", "vs:norsca": "Norsca", "vs:khorne": "Khorne", "vs:nurgle": "Nurgle",
   "vs:tzeentch": "Tzeentch", "vs:slaanesh": "Slaanesh", "vs:corrupt": "armées de corruption", "vs:vmp": "Comtes Vampires", "vs:tmb": "Rois des Tombes", "vs:contract": "ennemi sous contrat", ambush: "embuscade", retreat: "après retraite",
   attack: "en attaque", siege: "siège", reinf: "renforts", night: "nuit", settlement: "colonie", naval: "bataille navale", "terrain:desert": "désert", "terrain:snow": "neige", "terrain:forest": "forêt", "terrain:jungle": "jungle", "terrain:underground": "souterrain"};
 const enemyTags = side => { const t = new Set(), o = side === "A" ? "B" : "A";
-  for (const e of ARMY[o]) for (const c of (e.u.races || [])) { const m = /_([a-z]{3})_/.exec(c); for (const g of (m && CULT_TAGS[m[1]]) || []) t.add("vs:" + g); }
+  for (const e of ARMY[o]) for (const g of raceTags(e.u)) t.add(g);
   return t; };
 const ctxTags = side => { const t = enemyTags(side), c = CTX[side] || {}; for (const [k] of CTX_BOX) if (c[k]) t.add(k); if (c.terrain) t.add("terrain:" + c.terrain); return t; };
 const condOn = (e, tags) => !!e.cond && !!e.c && !e.c.includes("?") && e.c.some(g => tags.has(g));
@@ -64,8 +62,7 @@ function applyMods() { // calcule e.mods de chaque unité des armées (lus par s
     const sk = inProf ? (PROFILE.condEff || []).filter(e => condOn(e, tags)).map(e => ({x: e, prof: false})) : [];          // effets conditionnels des compétences du profil
     ARMY[side].forEach(e => { const m = {};
       for (const {x, prof} of act.concat(on, sk)) { if (!effHits(x, e.u, lord) || (prof && e.u._pm)) continue;
-        const base = {ma: e.u.ma, md: e.u.md, arm: e.u.armour, ld: e.u.ld, charge: e.u.charge}[x.stat]; // stat « en points » mais effet en % : converti
-        m[x.stat] = (m[x.stat] || 0) + (x.pct && base !== undefined ? base * x.v / 100 : x.v); }
+        addEffect(m, x, e.u); }   // stat « en points » mais effet en % : converti (util.js)
       e.mods = m; });
   }
 }

@@ -103,10 +103,8 @@ function cduelRun(u, onProgress, done) {
  const conds = ((lord && lord.effects) || []).filter(e => e.cond).concat(PROFILE.condEff || []);
  const hits = e => e.units == null || (e.units === "lord" ? !!lord && u.id === lord.unit : (e.units instanceof Set ? e.units.has(u.id) : e.units.includes(u.id)));
  const mine = conds.filter(hits), NB = {A: {arm: 0, dmg: 0, hp: 0, mor: 0, up: 0}, B: {arm: 0, dmg: 0, hp: 0, mor: 0, up: 0}};
- const base = {ma: u.ma, md: u.md, arm: u.armour, ld: u.ld, charge: u.charge};
- const tagsOf = v => { const t = new Set(); for (const c of (v.races || [])) { const m = /_([a-z]{3})_/.exec(c); for (const g of (m && CULT_TAGS[m[1]]) || []) t.add("vs:" + g); } return t; };
- const modsVs = v => { const t = tagsOf(v), m = {}; let n = 0;
-  for (const e of mine) if (condOn(e, t)) { n++; m[e.stat] = (m[e.stat] || 0) + (e.pct && base[e.stat] !== undefined ? base[e.stat] * e.v / 100 : e.v); }
+ const modsVs = v => { const t = DuelCalc.raceTags(v), m = {}; let n = 0;
+  for (const e of mine) if (condOn(e, t)) { n++; addEffect(m, e, u); }
   return {m: n ? m : undefined, n}; };
  const pool = D.units.filter(v => v.id !== u.id && v.cost > 0 && v.men > 0 && v.hp > 0);
  const res = []; let i = 0, nCond = 0; const t0 = Date.now();
