@@ -24,8 +24,9 @@ const CampDuels = (() => {
       progress("Téléchargement de la matrice des duels…");
       const M = (await loadMatrix(DU0, mode)).slice(); if (ctl.cancelled) throw new Error("annulé");   // copie : la matrice précalculée reste intacte
       const FX = window.TWW3_EFFECTS || {lords: {}}, lord = FX.lords[PROFILE.st], lordUnit = lord ? lord.unit : null;
-      const prof = {fac: PROFILE.fac, lord: lordUnit, cond: ((lord && lord.effects) || []).filter(e => e.cond).concat(PROFILE.condEff || [])};
-      const touched = units.map(u => (u.factions || []).includes(PROFILE.fac) || u.id === lordUnit);
+      const prof = PROFILE.on ? {fac: PROFILE.fac, lord: lordUnit, cond: ((lord && lord.effects) || []).filter(e => e.cond).concat(PROFILE.condEff || [])} : {fac: null, lord: null, cond: []};
+      // paires à rejouer : celles d'une unité aux stats modifiées (campagne ou technologies de la faction affichée, u._pm) ou de la faction de la campagne (effets conditionnels)
+      const touched = units.map(u => !!u._pm || (PROFILE.on && ((u.factions || []).includes(PROFILE.fac) || u.id === lordUnit)));
       const pairs = []; for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) if ((touched[i] || touched[j]) && !Number.isNaN(M[i * n + j])) pairs.push(i, j);
       const total = pairs.length / 2, W = Math.max(1, Math.min(navigator.hardwareConcurrency || 4, 8)), CH = 3000;
       progress(`${total.toLocaleString("fr-FR")} duels à rejouer (les autres viennent de la matrice) sur ${W} thread${W > 1 ? "s" : ""}…`);
@@ -58,8 +59,9 @@ const CampDuels = (() => {
     } finally { running = false; }
   }
   /* Signature de ce qui change les duels : faction, seigneur, compétences, nombre d'unités modifiées, effets conditionnels. */
-  const sig = () => [PROFILE.fac, PROFILE.st, (PROFILE.alloc || []).map(x => x.i + ":" + x.lv).join(","), PROFILE.n, (PROFILE.condEff || []).length, PROFILE.techSig].join("|");
-  const say = t => { PROFILE.duelSt = t; const el = document.querySelector(".profbar .pbst"); if (el) el.textContent = t; };
+  const sig = () => [PROFILE.fac, PROFILE.st, (PROFILE.alloc || []).map(x => x.i + ":" + x.lv).join(","), PROFILE.n, (PROFILE.condEff || []).length, PROFILE.techSig, PROFILE.on, PROFILE.viewSig || ""].join("|");
+  const say = t => { PROFILE.duelSt = t; document.querySelectorAll(".profbar .pbst, .techbox .duelst").forEach(el => { el.textContent = t; }); };
+  const who = () => PROFILE.on ? (PROFILE.viewN ? "ma campagne et les technologies affichées" : "ma campagne") : "les technologies affichées";
   const MODE_TXT = {cost: "à coût équivalent", count: "20 contre 20"};
   /* Duels affichés : précalculés, avec les modes déjà recalculés pour ce profil (ceux du cache) à leur place. */
   function apply(s) {
@@ -71,22 +73,22 @@ const CampDuels = (() => {
   function schedule() {
     clearTimeout(timer); if (ctl) { ctl.cancelled = true; if (ctl.stop) ctl.stop(); ctl = null; }
     PROFILE.duelsOk = false;
-    if (!PROFILE.on || !PROFILE.fac || !window.setDU) { window.setDU && window.setDU(null); say(""); return; }
+    if (!(PROFILE.on && PROFILE.fac) && !PROFILE.viewN || !window.setDU) { window.setDU && window.setDU(null); say(""); return; }   // rien de modifié : duels précalculés
     const s = sig(), mode = modeNow(), hit = CACHE.get(s + "|" + mode);
     apply(s);
-    if (hit) { PROFILE.duelsOk = true; say(`Duels recalculés pour ma campagne ✓ (${MODE_TXT[mode]}, en cache)`); return; }
-    say(`Duels (${MODE_TXT[mode]}) : calcul pour ma campagne…`);                                    // en attendant : duels précalculés (sans seigneur)
+    if (hit) { PROFILE.duelsOk = true; say(`Duels recalculés pour ${who()} ✓ (${MODE_TXT[mode]}, en cache)`); return; }
+    say(`Duels (${MODE_TXT[mode]}) : calcul pour ${who()}…`);                                    // en attendant : duels précalculés (sans seigneur)
     timer = setTimeout(async () => {
       const my = ctl = {cancelled: false, stop: null};
       try {
         const r = await run(t => { if (!my.cancelled) say(t); }, my, mode);
         if (my.cancelled) return;
         CACHE.set(s + "|" + mode, r); if (CACHE.size > 6) CACHE.delete(CACHE.keys().next().value);
-        PROFILE.duelsOk = true; apply(s); say(`Duels recalculés pour ma campagne ✓ (${MODE_TXT[mode]} : ${r.pairs.toLocaleString("fr-FR")} paires rejouées en ${r.secs} s)`);
+        PROFILE.duelsOk = true; apply(s); say(`Duels recalculés pour ${who()} ✓ (${MODE_TXT[mode]} : ${r.pairs.toLocaleString("fr-FR")} paires rejouées en ${r.secs} s)`);
       } catch (err) { if (!my.cancelled && !(err && err.message === "annulé")) { say("Duels : échec du recalcul (" + (err && err.message || err) + ") ; duels précalculés affichés"); console.error(err); } }
       finally { if (ctl === my) { ctl = null; running = false; } }
     }, 700);
   }
   return {run, schedule, isRunning: () => running};
 })();
-if (PROFILE.on) setTimeout(() => CampDuels.schedule(), 300);            // profil actif au chargement : recalcul automatique
+setTimeout(() => CampDuels.schedule(), 300);   // au chargement : recalcul automatique si « Ma campagne » est active ou si la faction affichée a des technologies (sinon : rien)

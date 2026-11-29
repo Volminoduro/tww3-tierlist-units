@@ -181,6 +181,8 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
       const m = modsFor(u, f === PROFILE.fac || inCamp ? lord : null, eff);
       if (Object.keys(m).length) { modify(u, m); if (inCamp) PROFILE.n++; if (f && TECHVIEW.facs.includes(f)) TECHVIEW.n++; }
     }
+    // pour campduels.js : ce qui change les duels du côté des technologies affichées (clé de cache) et le nombre d'unités qu'elles modifient
+    PROFILE.viewN = TECHVIEW.n; PROFILE.viewSig = TECHVIEW.facs.map(f => f + ":" + techSelected(f).filter(n => n.e.length).map(n => n.id).join(",")).join(";");
   }
   const save = () => PREF.set("profile", {on: PROFILE.on, fac: PROFILE.fac, lord: PROFILE.lord, level: PROFILE.level, sv: PROFILE.sv, fromSave: PROFILE.fromSave});
   const changed = () => { apply(); save(); drawBar(); drawTechBtn(); if (typeof CampDuels !== "undefined") CampDuels.schedule(); document.dispatchEvent(new Event("rorchange")); };
@@ -327,7 +329,7 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
   const openTree = f => { techFac = (f && D.facInfo[f] && techSets(f).length) ? f : viewFacs()[0] || (PROFILE.fac && techSets(PROFILE.fac).length ? PROFILE.fac : techFac) || Object.keys(D.facInfo).find(x => techSets(x).length);
     techTab = null; drawTree(); if (!tdlg.open) tdlg.showModal(); };
   /* Après un changement de technologies : recalcul des stats, mémorisation, bandeaux, duels de la campagne si c'est sa faction, redessin des onglets */
-  const techChanged = f => { saveTechs(); apply(); drawBar(); drawTechBtn(); if (PROFILE.on && f === PROFILE.fac && typeof CampDuels !== "undefined") CampDuels.schedule(); document.dispatchEvent(new Event("rorchange")); };
+  const techChanged = f => { saveTechs(); apply(); drawBar(); drawTechBtn(); if (typeof CampDuels !== "undefined") CampDuels.schedule(); document.dispatchEvent(new Event("rorchange")); };
   const draw = () => {
     const st = stOf(), lord = st ? FX.lords[st] : null, eff = effOf(st), cond = lord ? lord.effects.filter(e => e.stat && e.cond).length : 0;
     const cults = D.cultureOrder.filter(c => byCul[c]).sort((a, b) => D.cultures[a].localeCompare(D.cultures[b], "fr"));
@@ -439,10 +441,10 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
     const vf = viewFacs(), txt = !vf.length ? "Choisis une faction (pas une race entière) pour régler ses technologies."
       : vf.length === 1 ? `${esc(D.factions[vf[0]])} : ${techSummary(vf[0])}${TECHVIEW.n ? ` · ${TECHVIEW.n} unité${TECHVIEW.n > 1 ? "s" : ""} modifiée${TECHVIEW.n > 1 ? "s" : ""}` : ""}.`
       : `${vf.length} factions affichées, chacune avec ses technologies${TECHVIEW.n ? ` · ${TECHVIEW.n} unités modifiées` : ""}.`;
-    document.querySelectorAll(".techbox").forEach(b => { b.innerHTML = `<button type="button" data-techopen="${vf.length === 1 ? esc(vf[0]) : ""}"><img src="${TUI_IMG}skins/default/icon_tech.png" alt="">Technologies…</button><small>${txt}</small>`; });
+    document.querySelectorAll(".techbox").forEach(b => { b.innerHTML = `<button type="button" data-techopen="${vf.length === 1 ? esc(vf[0]) : ""}"><img src="${TUI_IMG}skins/default/icon_tech.png" alt="">Technologies…</button><small>${txt}</small><small class="duelst">${esc(PROFILE.duelSt || "")}</small>`; });
   }
   // « Unités par faction » recopie son choix dans #faction (événement change) : une seule écoute suffit pour les deux onglets
-  document.addEventListener("change", e => { if (e.target.id === "faction") { apply(); drawTechBtn(); } }, true);
+  document.addEventListener("change", e => { if (e.target.id === "faction") { apply(); drawTechBtn(); if (typeof CampDuels !== "undefined") CampDuels.schedule(); } }, true);
   apply(); drawBar();
   // profile.js est chargé AVANT app.js / browse.js : boutons et 1er calcul une fois tous les scripts exécutés (sélecteurs construits, faction mémorisée restaurée)
   setTimeout(() => {
@@ -451,6 +453,6 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
       const box = document.createElement("div"); box.className = "techbox"; box.dataset.profui = "1"; root.after(box);
     }
     apply(); drawTechBtn();
-    if (TECHVIEW.n) document.dispatchEvent(new Event("rorchange"));               // technologies de la faction affichée : redessin avec les stats modifiées
+    if (TECHVIEW.n) { document.dispatchEvent(new Event("rorchange")); if (typeof CampDuels !== "undefined") CampDuels.schedule(); }   // technologies de la faction affichée : redessin et duels recalculés
   }, 0);
 })();
