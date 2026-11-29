@@ -32,10 +32,13 @@ const CODE_FP = sha(["sim.js", "duelcalc.js"].map(f => fs.readFileSync(path.join
 const UNIT_FP = units.map(u => sha(JSON.stringify(u)));
 const MODES = ["cost", "count"], CACHE_DIR = path.join(OUT, ".duels_cache");
 
+/* data/duels.js = « window.TWW3_DUELS=JSON.parse("…"); » (JSON.parse d'une chaîne est ≈ 2 × plus rapide à démarrer qu'un littéral d'objet de 2 Mo) ; ancien format : littéral d'objet. */
+const readDuelsJs = txt => { const body = txt.replace(/^window\.TWW3_DUELS=/, "").replace(/;$/, ""); return JSON.parse(body.startsWith("JSON.parse(") ? JSON.parse(body.slice(11, -1)) : body); };
+
 /* Matrices précédentes (par identifiant d'unité) : cache pleine précision, sinon matrices int8 du dépôt. */
 function loadPrevious() {
   if (process.argv.includes("--full")) return null;
-  let old; try { old = JSON.parse(fs.readFileSync(path.join(OUT, "duels.js"), "utf8").replace(/^window\.TWW3_DUELS=/, "").replace(/;$/, "")); } catch (e) { return null; }
+  let old; try { old = readDuelsJs(fs.readFileSync(path.join(OUT, "duels.js"), "utf8")); } catch (e) { return null; }
   if (!old.fp || old.fp.code !== CODE_FP || !old.matrix) return null;
   try { old.fp.units = JSON.parse(fs.readFileSync(path.join(OUT, "duels_fp.json"), "utf8")); } catch (e) { if (!old.fp.units) return null; }   // empreintes par unité : fichier à part (non chargé par le site)
   const ids = old.matrix.ids, no = ids.length, idx = new Map(ids.map((id, i) => [id, i])), mats = {}; let precise = true;
@@ -114,6 +117,6 @@ const result = {version: 2, budget: DuelCalc.BUDGET, maxArmy: DuelCalc.MAX_ARMY,
   const compact = {...result, version: 4, modes: modesC};
   fs.writeFileSync(path.join(OUT, "duels_fp.json"), JSON.stringify(fpUnits));
   fs.writeFileSync(path.join(OUT, "duels.json"), JSON.stringify(compact));
-  fs.writeFileSync(path.join(OUT, "duels.js"), "window.TWW3_DUELS=" + JSON.stringify(compact) + ";");
+  fs.writeFileSync(path.join(OUT, "duels.js"), "window.TWW3_DUELS=JSON.parse(" + JSON.stringify(JSON.stringify(compact)) + ");");
   console.log(`écrit ${path.join(OUT, "duels.js")} (${(fs.statSync(path.join(OUT, "duels.js")).size / 1e6).toFixed(2)} Mo) et les matrices ${Object.values(files).join(", ")}`);
 })();
