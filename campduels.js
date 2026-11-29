@@ -8,7 +8,10 @@ const CampDuels = (() => {
   const matrices = {}, CACHE = new Map(); let running = false, ctl = null, timer = null;
   /* Cache persistant (IndexedDB) : les duels recalculés survivent au rafraîchissement. Clé = signature des réglages + mode + version du site
      (hachages ?v= de tous les scripts, dont les données) : une mise à jour du site ou des données invalide tout. 12 résultats au plus. */
-  const VER = [...document.scripts].map(x => (x.src.match(/\/([^/?]+)\?v=([0-9a-f]+)/) || []).slice(1).join("=")).filter(Boolean).sort().join("&");
+  /* Empreinte (?v=, posée par tools/cache_bust.py) d'un fichier chargé par la page (script ou <link>, dont duelworker.js) */
+  const verOf = name => { const u = [...document.scripts].map(x => x.src).concat([...document.querySelectorAll("link[href]")].map(x => x.href)).find(u => u.split("?")[0].endsWith("/" + name) && u.includes("?v="));
+    return u ? u.split("?v=")[1] : ""; };
+  const VER = [...document.scripts].map(x => x.src).concat([...document.querySelectorAll("link[href]")].map(x => x.href)).map(src => (src.match(/\/([^/?]+)\?v=([0-9a-f]+)/) || []).slice(1).join("=")).filter(Boolean).sort().join("&");
   const IDB = (() => { let dbp = null;
     const db = () => dbp ??= new Promise((res, rej) => { const q = indexedDB.open("tww3-campduels", 1); q.onupgradeneeded = () => q.result.createObjectStore("r"); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); });
     const tx = async (mode, fn) => { const d = await db(); return new Promise((res, rej) => { const t = d.transaction("r", mode), st = t.objectStore("r"), q = fn(st); t.oncomplete = () => res(q && q.result); t.onerror = () => rej(t.error); }); };
@@ -22,10 +25,10 @@ const CampDuels = (() => {
       } catch (e) { /* stockage indisponible (navigation privée, quota) : cache en mémoire seulement */ } } };
   })();
   const modeNow = () => (typeof duelMode === "function" ? duelMode() : "cost");
-  async function loadMatrix(DU0, mode) {
+  async function loadMatrix(DU0, mode) {   // ?v= : même version que duels.js (générés ensemble par build_duels.js) : jamais une matrice périmée du cache HTTP
     if (matrices[mode]) return matrices[mode];
     const file = DU0.matrix.files && DU0.matrix.files[mode]; if (!file) throw new Error("matrice « " + mode + " » absente (relancer tools/build_duels.js)");
-    const r = await fetch("data/" + file + "?n=" + DU0.matrix.n); if (!r.ok) throw new Error("matrice des duels introuvable (" + r.status + ")");
+    const r = await fetch("data/" + file + "?n=" + DU0.matrix.n + "&v=" + verOf("duels.js")); if (!r.ok) throw new Error("matrice des duels introuvable (" + r.status + ")");
     const tri = new Int8Array(await r.arrayBuffer()), n = DU0.matrix.n, M = new Float32Array(n * n); let p = 0;
     for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) { const v = tri[p++], m = v === -128 ? NaN : v / DU0.matrix.scale; M[i * n + j] = m; M[j * n + i] = -m; }
     return matrices[mode] = M;
@@ -54,7 +57,7 @@ const CampDuels = (() => {
           const chunk = Int32Array.from(pairs.slice(2 * a, 2 * b)); w.postMessage({type: "run", id: a, pairs: chunk}, [chunk.buffer]);
         };
         for (let k = 0; k < W; k++) {
-          const w = new Worker("duelworker.js"); workers.push(w);
+          const w = new Worker(`duelworker.js?v=${verOf("duelworker.js")}&sim=${verOf("sim.js")}&calc=${verOf("duelcalc.js")}`); workers.push(w);
           w.onerror = e => { workers.forEach(x => x.terminate()); reject(new Error(e.message || "erreur du worker")); };
           w.onmessage = e => { const m = e.data;
             if (m.type === "ready") feed(w);
