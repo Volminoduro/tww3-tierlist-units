@@ -197,8 +197,9 @@ function roleChips(list,sel,cnt){
  return `<button data-r="" class="${sel.size?"":"on"}">${roleIc("")}<span>Toutes</span> <small>(${cnt(null)})</small></button>`+list.map(r=>{const n=cnt(r),on=sel.has(r);
   return `<button data-r="${r}" class="${on?"on":""}" ${!n&&!on?"disabled":""}>${roleIc(r)}<span>${ROLES[r]||r}</span> <small>(${n})</small></button>`;}).join("");
 }
+const TIER_FIRST=36, TIER_CHUNK=90; let TIER_TOK=0;   // rendu progressif de la tier list (voir render)
 function render(){
- syncView();
+ ++TIER_TOK; syncView();
  // Seigneurs et héros : exclus de « Toutes » sauf si la case est cochée, mais toujours accessibles (et comptés) via leurs pastilles « Seigneurs » / « Héros »
  const incl=$("#heroes").checked, LH=x=>x.u.role==="lord"||x.u.role==="hero", shown=x=>role.size?role.has(x.u.role):(incl||!LH(x));
  const wantLH=incl||role.has("lord")||role.has("hero"), q=$("#q").value.toLowerCase();
@@ -218,8 +219,20 @@ function render(){
  const cardInfo=x=>`${catIc(x.u)}${ROLES[x.u.role]||x.u.role} · ${Math.round(x.cost)} or`;
  if(view==="tiers"){
   const col={S:"--S",A:"--A",B:"--B",C:"--C",D:"--D",F:"--F"};
-  $("#tiers").innerHTML=`<p class="tcap">Ordre dans un tier : score décroissant, métrique « ${({value:"efficacité (puissance ÷ coût)",power:"puissance brute",duels:"résultats de duels"})[$("#metric").value]} » (score en cible, taux de victoire en duels à côté sur chaque carte). Les unités à distance sont classées entre elles (échelle de tiers à part), sur leur efficacité (Avec coût) ou leur puissance brute (Sans coût) : leurs duels contre de la mêlée ne sont pas représentatifs, le simulateur ne modélisant ni ciblage, ni couvert, ni flanquement. Les unités de mêlée pouvant tirer restent classées en mêlée.</p>`+TIERS.map(([t])=>{const l=us.filter(x=>x.tier===t).sort((a,b)=>b.rk-a.rk);
-   return `<div class="row"><div class="lab" style="background:var(${col[t]})">${t}</div><div class="cards">${l.map(x=>`<div class="card${x.u.ror?" ror":""}" data-t="${x.tier}" data-id="${x.u.id}"><button type="button" class="cpin${PIN===x.u.id?" on":""}" data-pin="${x.u.id}" title="Épingler : la prochaine unité ouverte lui sera comparée">${si("pin")}</button>${portrait(x.u,"tall")}<div class="ct"><b>${x.u.name}</b><div class="tags">${rortag(x.u)}${gtier(x.u)}</div><small>${cardInfo(x)}</small>${cardStats(x)}${fn(x.u)}</div></div>`).join("")}</div></div>`}).join("");
+  const tcap=`<p class="tcap">Ordre dans un tier : score décroissant, métrique « ${({value:"efficacité (puissance ÷ coût)",power:"puissance brute",duels:"résultats de duels"})[$("#metric").value]} » (score en cible, taux de victoire en duels à côté sur chaque carte). Les unités à distance sont classées entre elles (échelle de tiers à part), sur leur efficacité (Avec coût) ou leur puissance brute (Sans coût) : leurs duels contre de la mêlée ne sont pas représentatifs, le simulateur ne modélisant ni ciblage, ni couvert, ni flanquement. Les unités de mêlée pouvant tirer restent classées en mêlée.</p>`;
+  /* Rendu PROGRESSIF : la liste complète (≈ 1 100 cartes, 6,5 Mo de HTML, 150 000 nœuds en « Toutes les factions ») bloquait le navigateur ≈ 1 s. Les FIRST premières cartes sont posées tout de suite,
+     le reste arrive par lots (CHUNK cartes par image) ; un nouveau rendu annule les lots restants (jeton TOK). Les cartes hors écran ne coûtent ni mise en page ni peinture (content-visibility, style.css). */
+  const card=x=>`<div class="card${x.u.ror?" ror":""}" data-t="${x.tier}" data-id="${x.u.id}"><button type="button" class="cpin${PIN===x.u.id?" on":""}" data-pin="${x.u.id}" title="Épingler : la prochaine unité ouverte lui sera comparée">${si("pin")}</button>${portrait(x.u,"tall")}<div class="ct"><b>${x.u.name}</b><div class="tags">${rortag(x.u)}${gtier(x.u)}</div><small>${cardInfo(x)}</small>${cardStats(x)}${fn(x.u)}</div></div>`;
+  const rows=TIERS.map(([t])=>({t,l:us.filter(x=>x.tier===t).sort((a,b)=>b.rk-a.rk),p:0}));
+  let left=TIER_FIRST;
+  $("#tiers").innerHTML=tcap+rows.map(r=>{const n=Math.min(r.l.length,left); left-=n; r.p=n;
+   return `<div class="row"><div class="lab" style="background:var(${col[r.t]})">${r.t}</div><div class="cards">${r.l.slice(0,n).map(card).join("")}</div></div>`}).join("");
+  const tok=TIER_TOK, els=$("#tiers").querySelectorAll(".row .cards"); let ri=0;
+  const pump=()=>{ if(tok!==TIER_TOK) return;
+   for(let n=0;n<TIER_CHUNK&&ri<rows.length;){const r=rows[ri]; if(r.p>=r.l.length){ri++;continue;}
+    const e=Math.min(r.l.length,r.p+TIER_CHUNK-n); els[ri].insertAdjacentHTML("beforeend",r.l.slice(r.p,e).map(card).join("")); n+=e-r.p; r.p=e;}
+   if(ri<rows.length) requestAnimationFrame(pump); };
+  if(rows.some(r=>r.p<r.l.length)) requestAnimationFrame(pump);
  } else if(view==="matrix"){
   const mk=sortKey.startsWith("m:")?sortKey.slice(2):null;
   us.sort((a,b)=>((mk?a.pct[mk]-b.pct[mk]:a.rk-b.rk)||0)*sortDir);

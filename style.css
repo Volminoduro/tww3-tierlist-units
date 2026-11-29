@@ -273,6 +273,8 @@ aside details.adv[open]>summary{border-bottom:1px solid var(--gold3)}aside detai
 .pt.tall{width:60px;height:130px;min-height:0;align-self:center;aspect-ratio:60/130}
 .pt.tall img{object-fit:contain;object-position:center;background:linear-gradient(#1a1510,#0e0b08)}
 .card{min-height:146px;padding-top:8px;padding-bottom:8px}
+/* Cartes hors écran : ni mise en page ni peinture tant qu'elles ne sont pas proches de la fenêtre (la tier list « Toutes les factions » compte ≈ 1 100 cartes) ; la hauteur estimée est remplacée par la vraie dès qu'elles ont été affichées (« auto ») */
+.cards>.card{content-visibility:auto;contain-intrinsic-block-size:auto 190px}
 .pt.full{width:78px;height:169px;min-height:0;align-self:flex-start;aspect-ratio:60/130}.pt.full img{object-fit:contain;background:linear-gradient(#1a1510,#0e0b08)}
 
 /* Fond de portrait : l'image elle-même, floue et assombrie, remplit ce que l'image au format carré (164×164, monstres) laisse libre dans la boîte haute 60×130 */
