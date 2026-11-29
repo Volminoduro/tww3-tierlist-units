@@ -365,6 +365,10 @@ Object.assign(I18N.dict, {
   // ---------- Arbre technologique façon jeu ----------
   "Technologies — {}": "Technologies — {}",
   "Chargement de l'arbre technologique…": "Loading the technology tree…",
+  "Technologies…": "Technologies…", "Faction": "Faction", "aucune recherchée": "none researched",
+  "Choisis une faction (pas une race entière) pour régler ses technologies.": "Pick a faction (not a whole race) to set its technologies.",
+  "{} : aucune recherchée.": "{}: none researched.",
+  "# factions affichées, chacune avec ses technologies.": "# factions shown, each with its own technologies.",
   "Jusqu'à N étapes…": "Up to N steps…", "Jusqu'à # étape(s) de recherche sur #": "Up to # research step(s) out of #",
   "Recherche tout ce qu'on peut atteindre en N recherches depuis le début de l'arbre (prérequis respectés)": "Researches everything reachable in N researches from the start of the tree (requirements respected)",
   "Recherchée": "Researched", "Disponible": "Available", "Verrouillée": "Locked",

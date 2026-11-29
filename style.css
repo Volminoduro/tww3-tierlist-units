@@ -464,3 +464,7 @@ aside details.adv[open]>summary{border-bottom:1px solid var(--gold3)}aside detai
 #techdlg .ttf li span{white-space:pre-line}#techdlg .ttf li.g{color:#a7e0b2}#techdlg .ttf li.b{color:#ef9c8c}
 #techdlg .ttu{font-size:11px;color:#9be3ad;border-top:1px solid #7d643155;padding-top:5px}#techdlg .ttu.dim{color:#a39478}
 @media(max-width:700px){#techdlg .tt-head{border-image-width:0 90px 0 90px;padding:0 34px;min-width:0;width:92%}#techdlg .tt-head h2{font-size:13px}#techdlg .tt-head{margin-right:44px}#techdlg .tt-head .x{right:6px;top:14px}}
+/* Bouton « Technologies… » sous le choix de faction (profile.js, drawTechBtn) et sélecteur de faction de l'arbre */
+.techbox{display:flex;flex-direction:column;gap:4px;margin-top:8px}.techbox button{display:inline-flex;align-items:center;gap:6px;align-self:flex-start}.techbox button img{width:20px;height:20px}
+.techbox small{color:var(--m);font-size:12px;line-height:1.35}
+#techdlg .tt-fac{display:inline-flex;align-items:center;gap:6px;font:700 11px var(--serif);letter-spacing:.08em;text-transform:uppercase;color:#d9c48f}#techdlg .tt-fac select{max-width:240px}

@@ -7,7 +7,7 @@
    Combat lisent donc tous les stats modifiées, et les rangs « Top / Bottom % » se recalculent d'eux-mêmes. Seules les unités de la faction choisie sont touchées
    (un bonus « toutes les unités » ne gonfle pas les unités des autres factions). Les duels sont rejoués automatiquement pour le profil (campduels.js).
    Le Combat n'ajoute pas une seconde fois l'effet du même seigneur (u._pm = « déjà modifiée par le profil », lu par battle.js). État mémorisé (PREF « profile »). */
-const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, alloc: [], sv: null, fromSave: false, condEff: [], tech: "auto", techTier: 3, techSel: [], techList: [], techSig: ""};
+const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, alloc: [], sv: null, fromSave: false, condEff: [], techList: [], techSig: ""};   // technologies : par faction (TECHST), voir plus bas
 (() => {
   const FX = window.TWW3_EFFECTS || {leaders: {}, lords: {}}, SK = window.TWW3_SKILLS || {lords: {}, sets: []};
   const UN = Object.fromEntries(D.units.map(u => [u.id, u]));
@@ -123,11 +123,17 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
   /* Sélection manuelle (arbre interactif, comme en jeu) : un nœud se recherche si assez de parents le sont (required_parents ; 0 = tous), en recherchant au besoin ses prérequis ;
      retirer un nœud retire ceux qui en dépendent. Les technologies recherchées dans la sauvegarde ou les préréglages (aucune / palier / toutes) remplissent la sélection, qu'on peut ensuite retoucher. */
   const nodeNeed = n => n.rq > 0 ? Math.min(n.rq, n.pa.length) : n.pa.length;
-  function techSetSelection(f, keys) { PROFILE.tech = "custom"; PROFILE.techSel = [...keys]; }
-  function techSelNodes(f) { const ks = new Set(PROFILE.techSel); return techNodes(f).filter(n => ks.has(n.id)); }
+  /* ---------- Technologies PAR FACTION, indépendantes de « Ma campagne » ----------
+     TECHST[faction] = {m: mode ("auto" | "none" | "save" | "tier" | "all" | "custom"), tier: N étapes, sel: [clés de nœuds] (mode custom)}, mémorisé (PREF « techs »).
+     Appliquées aux unités de la ou des factions AFFICHÉES par la tier list / « Unités par faction » (sélecteur #faction : faction seule ou plusieurs ;
+     une race entière ou « toutes » = pas de technologies), et à la faction de « Ma campagne » quand elle est active (Combat, duels recalculés). */
+  const TECHST = {};
+  const tState = f => (TECHST[f] ??= {m: "auto", tier: 3, sel: []});
+  const saveTechs = () => PREF.set("techs", TECHST);
+  function techSelNodes(f) { const ks = new Set(tState(f).sel); return techNodes(f).filter(n => ks.has(n.id)); }
   function techToggle(f, id) {
     const nodes = techNodes(f), byId = new Map(nodes.map(n => [n.id, n])), all = TECH[techSets(f).find(k => TECH[k].n.some(n => n.id === id))].n;
-    const sel = new Set(techMode() === "custom" ? PROFILE.techSel : techSelected().map(n => n.id)), idx = n => all.indexOf(n), node = byId.get(id); if (!node) return;
+    const sel = new Set(techMode(f) === "custom" ? tState(f).sel : techSelected(f).map(n => n.id)), node = byId.get(id); if (!node) return;
     const parentsOf = n => n.pa.map(i => all[i]).filter(p => byId.has(p.id));
     if (sel.has(id)) {                                            // retirer : et tout ce qui n'a plus ses prérequis
       sel.delete(id); let ch = true;
@@ -137,38 +143,52 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
         for (const p of ps) { if (have >= need) break; if (!sel.has(p.id)) { add(p); have++; } } sel.add(n.id); };
       add(node);
     }
-    PROFILE.techSel = [...sel]; PROFILE.tech = "custom"; PROFILE.on = true;
+    Object.assign(tState(f), {sel: [...sel], m: "custom"});
   }
-  const techMode = () => PROFILE.tech !== "auto" ? PROFILE.tech : (PROFILE.sv && PROFILE.sv.fac === PROFILE.fac && PROFILE.sv.techs.length ? "save" : "none");
-  function techSelected() {
-    const m = techMode(), nodes = techNodes(PROFILE.fac);
-    if (m === "custom") return techSelNodes(PROFILE.fac);
-    if (m === "save") { const got = new Set((PROFILE.sv && PROFILE.sv.fac === PROFILE.fac) ? PROFILE.sv.techs : []); return nodes.filter(n => got.has(n.k)); }
-    if (m === "tier") { const d = techDepth(PROFILE.fac); return nodes.filter(n => (d.get(n.id) || 1) <= PROFILE.techTier); }
+  const hasSaveFor = f => !!(PROFILE.sv && PROFILE.sv.fac === f && PROFILE.sv.techs.length);
+  const techMode = f => { const m = tState(f).m; return m !== "auto" ? m : (hasSaveFor(f) ? "save" : "none"); };
+  function techSelected(f) {
+    const m = techMode(f), nodes = techNodes(f);
+    if (m === "custom") return techSelNodes(f);
+    if (m === "save") { const got = new Set(hasSaveFor(f) ? PROFILE.sv.techs : []); return nodes.filter(n => got.has(n.k)); }
+    if (m === "tier") { const d = techDepth(f); return nodes.filter(n => (d.get(n.id) || 1) <= tState(f).tier); }
     return m === "all" ? nodes : [];
   }
+  const techName = n => window.LANG === "en" ? n.n : (n.nf || n.n);
+  const techEffs = f => techSelected(f).filter(n => n.e.length).flatMap(n => n.e.map(e => toEff(e, "technologie", techName(n))));
+  /* Factions affichées par la tier list / « Unités par faction » (sélecteur partagé #faction) : seules les factions (pas les races ni « toutes ») */
+  const viewFacs = () => { const el = document.getElementById("faction"); if (!el || typeof keysOf !== "function") return []; return keysOf(el.value).filter(k => D.facInfo[k] && techSets(k).length); };
+  const TECHVIEW = {facs: [], n: 0};                                                // pour le bouton « Technologies… » (nombre d'unités modifiées par les technologies affichées)
   const spent = () => PROFILE.alloc.reduce((a, x) => a + x.lv - (x.innate ? 1 : 0), 0);
   function apply() {
     const st = PROFILE.on ? stOf() : null, lord = st ? FX.lords[st] : null;
     PROFILE.alloc = !st ? [] : usingSave(st) ? fromSaveAlloc(st) : allocate(st, Math.max(0, PROFILE.level - 1));
-    const all = effOf(st).concat(PROFILE.alloc.flatMap(x => x.effs.map(e => toEff(e)))), eff0 = all;
-    PROFILE.techList = PROFILE.on ? techSelected().filter(n => n.e.length) : [];
-    const tEff = PROFILE.techList.flatMap(n => n.e.map(e => toEff(e, "technologie", (window.LANG === "en" ? n.n : (n.nf || n.n)))));
-    PROFILE.techSig = PROFILE.on ? techMode() + ":" + PROFILE.techList.length : "";
-    const all2 = eff0.concat(tEff), eff = all2.filter(e => !e.cond);
-    PROFILE.condEff = all2.filter(e => e.cond);                                     // effets conditionnels des compétences : appliqués par le Combat selon le contexte (battle.js)
-    PROFILE.st = st; PROFILE.n = 0;
+    const eff0 = effOf(st).concat(PROFILE.alloc.flatMap(x => x.effs.map(e => toEff(e))));
+    // Technologies : factions affichées d'abord (ordre du sélecteur), puis celle de « Ma campagne » si elle est active ; une unité prend celles de la 1re faction qui la contient
+    const tf = [...new Set(viewFacs().concat(PROFILE.on && PROFILE.fac ? [PROFILE.fac] : []))], tEff = new Map(tf.map(f => [f, techEffs(f)]));
+    const campT = PROFILE.on ? (tEff.get(PROFILE.fac) || []) : [];
+    PROFILE.techList = PROFILE.on ? techSelected(PROFILE.fac).filter(n => n.e.length) : [];
+    PROFILE.techSig = PROFILE.on ? techMode(PROFILE.fac) + ":" + PROFILE.techList.length : "";
+    PROFILE.condEff = eff0.concat(campT).filter(e => e.cond);                      // effets conditionnels (compétences, technologies de la campagne) : appliqués par le Combat selon le contexte (battle.js)
+    const lordEff = eff0.filter(e => !e.cond);
+    PROFILE.st = st; PROFILE.n = 0; TECHVIEW.facs = viewFacs(); TECHVIEW.n = 0;
     for (const u of D.units) {
       restore(u);
-      if (!eff.length || !(inFac(u, PROFILE.fac) || (lord && u.id === lord.unit))) continue;
-      const m = modsFor(u, lord, eff); if (Object.keys(m).length) { modify(u, m); PROFILE.n++; }
+      const inCamp = PROFILE.on && (inFac(u, PROFILE.fac) || (lord && u.id === lord.unit));
+      const f = tf.find(x => inFac(u, x) && tEff.get(x).length);
+      const eff = (inCamp ? lordEff : []).concat(f ? tEff.get(f).filter(e => !e.cond) : []);
+      if (!eff.length) continue;
+      const m = modsFor(u, f === PROFILE.fac || inCamp ? lord : null, eff);
+      if (Object.keys(m).length) { modify(u, m); if (inCamp) PROFILE.n++; if (f && TECHVIEW.facs.includes(f)) TECHVIEW.n++; }
     }
   }
-  const save = () => PREF.set("profile", {on: PROFILE.on, fac: PROFILE.fac, lord: PROFILE.lord, level: PROFILE.level, sv: PROFILE.sv, fromSave: PROFILE.fromSave, tech: PROFILE.tech, techTier: PROFILE.techTier, techSel: PROFILE.techSel});
-  const changed = () => { apply(); save(); drawBar(); if (typeof CampDuels !== "undefined") CampDuels.schedule(); document.dispatchEvent(new Event("rorchange")); };
+  const save = () => PREF.set("profile", {on: PROFILE.on, fac: PROFILE.fac, lord: PROFILE.lord, level: PROFILE.level, sv: PROFILE.sv, fromSave: PROFILE.fromSave});
+  const changed = () => { apply(); save(); drawBar(); drawTechBtn(); if (typeof CampDuels !== "undefined") CampDuels.schedule(); document.dispatchEvent(new Event("rorchange")); };
 
-    { const s = PREF.get("profile", null);
-    if (s && s.fac && facs.includes(s.fac)) { PROFILE.fac = s.fac; PROFILE.lord = typeof s.lord === "string" ? s.lord : "auto"; PROFILE.on = !!s.on; PROFILE.level = Math.min(50, Math.max(1, Math.round(+s.level) || 1)); if (typeof s.tech === "string") PROFILE.tech = s.tech; if (+s.techTier >= 0) PROFILE.techTier = +s.techTier; if (Array.isArray(s.techSel)) PROFILE.techSel = s.techSel; if (s.sv && s.sv.lords) { PROFILE.sv = s.sv; PROFILE.fromSave = !!s.fromSave; } } }
+    { const s = PREF.get("profile", null), t = PREF.get("techs", null);
+    if (t && typeof t === "object") for (const [f, v] of Object.entries(t)) if (D.facInfo[f] && v && typeof v.m === "string") TECHST[f] = {m: v.m, tier: Math.max(1, +v.tier || 3), sel: Array.isArray(v.sel) ? v.sel : []};
+    if (s && s.fac && facs.includes(s.fac)) { PROFILE.fac = s.fac; PROFILE.lord = typeof s.lord === "string" ? s.lord : "auto"; PROFILE.on = !!s.on; PROFILE.level = Math.min(50, Math.max(1, Math.round(+s.level) || 1)); if (s.sv && s.sv.lords) { PROFILE.sv = s.sv; PROFILE.fromSave = !!s.fromSave; }
+      if (!t && typeof s.tech === "string") { TECHST[s.fac] = {m: s.tech, tier: Math.max(1, +s.techTier || 3), sel: Array.isArray(s.techSel) ? s.techSel : []}; saveTechs(); } } }   // reprise des technologies réglées dans l'ancienne « Ma campagne »
   if (!PROFILE.fac) PROFILE.fac = facs.find(f => f === "wh_main_emp_empire") || facs[0] || null;
   if (!facs.length) { document.querySelectorAll("[data-profui]").forEach(e => e.remove()); return; }
 
@@ -197,11 +217,16 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
   const picker = (kind, label, btn, items) => `<div class="pkw"><small>${label}</small><button type="button" class="pkb" data-pkbtn="${kind}">${btn}<i>▾</i></button><div class="pkp" hidden><input class="pkq" placeholder="Filtrer…" spellcheck="false"><div class="pkl">${items}</div></div></div>`;
   const techPresets = (m, hasSave, mt) => { const btn = (v, t, dis, tip) => `<button type="button" data-tech="${v}" class="${m === v ? "on" : ""}" ${dis ? "disabled" : ""}${tip ? ` title="${tip}"` : ""}>${t}</button>`;
     return `${btn("none", "Aucune")}${btn("save", "Ma sauvegarde", !hasSave)}${btn("tier", "Jusqu'à N étapes…", false, "Recherche tout ce qu'on peut atteindre en N recherches depuis le début de l'arbre (prérequis respectés)")}${btn("all", "Toutes")}`; };
+  /* Résumé des technologies d'une faction (mode, nombre recherché, effets de stats) */
+  const techSummary = f => {
+    const m = techMode(f), s = techSelected(f), fx = s.filter(n => n.e.length).length, k = tState(f).tier;
+    const how = m === "save" ? " (recherchées dans ta sauvegarde)" : m === "custom" ? " (ta sélection)" : m === "tier" ? ` (jusqu'à ${k} étape${k > 1 ? "s" : ""} de recherche)` : m === "all" ? " (tout l'arbre)" : "";
+    return s.length ? `${s.length} recherchée${s.length > 1 ? "s" : ""}${how}, ${fx} avec effets de stats d'unités` : "aucune recherchée";
+  };
   const techBlock = () => {
-    const m = techMode(), mt = techMaxTier(PROFILE.fac), hasSave = !!(PROFILE.sv && PROFILE.sv.fac === PROFILE.fac && PROFILE.sv.techs.length), sel = PROFILE.on ? PROFILE.techList : [], tot = techNodes(PROFILE.fac).length;
-    const rp = techSelected().reduce((a, n) => a + n.rp, 0);
-    return `<h3>Technologies</h3><p class="dlcp">${tot ? `Arbre de la faction : ${tot} technologies, ${sel.length} avec effets de stats d'unités prise${sel.length > 1 ? "s" : ""} en compte${m === "save" ? " (recherchées dans ta sauvegarde)" : m === "custom" ? " (ta sélection)" : m === "none" ? "" : m === "tier" ? " (jusqu'à " + PROFILE.techTier + " étape" + (PROFILE.techTier > 1 ? "s" : "") + " de recherche)" : " (tout l'arbre)"} · ${techSelected().length} recherchée${techSelected().length > 1 ? "s" : ""}, ${rp.toLocaleString("fr-FR")} points de recherche.` : "Pas d'arbre technologique connu pour cette faction."}</p>
-      ${tot ? `<button type="button" data-techopen>Ouvrir l'arbre technologique…</button>` : ""}`;
+    const tot = techNodes(PROFILE.fac).length;
+    return `<h3>Technologies</h3><p class="dlcp">${tot ? `${esc(D.factions[PROFILE.fac] || PROFILE.fac)} : ${techSummary(PROFILE.fac)}. Les technologies se règlent <b>par faction</b>, indépendamment de « Ma campagne » (bouton « Technologies… » sous le choix de faction) ; celles de ta faction s'appliquent aussi tant que ta campagne est active.` : "Pas d'arbre technologique connu pour cette faction."}</p>
+      ${tot ? `<button type="button" data-techopen="${esc(PROFILE.fac)}">Ouvrir l'arbre technologique…</button>` : ""}`;
   };
   /* ---------- Arbre technologique interactif (fenêtre à part), dessiné comme l'écran du jeu (ui_ref/NOTES.md, layout technology_panel) ----------
      Paliers = colonnes (gauche -> droite), indentation = lignes, + décalages en pixels du jeu ; nœud = bannière 230×67 avec icône ronde 72×72 à gauche,
@@ -211,7 +236,7 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
   const tdlg = document.createElement("dialog"); tdlg.id = "techdlg"; tdlg.dataset.profui = "1"; document.body.appendChild(tdlg);
   const statTxt = e => `${LAB[e.s]} ${e.v > 0 ? "+" : ""}${e.v}${e.p ? " %" : ""}${e.u === "lord" ? " (seigneur)" : ""}${e.c ? " (conditionnel)" : ""}`;
   const TUI_IMG = "img/techui/", NW = 230, NH = 67, COLW = 260, ROWH = 78, PAD = 28;
-  let techTab = null, techZoom = 1, _tuiP = null;
+  let techTab = null, techZoom = 1, _tuiP = null, techFac = null;            // techFac : faction dont on édite l'arbre
   const loadTechUI = () => window.TWW3_TECHUI ? Promise.resolve() : (_tuiP ??= new Promise(done => {
     const l = document.getElementById("techuisrc"), s = document.createElement("script");
     s.src = l ? l.getAttribute("href") : "data/techui.js"; s.onload = s.onerror = () => done(); document.head.appendChild(s); }));
@@ -246,7 +271,7 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
     const ps = n.pa.map(i => all[i]).filter(p => ids.has(p.id)), need = Math.min(nodeNeed(n), ps.length);
     const stTxt = {tres: "Recherchée", av: "Disponible", lk2: "Verrouillée"}[st];
     const fx = (x.fx || []).map(e => `<li class="${e[2] ? "g" : "b"}">${e[3] ? `<img src="img/techfx/${e[3]}.png" alt="" onerror="this.remove()">` : ""}<span>${esc((en ? e[0] : (e[1] || e[0])))}</span></li>`).join("");
-    return `<div class="tth">${esc(tnm(n))}</div><div class="tts ${st}">${stTxt} · étape ${techDepth(PROFILE.fac).get(n.id) || 1} · <img src="${TUI_IMG}skins/default/icon_tech.png" alt="">${n.rp.toLocaleString("fr-FR")} points de recherche</div>
+    return `<div class="tth">${esc(tnm(n))}</div><div class="tts ${st}">${stTxt} · étape ${techDepth(techFac).get(n.id) || 1} · <img src="${TUI_IMG}skins/default/icon_tech.png" alt="">${n.rp.toLocaleString("fr-FR")} points de recherche</div>
       ${ps.length ? `<div class="ttr"><b>${need < ps.length ? `Prérequis (${need} sur ${ps.length})` : "Prérequis"}</b>${ps.map(p => `<span class="${sel.has(p.id) ? "ok" : "ko"}">${sel.has(p.id) ? "✓" : "✗"} ${esc(tnm(p))}</span>`).join("")}</div>` : ""}
       ${d ? `<p class="ttd">${esc(d)}</p>` : ""}${fx ? `<ul class="ttf">${fx}</ul>` : ""}
       ${n.e.length ? `<div class="ttu">Pris en compte par le site : ${esc(n.e.map(statTxt).join(" · "))}</div>` : `<div class="ttu dim">Effets de campagne : non pris en compte par le site</div>`}`;
@@ -254,11 +279,11 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
   function drawTree() {
     if (!window.TWW3_TECHUI) { tdlg.innerHTML = `<div class="tt-load">Chargement de l'arbre technologique…</div>`; loadTechUI().then(drawTree); return; }
     const old = tdlg.querySelector(".tt-scroll"), keep = old ? [old.scrollLeft, old.scrollTop] : null;
-    const f = PROFILE.fac, T = tui(), m = techMode(), hasSave = !!(PROFILE.sv && PROFILE.sv.fac === f && PROFILE.sv.techs.length);
+    const f = techFac, T = tui(), m = techMode(f), hasSave = hasSaveFor(f), ts = tState(f);
     const tabs = techTabs(f); if (!tabs.some(t => t.id === techTab)) techTab = tabs[0] && tabs[0].id;
     const cur = tabs.find(t => t.id === techTab), sk = cur.sk, all = TECH[sk].n, setNodes = setNodesFor(sk, f);
     const nodes = setNodes.filter(n => ((T.nodes[n.id] || {}).tab || "") === cur.tab), ids = new Set(setNodes.map(n => n.id)), vis = new Set(nodes.map(n => n.id));
-    const sel = new Set(techSelected().map(n => n.id)), sinfo = T.sets[sk] || {bg: "skins/default", col: ""};
+    const sel = new Set(techSelected(f).map(n => n.id)), sinfo = T.sets[sk] || {bg: "skins/default", col: ""};
     // placement : palier -> colonne, indentation -> ligne (indentations « hors arbre » >= 100 : dernière ligne), + décalage en pixels du jeu
     const inTree = nodes.filter(n => n.x < 100), t0 = Math.min(...nodes.map(n => n.t)), x0 = Math.min(0, ...inTree.map(n => n.x)), xMax = Math.max(0, ...inTree.map(n => n.x));
     const raw = new Map(nodes.map(n => { const o = T.nodes[n.id] || {}; return [n.id, {x: (n.t - t0) * COLW + (o.px || 0), y: ((n.x < 100 ? n.x : xMax + 2) - x0) * ROWH + (o.py || 0)}]; }));
@@ -280,22 +305,29 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
         <span class="tt-orn"></span><span class="tt-ic"><img src="${ic}" alt="" loading="lazy" onerror="this.onerror=null;this.src='${TUI_IMG}campaign_ui/technologies/placeholder_tech.png'"></span>
         <b class="tt-nm">${esc(tnm(n))}</b><span class="tt-cost"><img src="${TUI_IMG}skins/default/icon_tech.png" alt="">${n.rp.toLocaleString("fr-FR")}</span>
         ${st === "tres" ? `<img class="tt-ok" src="${TUI_IMG}skins/default/icon_check_green.png" alt="">` : st === "lk2" ? `<img class="tt-lock" src="${TUI_IMG}skins/default/padlock.png" alt="">` : ""}${n.e.length ? `<i class="tt-fx" title="Bonus de stats d'unités pris en compte par le site"></i>` : ""}</button>`; }).join("");
-    const bg = TUI_IMG + sinfo.bg + "/", rp = techSelected().reduce((a, n) => a + n.rp, 0);
+    const bg = TUI_IMG + sinfo.bg + "/", rp = techSelected(f).reduce((a, n) => a + n.rp, 0), nfx = techSelected(f).filter(n => n.e.length).length;
     tdlg.innerHTML = `<div class="tt-bgs" style="--bb:url('${bg}tech_tree_bg.png');--bm:url('${bg}tech_tree_bg_mid.png');--bf:url('${bg}tech_tree_bg_front.png')"></div>
       <div class="tt-head"><h2>Technologies — ${esc(D.factions[f] || f)}</h2><button class="x" type="button" data-tclose>✕</button></div>
-      <div class="tt-bar"><div class="techsel" role="group">${techPresets(m, hasSave, 0)}</div>
-        ${m === "tier" ? `<label class="techtier"><span>Jusqu'à <b data-ttxt>${PROFILE.techTier}</b> étape(s) de recherche sur ${techMaxTier(f)}</span><input type="range" min="1" max="${techMaxTier(f)}" value="${PROFILE.techTier}" data-techtier></label>` : ""}
+      <div class="tt-bar"><label class="tt-fac"><span>Faction</span><select data-tfac>${techFacOptions(f)}</select></label><div class="techsel" role="group">${techPresets(m, hasSave, 0)}</div>
+        ${m === "tier" ? `<label class="techtier"><span>Jusqu'à <b data-ttxt>${ts.tier}</b> étape(s) de recherche sur ${techMaxTier(f)}</span><input type="range" min="1" max="${techMaxTier(f)}" value="${Math.min(ts.tier, techMaxTier(f))}" data-techtier></label>` : ""}
         <span class="tt-zoom"><button type="button" data-tzoom="-1" title="Dézoomer">−</button><button type="button" data-tzoom="0" title="Taille réelle">${Math.round(techZoom * 100)} %</button><button type="button" data-tzoom="1" title="Zoomer">+</button></span></div>
       ${tabs.length > 1 ? `<div class="tt-tabs" role="tablist">${tabs.map(t => `<button type="button" role="tab" class="${t.id === techTab ? "on" : ""}" data-ttab="${esc(t.id)}">${t.img ? `<img src="${TUI_IMG}${t.img}" alt="">` : ""}<span>${esc(t.name)}</span></button>`).join("")}</div>` : ""}
       <div class="tt-scroll"><div class="tt-zw" style="width:${W * techZoom}px;height:${H * techZoom}px"><div class="tt-canvas" style="width:${W}px;height:${H}px;transform:scale(${techZoom})${sinfo.col ? `;--tc:#${sinfo.col}` : ""}">${lines}${cards}</div></div></div>
-      <div class="tt-info"><span class="tt-rate"><img src="${TUI_IMG}skins/default/icon_tech.png" alt=""><b>${sel.size}</b> recherchée${sel.size > 1 ? "s" : ""} · ${rp.toLocaleString("fr-FR")} points de recherche · ${PROFILE.techList.length} avec effets de stats d'unités</span>
+      <div class="tt-info"><span class="tt-rate"><img src="${TUI_IMG}skins/default/icon_tech.png" alt=""><b>${sel.size}</b> recherchée${sel.size > 1 ? "s" : ""} · ${rp.toLocaleString("fr-FR")} points de recherche · ${nfx} avec effets de stats d'unités</span>
         <small>Clique une technologie pour la rechercher (ses prérequis le sont aussi) ou la retirer (ce qui en dépend aussi). Survole-la pour le détail.</small></div>
       <div class="tt-tip" hidden></div>`;
     const sc = tdlg.querySelector(".tt-scroll");
     if (keep) { sc.scrollLeft = keep[0]; sc.scrollTop = keep[1]; }
     tdlg._tip = {all, ids, sel, byId: new Map(nodes.map(n => [n.id, n])), st: stOfN};
   }
-  const openTree = () => { drawTree(); if (!tdlg.open) tdlg.showModal(); };
+  /* Factions ayant un arbre, groupées par race (ordre alphabétique) */
+  const techFacOptions = cur => { const by = {}; Object.keys(D.facInfo).filter(f => techSets(f).length).forEach(f => (by[D.facInfo[f].culture] ??= []).push(f));
+    return Object.keys(by).sort((a, b) => D.cultures[a].localeCompare(D.cultures[b], "fr")).map(c => `<optgroup label="${esc(D.cultures[c])}">${by[c].sort((a, b) => D.factions[a].localeCompare(D.factions[b], "fr")).map(f => `<option value="${esc(f)}"${f === cur ? " selected" : ""}>${esc(D.factions[f])}</option>`).join("")}</optgroup>`).join(""); };
+  /* Ouvre l'arbre d'une faction : celle demandée, sinon la 1re faction affichée, sinon celle de « Ma campagne », sinon la dernière ouverte */
+  const openTree = f => { techFac = (f && D.facInfo[f] && techSets(f).length) ? f : viewFacs()[0] || (PROFILE.fac && techSets(PROFILE.fac).length ? PROFILE.fac : techFac) || Object.keys(D.facInfo).find(x => techSets(x).length);
+    techTab = null; drawTree(); if (!tdlg.open) tdlg.showModal(); };
+  /* Après un changement de technologies : recalcul des stats, mémorisation, bandeaux, duels de la campagne si c'est sa faction, redessin des onglets */
+  const techChanged = f => { saveTechs(); apply(); drawBar(); drawTechBtn(); if (PROFILE.on && f === PROFILE.fac && typeof CampDuels !== "undefined") CampDuels.schedule(); document.dispatchEvent(new Event("rorchange")); };
   const draw = () => {
     const st = stOf(), lord = st ? FX.lords[st] : null, eff = effOf(st), cond = lord ? lord.effects.filter(e => e.stat && e.cond).length : 0;
     const cults = D.cultureOrder.filter(c => byCul[c]).sort((a, b) => D.cultures[a].localeCompare(D.cultures[b], "fr"));
@@ -367,21 +399,18 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
   dlg.addEventListener("change", e => { if (e.target.id === "profsave" && e.target.files[0]) importSave(e.target.files[0]); });
   dlg.addEventListener("input", e => { if ("level" in e.target.dataset) dlg.querySelector("[data-lvtxt]").textContent = e.target.value; });     // pendant le glissement : seulement l'affichage
   dlg.addEventListener("click", e => { if (e.target.closest("[data-lvmax]")) { PROFILE.level = 50; PROFILE.fromSave = false; PROFILE.on = true; changed(); draw(); } });
-  dlg.addEventListener("click", e => { const b = e.target.closest("[data-tech]"); if (b && !b.disabled) { PROFILE.tech = b.dataset.tech; PROFILE.on = true; changed(); draw(); } });
-  dlg.addEventListener("input", e => { if ("techtier" in e.target.dataset) dlg.querySelector("[data-ttxt]").textContent = e.target.value; });
   dlg.addEventListener("change", e => { const c = e.target;
-    if ("techtier" in c.dataset) { PROFILE.techTier = +c.value; PROFILE.tech = "tier"; PROFILE.on = true; }
-    else if ("level" in c.dataset) { PROFILE.level = +c.value; PROFILE.fromSave = false; PROFILE.on = true; }
+    if ("level" in c.dataset) { PROFILE.level = +c.value; PROFILE.fromSave = false; PROFILE.on = true; }
     else if ("on" in c.dataset) PROFILE.on = c.checked;
     else if ("fac" in c.dataset) { PROFILE.fac = c.value; PROFILE.lord = "auto"; PROFILE.on = true; }
     else if ("lord" in c.dataset) { PROFILE.lord = c.value; PROFILE.on = true; }
     else return;
     changed(); draw(); });
-  const applyPreset = m => { PROFILE.tech = m; PROFILE.on = true; changed(); drawTree(); };
-  dlg.addEventListener("click", e => { if (e.target.closest("[data-techopen]")) openTree(); });
+  const applyPreset = m => { tState(techFac).m = m; techChanged(techFac); drawTree(); };
+  document.addEventListener("click", e => { const b = e.target.closest("[data-techopen]"); if (b) openTree(b.dataset.techopen); });
   tdlg.addEventListener("click", e => {
-    if (e.target === tdlg || e.target.closest("[data-tclose]")) { tdlg.close(); draw(); return; }
-    const nd = e.target.closest("[data-tnode]"); if (nd) { const id = nd.dataset.tnode; techToggle(PROFILE.fac, id); changed(); drawTree(); showTip(tdlg.querySelector(`[data-tnode="${CSS.escape(id)}"]`)); return; }
+    if (e.target === tdlg || e.target.closest("[data-tclose]")) { tdlg.close(); if (dlg.open) draw(); return; }
+    const nd = e.target.closest("[data-tnode]"); if (nd) { const id = nd.dataset.tnode; techToggle(techFac, id); techChanged(techFac); drawTree(); showTip(tdlg.querySelector(`[data-tnode="${CSS.escape(id)}"]`)); return; }
     const tb = e.target.closest("[data-ttab]"); if (tb) { techTab = tb.dataset.ttab; drawTree(); const s2 = tdlg.querySelector(".tt-scroll"); s2.scrollLeft = s2.scrollTop = 0; return; }
     const z = e.target.closest("[data-tzoom]"); if (z) { const d = +z.dataset.tzoom; techZoom = d ? Math.min(1.5, Math.max(0.4, Math.round((techZoom + d * 0.15) * 100) / 100)) : 1; drawTree(); return; }
     const b = e.target.closest("[data-tech]"); if (b && !b.disabled) { applyPreset(b.dataset.tech); }
@@ -400,6 +429,28 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
   tdlg.addEventListener("mouseout", e => { if (e.target.closest("[data-tnode]") && !(e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest("[data-tnode]"))) { const t = tdlg.querySelector(".tt-tip"); if (t) t.hidden = true; } });
   tdlg.addEventListener("focusin", e => { const nd = e.target.closest("[data-tnode]"); if (nd) showTip(nd); });
   tdlg.addEventListener("input", e => { if ("techtier" in e.target.dataset) tdlg.querySelector("[data-ttxt]").textContent = e.target.value; });
-  tdlg.addEventListener("change", e => { if ("techtier" in e.target.dataset) { PROFILE.techTier = +e.target.value; applyPreset("tier"); } });
+  tdlg.addEventListener("change", e => {
+    if ("techtier" in e.target.dataset) { tState(techFac).tier = +e.target.value; applyPreset("tier"); }
+    else if ("tfac" in e.target.dataset) { techFac = e.target.value; techTab = null; drawTree(); } });
+
+  /* ---------- Bouton « Technologies… » sous le choix de faction (tier list et « Unités par faction ») ----------
+     Le sélecteur de faction est partagé par les deux onglets : quand il change, les stats sont recalculées AVANT que l'onglet se redessine (écoute en phase de capture). */
+  function drawTechBtn() {
+    const vf = viewFacs(), txt = !vf.length ? "Choisis une faction (pas une race entière) pour régler ses technologies."
+      : vf.length === 1 ? `${esc(D.factions[vf[0]])} : ${techSummary(vf[0])}${TECHVIEW.n ? ` · ${TECHVIEW.n} unité${TECHVIEW.n > 1 ? "s" : ""} modifiée${TECHVIEW.n > 1 ? "s" : ""}` : ""}.`
+      : `${vf.length} factions affichées, chacune avec ses technologies${TECHVIEW.n ? ` · ${TECHVIEW.n} unités modifiées` : ""}.`;
+    document.querySelectorAll(".techbox").forEach(b => { b.innerHTML = `<button type="button" data-techopen="${vf.length === 1 ? esc(vf[0]) : ""}"><img src="${TUI_IMG}skins/default/icon_tech.png" alt="">Technologies…</button><small>${txt}</small>`; });
+  }
+  // « Unités par faction » recopie son choix dans #faction (événement change) : une seule écoute suffit pour les deux onglets
+  document.addEventListener("change", e => { if (e.target.id === "faction") { apply(); drawTechBtn(); } }, true);
   apply(); drawBar();
+  // profile.js est chargé AVANT app.js / browse.js : boutons et 1er calcul une fois tous les scripts exécutés (sélecteurs construits, faction mémorisée restaurée)
+  setTimeout(() => {
+    for (const id of ["faction", "bfac"]) {
+      const el = document.getElementById(id), root = el && el.nextElementSibling; if (!root) continue;
+      const box = document.createElement("div"); box.className = "techbox"; box.dataset.profui = "1"; root.after(box);
+    }
+    apply(); drawTechBtn();
+    if (TECHVIEW.n) document.dispatchEvent(new Event("rorchange"));               // technologies de la faction affichée : redessin avec les stats modifiées
+  }, 0);
 })();
