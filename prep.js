@@ -29,8 +29,9 @@ function setFac(el, v) {
   if (![...el.options].some(o => o.value === v)) { const o = new Option(v, v); o.dataset.multi = "1"; el.appendChild(o); }
   el.value = v;
 }
-const factionsOfRace = c => Object.keys(D.facInfo).filter(f => D.facInfo[f].culture === c);
-const mainFacOf = c => factionsOfRace(c).sort((a, b) => D.facInfo[a].sort - D.facInfo[b].sort)[0]; // faction « principale » d'une race (icône)
+const _fOfRace = new Map(), _mainFac = new Map();   // mémos : appelées par carte et par race dans la tier list (D.facInfo ne change pas)
+const factionsOfRace = c => { let l = _fOfRace.get(c); if (!l) _fOfRace.set(c, l = Object.keys(D.facInfo).filter(f => D.facInfo[f].culture === c)); return l; };   // liste partagée : ne pas la modifier
+const mainFacOf = c => { if (!_mainFac.has(c)) _mainFac.set(c, factionsOfRace(c).slice().sort((a, b) => D.facInfo[a].sort - D.facInfo[b].sort)[0]); return _mainFac.get(c); }; // faction « principale » d'une race (icône)
 /* Une unité fait partie du périmètre choisi (toutes les factions, une race entière ou une faction) ? */
 /* Bataillons de renom : option « exclure » partagée par tous les onglets (mémorisée). setRor(v) recopie les deux cases à cocher et prévient les onglets (événement « rorchange »). */
 /* Préférences mémorisées dans le navigateur (localStorage, préfixe « tww3. ») : filtres, réglages, DLC, langue (clé « lang », i18n.js)… Toujours sous try/catch : navigation privée, stockage bloqué. */
