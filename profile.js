@@ -240,13 +240,15 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
     const tech = mode === "mine" && f ? techEffs(f) : [];
     const eff = (st ? effOf(st).concat(allocList(st, lv).flatMap(x => x.effs.map(e => toEff(e)))) : []).concat(tech).filter(e => !e.cond);
     const L = st ? FX.lords[st] : null;
-    /* Héros : leurs compétences ne modifient que leurs propres stats ; niveau 50 au mieux (« max »), réglages du héros (« mine »), sinon aucune */
-    const HE = {}, heroE = st => HE[st] ??= mode === "max" ? allocList(st, allocateLv(st, 49, f, true)).flatMap(x => x.effs.map(e => toEff(e))).filter(e => e.units === "lord" && !e.cond)
+    /* Héros : leurs compétences ne modifient que leurs propres stats ; niveau 50 au mieux (« max »), au niveau lvl au mieux (« start » : armées de référence),
+       réglages du héros (« mine »), sinon aucune */
+    const hPts = mode === "max" ? 49 : mode === "start" ? Math.max(0, (lvl || 1) - 1) : 0;
+    const HE = {}, heroE = st => HE[st] ??= hPts ? allocList(st, allocateLv(st, hPts, f, true)).flatMap(x => x.effs.map(e => toEff(e))).filter(e => e.units === "lord" && !e.cond)
       : mode === "mine" && HEROST[st] ? heroEffs(st).filter(e => !e.cond) : [];
     const copy = (u, force) => { const c = {...u, melee: {...u.melee}, ranged: u.ranged ? {...u.ranged} : null}; restore(c);
       const hs = heroOfUnit[u.id]; if (hs) c._hs = hs;                                              // sous-type du héros (un seul de chaque par armée dans comps.js)
       const m = eff.length && (force || inFac(u, f) || (L && u.id === L.unit)) ? modsFor(c, L, eff) : {};
-      if (hs && mode !== "none" && mode !== "start") { const he = heroE(hs); if (he.length) for (const [k, v] of Object.entries(modsFor(c, {unit: u.id}, he))) m[k] = (m[k] || 0) + v; }
+      if (hs && mode !== "none") { const he = heroE(hs); if (he.length) for (const [k, v] of Object.entries(modsFor(c, {unit: u.id}, he))) m[k] = (m[k] || 0) + v; }
       if (Object.keys(m).length) modify(c, m);
       return c; };
     const lu = L && UN[L.unit];

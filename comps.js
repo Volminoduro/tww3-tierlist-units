@@ -28,7 +28,7 @@
       <label class="cp-l"><span>Seigneur</span><select id="cplord"><option value="none">Sans seigneur</option><option value="max">Niveau 50, compétences au mieux (sans technologies)</option><option value="mine">Mes réglages de la faction (seigneur, niveau, technologies)</option></select></label>
       <label class="cp-l cp-ck" title="Un héros occupe une des 20 places et son coût est payé sur le budget ; 4 au plus, un seul de chaque type"><input type="checkbox" id="cphero"><span>Héros</span></label>
       <button type="button" id="cpgo" class="cp-go">Chercher les meilleures compositions</button><span id="cpst" class="cp-st"></span></div>
-    <p class="cp-how">Recherche guidée (algorithme évolutionnaire) parmi les unités de la faction (héros compris si la case est cochée : 4 au plus, un de chaque type, avec leurs compétences selon le réglage du seigneur ; les armées de référence n'en ont pas). <b>Avec seigneur</b> : il occupe une des 20 places, son coût entre dans le budget, il combat, et ses compétences s'appliquent à ses unités ; chaque armée de référence a alors son seigneur de départ, au même niveau. Chaque composition est jouée en <b>bataille complète</b> (même simulateur que « Combat d'armées » ; pendant la recherche les deux camps chargent, puis les meilleures sont rejouées avec la stratégie automatique des deux camps) contre <b>25 armées de référence</b>, une par race, construites à partir des meilleures unités de chaque race. Note = marge moyenne (part du coût encore en vie, la sienne moins celle de l'adversaire). Le simulateur n'a ni flanquement, ni ciblage, ni terrain : c'est un classement indicatif, à tester en jeu.</p>
+    <p class="cp-how">Recherche guidée (algorithme évolutionnaire) parmi les unités de la faction (héros compris si la case est cochée : 4 au plus, un de chaque type, avec leurs compétences selon le réglage du seigneur ; les armées de référence ont alors aussi les leurs : les meilleurs de leur race, un de chaque type, 4 au plus, dans la limite de 35 % du budget). <b>Avec seigneur</b> : il occupe une des 20 places, son coût entre dans le budget, il combat, et ses compétences s'appliquent à ses unités ; chaque armée de référence a alors son seigneur de départ, au même niveau. Chaque composition est jouée en <b>bataille complète</b> (même simulateur que « Combat d'armées » ; pendant la recherche les deux camps chargent, puis les meilleures sont rejouées avec la stratégie automatique des deux camps) contre <b>25 armées de référence</b>, une par race, construites à partir des meilleures unités de chaque race. Note = marge moyenne (part du coût encore en vie, la sienne moins celle de l'adversaire). Le simulateur n'a ni flanquement, ni ciblage, ni terrain : c'est un classement indicatif, à tester en jeu.</p>
     <div id="cpres"></div>`;
   $c("#tab-method").before(tab);
   const nb = document.createElement("button"); nb.dataset.tab = "comps"; nb.textContent = "Compositions";
@@ -53,7 +53,7 @@
   const modeOf = B => B ? "cost" : "count";
   const wrOf = (u, B) => { const d = window.TWW3_DUELS && window.TWW3_DUELS.modes[modeOf(B)]; return (d && d[u.id] && d[u.id].wr) || 0.2; };
   const MAXARMY = 20;
-  const HMAX = 4;                                                         // héros : 4 au plus par armée, un seul de chaque type (sous-type, toutes montures confondues)
+  const HMAX = 4, HSHARE = 0.35;                                                         // héros : 4 au plus par armée, un seul de chaque type (sous-type, toutes montures confondues)
   const capOf = u => u.ror || u.role === "hero" ? 1 : MAXCOPY;
   const isHero = u => u.role === "hero" && u.cost > 0 && u.men > 0 && u.hp > 0;
   const heroOk = (m, i, U) => { const u = U[i]; if (u.role !== "hero") return true; let n = 0;
@@ -136,9 +136,14 @@
     const panelL = cults.map(c => {
       const fx = withLord ? window.ArmyFX(mainFacOf(c), "start", own.level) : FX0, lu = fx.lord;
       const rs = D.units.filter(u => usable(u) && inScope(u, RACE + c)), rU = rs.map(u => ({...fx.copy(u, true), _wr: wrOf(u, B)}));
-      const keep = MAXN; MAXN = lu ? MAXARMY - 1 : MAXARMY;
-      const ref = reference(rU.map((_, i) => i), rU, B ? Math.max(0, B - (lu ? lu.cost : 0)) : 0); MAXN = keep;
-      return (lu ? [[add(lu, 0), 1]] : []).concat(ref.map(([i, n]) => [add(rU[i], rU[i]._wr), n]));
+      /* Héros (si la case est cochée) : les meilleurs selon les duels, un de chaque type, 4 au plus, dans la limite de 35 % du budget restant après le seigneur */
+      const Bl = B ? Math.max(0, B - (lu ? lu.cost : 0)) : 0, hs = [];
+      if (heroEl.checked) { let hc = 0;
+        for (const h of D.units.filter(u => isHero(u) && inScope(u, RACE + c)).map(u => ({...fx.copy(u, true), _wr: wrOf(u, B)})).sort((a, b) => b._wr - a._wr)) {
+          if (hs.length >= HMAX) break; if (hs.some(x => x._hs && x._hs === h._hs) || (Bl && hc + h.cost > HSHARE * Bl)) continue; hs.push(h); hc += h.cost; } }
+      const keep = MAXN; MAXN = (lu ? MAXARMY - 1 : MAXARMY) - hs.length;
+      const ref = reference(rU.map((_, i) => i), rU, Bl ? Math.max(0, Bl - hs.reduce((a, h) => a + h.cost, 0)) : 0); MAXN = keep;
+      return (lu ? [[add(lu, 0), 1]] : []).concat(hs.map(h => [add(h, h._wr), 1]), ref.map(([i, n]) => [add(rU[i], rU[i]._wr), n]));
     });
     const my = ctl = {cancelled: false, workers: []}, P0 = pool(UW, panelL, lordA); my.workers = P0.workers;
     goEl.textContent = "Arrêter"; const t0 = Date.now(), rnd = mulberry(Date.now() & 0xffff);
