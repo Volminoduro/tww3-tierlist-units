@@ -2,12 +2,13 @@
 /* Utilitaires partagés par les scripts du site (chargé juste après prep.js, avant icons.js / app.js…).
    Les constantes de premier niveau sont partagées entre scripts classiques ; les fonctions sont aussi regroupées dans window.TWW3U. */
 
-/* data/duels.js au format compact (version 3, voir tools/build_duels.js) : les listes « best » / « worst » citent l'unité par son index dans matrix.ids.
-   On les redéveloppe ici, une fois, en [identifiant, marge] : tout le reste du site (app.js, campduels.js, duelcalc.js) voit la même structure qu'avec le format 2. */
+/* data/duels.js au format compact (version 4, voir tools/build_duels.js) : les listes « best » / « worst » citent l'unité par son index dans matrix.ids, et « vs » / « dps » sont des tableaux
+   dans l'ordre de « roles ». On les redéveloppe ici, une fois, en [identifiant, marge] et {rôle: valeur} : tout le reste du site (app.js, campduels.js, duelcalc.js) voit la même structure qu'avec le format 2. */
 (function expandDuels(o) {
-  if (!o || o.version !== 3 || !o.matrix) return;
-  const ids = o.matrix.ids, un = l => { for (let k = 0; k < l.length; k++) l[k][0] = ids[l[k][0]]; };
-  for (const mode of Object.keys(o.modes)) for (const e of Object.values(o.modes[mode])) { un(e.best); un(e.worst); }
+  if (!o || o.version < 3 || !o.matrix) return;
+  const ids = o.matrix.ids, roles = o.roles, un = l => { for (let k = 0; k < l.length; k++) l[k][0] = ids[l[k][0]]; };
+  const byRole = a => { const r = {}; for (let k = 0; k < roles.length; k++) r[roles[k]] = a[k]; return r; };
+  for (const mode of Object.keys(o.modes)) for (const e of Object.values(o.modes[mode])) { un(e.best); un(e.worst); if (Array.isArray(e.vs)) { e.vs = byRole(e.vs); e.dps = byRole(e.dps); } }
   o.version = 2;
 })(window.TWW3_DUELS);
 

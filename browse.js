@@ -64,7 +64,8 @@
   $b("#btab").onclick = e => { const th = e.target.closest("th[data-k]"); if (th) { sortD = sortK === th.dataset.k ? -sortD : 1; sortK = th.dataset.k; render(); } };
   $b("#bnote").textContent = "Chaque stat est suivie de son rang parmi le groupe de comparaison choisi : « Top 8 % » = dans les 8 % meilleurs, « Bottom 20 % » = dans les 20 % moins bons. Pour le coût, l'entretien, l'intervalle d'attaque et le rechargement, « mieux » = plus bas. Les stats non applicables (ex. tir pour une unité de mêlée) sont ignorées. Survole un badge pour voir le détail. Clique un en-tête pour trier.";
 
-  function render() {
+  function render(force) {   // onglet masqué : rien à dessiner (le clic sur l'onglet redessine, force = true) ; économise ≈ 100 ms au chargement et à chaque changement de filtre fait ailleurs
+    if (force !== true && $b("#tab-browse").hidden) return;
     saveBrowse();
     const fac = fs.value, mode = $b("#bpool").value, q = $b("#bq").value.toLowerCase();
     const inFac = uniq(D.units.filter(u => inScope(u, fac)));
@@ -90,7 +91,7 @@
           const p = pct(s, u, P.st[s.k]); const rank = P.st[s.k].length - upper(P.st[s.k], s.d * s.v(u)) + 1;
           return `<td>${f(s.v(u))}<br>${badge(p, `${s.l} : ${rank}ᵉ sur ${P.st[s.k].length}${s.d<0?" (moins = mieux)":""}`)}</td>`; }).join("") + "</tr>"; }).join("") + "</table>";
   }
-  document.querySelector('[data-tab=browse]').addEventListener("click", () => { copyFac(fsel2, fs); h2.checked = h1.checked; $b("#bq").value = q1.value; render(); });
+  document.querySelector('[data-tab=browse]').addEventListener("click", () => { copyFac(fsel2, fs); h2.checked = h1.checked; $b("#bq").value = q1.value; render(true); });
   window.TWW3Stats = {ST, applies, stats, pct, upper}; // partagé avec la fiche d'unité (rang Top / Bottom % de chaque stat)
   render();
 })();

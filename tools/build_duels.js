@@ -107,11 +107,11 @@ const result = {version: 2, budget: DuelCalc.BUDGET, maxArmy: DuelCalc.MAX_ARMY,
     for (const key of Object.keys(mats)) { const M0 = mats[key], f = new Float32Array(n * (n - 1) / 2); let p = 0; for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) f[p++] = M0[i * n + j]; fs.writeFileSync(path.join(CACHE_DIR, key + ".f32"), Buffer.from(f.buffer)); }
     fs.writeFileSync(path.join(CACHE_DIR, "ids.json"), JSON.stringify(result.matrix.ids));
   }
-  /* Format compact (version 3) : les listes best / worst citent l'unité par son INDEX dans matrix.ids au lieu de son identifiant (≈ 2,5 Mo en moins à parser) ;
-     util.js les redéveloppe au chargement (expandDuels), les consommateurs voient donc la même structure [identifiant, marge] qu'avant. */
+  /* Format compact (version 4) : les listes best / worst citent l'unité par son INDEX dans matrix.ids (au lieu de son identifiant) et vs / dps sont des tableaux dans l'ordre de « roles » (≈ 4 Mo de moins à parser) ;
+     util.js les redéveloppe au chargement (expandDuels) : les consommateurs voient la même structure qu'avant ([identifiant, marge], {rôle: valeur}). */
   const idx = new Map(result.matrix.ids.map((id, i) => [id, i])), pack = l => l.map(([id, m]) => [idx.get(id), m]);
-  const modesC = {}; for (const k of Object.keys(result.modes)) { modesC[k] = {}; for (const id of Object.keys(result.modes[k])) { const e = result.modes[k][id]; modesC[k][id] = {...e, best: pack(e.best), worst: pack(e.worst)}; } }
-  const compact = {...result, version: 3, modes: modesC};
+  const modesC = {}; for (const k of Object.keys(result.modes)) { modesC[k] = {}; for (const id of Object.keys(result.modes[k])) { const e = result.modes[k][id]; modesC[k][id] = {...e, vs: ROLES.map(r => e.vs[r]), dps: ROLES.map(r => e.dps[r]), best: pack(e.best), worst: pack(e.worst)}; } }
+  const compact = {...result, version: 4, modes: modesC};
   fs.writeFileSync(path.join(OUT, "duels_fp.json"), JSON.stringify(fpUnits));
   fs.writeFileSync(path.join(OUT, "duels.json"), JSON.stringify(compact));
   fs.writeFileSync(path.join(OUT, "duels.js"), "window.TWW3_DUELS=" + JSON.stringify(compact) + ";");
