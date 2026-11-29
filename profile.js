@@ -76,20 +76,39 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
   const skCanAdd = (tree, lv, i) => { const t = tree[i]; return !t.bg && lv[i] < maxLv(t) && !!t.L[lv[i] + 1] && t.pa.filter(j => lv[j] > 0).length >= skNeed(t) && skLockedBy(tree, lv, i) < 0; };
   const skInnate = tree => tree.map(t => (t.p0 > 0 && t.L[1] && !t.bg ? 1 : 0));                     // compétence innée : donnée à la création
   const skSpent = (tree, lv) => lv.reduce((a, l, i) => a + Math.max(0, l - (tree[i].p0 > 0 && !tree[i].bg ? 1 : 0)), 0);
-  /* Dépense `points` points : à chaque étape on prend le niveau de compétence qui apporte le plus (valeur ajoutée par rapport au niveau actuel).
+  /* Dépense `points` points : à chaque étape on prend l'option qui apporte le plus par point dépensé (valeur ajoutée par rapport au niveau actuel).
+     Une option est soit un niveau de plus d'une compétence accessible, soit une compétence encore bloquée avec les prérequis qui lui manquent
+     (chacun au niveau 1) : ainsi une ligne dont la première compétence n'apporte rien à la faction (malus ennemi, effet hors stats) est quand même
+     ouverte si la suite en vaut la peine.
      fac : faction dont on mesure la part d'unités touchées ; self : héros (seuls ses propres effets comptent). Renvoie les niveaux par nœud. */
   function allocateLv(st, points, fac, self) {
     ALLOC_FAC = fac; if (ALLOC_SELF !== !!self) { ALLOC_SELF = !!self; Object.keys(memo).forEach(k => delete memo[k]); }
     const tree = SK.lords[st] || [], lv = skInnate(tree);
-    for (let p = 0; p < points; p++) {
-      let best = -1, bg = 0;
+    /* Nœuds à prendre au niveau 1 pour débloquer i (i compris), ou null si c'est impossible (personnalité, verrou, pas de niveau 1) */
+    const pathTo = (i, take, seen) => {
+      if (lv[i] > 0 || take.has(i)) return true;
+      const t = tree[i]; if (t.bg || !t.L[1] || seen.has(i) || skLockedBy(tree, lv, i) >= 0) return false;
+      seen.add(i);
+      let miss = skNeed(t) - t.pa.filter(j => lv[j] > 0 || take.has(j)).length;
+      for (const j of t.pa) { if (miss <= 0) break; if (lv[j] > 0 || take.has(j)) continue;
+        const tk = new Set(take); if (pathTo(j, tk, seen)) { tk.forEach(x => take.add(x)); miss--; } }
+      if (miss > 0) return false;
+      take.add(i); return true;
+    };
+    for (let left = points; left > 0;) {
+      let best = null, br = 0;
       tree.forEach((t, i) => {
-        if (!skCanAdd(tree, lv, i)) return;
-        const g = effValue(t.L[lv[i] + 1]) - effValue(atLevel(t, lv[i]));
-        if (g > bg) { bg = g; best = i; }
+        if (skCanAdd(tree, lv, i)) {
+          const g = effValue(t.L[lv[i] + 1]) - effValue(atLevel(t, lv[i]));
+          if (g > br) { br = g; best = [i]; }
+        } else if (lv[i] === 0 && t.L[1] && !t.bg) {
+          const take = new Set(); if (!pathTo(i, take, new Set()) || take.size > left || take.size < 2) return;
+          const g = [...take].reduce((a, j) => a + effValue(tree[j].L[1]), 0) / take.size;
+          if (g > br) { br = g; best = [...take]; }
+        }
       });
-      if (best < 0) break;
-      lv[best]++;
+      if (!best) break;
+      best.forEach(i => { lv[i]++; }); left -= best.length;
     }
     return lv;
   }
@@ -354,7 +373,7 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
     const bg = TUI_IMG + sinfo.bg + "/", rp = techSelected(f).reduce((a, n) => a + n.rp, 0), nfx = techSelected(f).filter(n => n.e.length).length;
     tdlg.innerHTML = `<div class="tt-bgs" style="--bb:url('${bg}tech_tree_bg.png');--bm:url('${bg}tech_tree_bg_mid.png');--bf:url('${bg}tech_tree_bg_front.png')"></div>
       <div class="tt-head"><h2>Technologies — ${esc(D.factions[f] || f)}</h2><button class="x" type="button" data-tclose>✕</button></div>
-      <div class="tt-bar"><label class="tt-fac"><span>Faction</span><select data-tfac>${techFacOptions(f)}</select></label><div class="techsel" role="group">${techPresets(m, hasSave, 0)}</div>
+      <div class="tt-bar"><div class="tt-fac"><span>Faction</span>${techFacDrop(f)}</div><div class="techsel" role="group">${techPresets(m, hasSave, 0)}</div>
         ${m === "tier" ? `<label class="techtier"><span>Jusqu'à <b data-ttxt>${ts.tier}</b> étape(s) de recherche sur ${techMaxTier(f)}</span><input type="range" min="1" max="${techMaxTier(f)}" value="${Math.min(ts.tier, techMaxTier(f))}" data-techtier></label>` : ""}
         <span class="tt-zoom"><button type="button" data-tzoom="-1" title="Dézoomer">−</button><button type="button" data-tzoom="0" title="Taille réelle">${Math.round(techZoom * 100)} %</button><button type="button" data-tzoom="1" title="Zoomer">+</button></span></div>
       ${tabs.length > 1 ? `<div class="tt-tabs" role="tablist">${tabs.map(t => `<button type="button" role="tab" class="${t.id === techTab ? "on" : ""}" data-ttab="${esc(t.id)}">${t.img ? `<img src="${TUI_IMG}${t.img}" alt="">` : ""}<span>${esc(t.name)}</span></button>`).join("")}</div>` : ""}
@@ -371,8 +390,9 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
     tdlg._tip = {all, ids, sel, byId: new Map(nodes.map(n => [n.id, n])), st: stOfN};
   }
   /* Factions ayant un arbre, groupées par race (ordre alphabétique) */
-  const techFacOptions = cur => { const by = {}; Object.keys(D.facInfo).filter(f => techSets(f).length).forEach(f => (by[D.facInfo[f].culture] ??= []).push(f));
-    return Object.keys(by).sort((a, b) => D.cultures[a].localeCompare(D.cultures[b], "fr")).map(c => `<optgroup label="${esc(D.cultures[c])}">${by[c].sort((a, b) => D.factions[a].localeCompare(D.factions[b], "fr")).map(f => `<option value="${esc(f)}"${f === cur ? " selected" : ""}>${esc(D.factions[f])}</option>`).join("")}</optgroup>`).join(""); };
+  const techFacDrop = cur => { const by = {}; Object.keys(D.facInfo).filter(f => techSets(f).length).forEach(f => (by[D.facInfo[f].culture] ??= []).push(f));
+    const list = Object.keys(by).sort((a, b) => D.cultures[a].localeCompare(D.cultures[b], "fr")).map(c => `<div class="fdd-g">${crest(mainFacOf(c), "xs", D.cultures[c])}<span>${esc(D.cultures[c])}</span></div>${by[c].sort((a, b) => D.factions[a].localeCompare(D.factions[b], "fr")).map(f => `<button type="button" class="fdd-it${f === cur ? " sel" : ""}" data-tfacv="${esc(f)}">${crest(f, "s")}<span>${esc(D.factions[f])}</span></button>`).join("")}`).join("");
+    return `<div class="fdd"><button type="button" class="fdd-btn" data-fdd>${crest(cur, "s")}<span>${esc(D.factions[cur] || cur)}</span><i>▾</i></button><div class="fdd-pop" hidden>${list}</div></div>`; };
   /* Ouvre l'arbre d'une faction : celle demandée, sinon la 1re faction affichée, sinon celle de « Ma campagne », sinon la dernière ouverte */
   const openTree = f => { techFac = (f && D.facInfo[f] && techSets(f).length) ? f : viewFacs().find(x => techSets(x).length) || (PROFILE.fac && techSets(PROFILE.fac).length ? PROFILE.fac : techFac) || Object.keys(D.facInfo).find(x => techSets(x).length);
     techTab = null; if (!tdlg.open) tdlg.showModal(); drawTree(); };
@@ -522,7 +542,9 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
     const nd = e.target.closest("[data-tnode]"); if (nd) { const id = nd.dataset.tnode; techToggle(techFac, id); techChanged(techFac); drawTree(); showTip(tdlg.querySelector(`[data-tnode="${CSS.escape(id)}"]`)); return; }
     const tb = e.target.closest("[data-ttab]"); if (tb) { techTab = tb.dataset.ttab; drawTree(); const s2 = tdlg.querySelector(".tt-scroll"); s2.scrollLeft = s2.scrollTop = 0; return; }
     const z = e.target.closest("[data-tzoom]"); if (z) { const d = +z.dataset.tzoom; techZoomUser = true; techZoom = d ? Math.min(1.5, Math.max(0.4, Math.round((techZoom + d * 0.15) * 100) / 100)) : 1; drawTree(); return; }
-    const b = e.target.closest("[data-tech]"); if (b && !b.disabled) { applyPreset(b.dataset.tech); }
+    const fb = e.target.closest("[data-fdd]"); if (fb) { const pop = fb.nextElementSibling; pop.hidden = !pop.hidden; if (!pop.hidden) { const s = pop.querySelector(".sel"); if (s) s.scrollIntoView({block: "center"}); } return; }
+    const fv = e.target.closest("[data-tfacv]"); if (fv) { techFac = fv.dataset.tfacv; techTab = null; drawTree(); return; }
+    { const pop = tdlg.querySelector(".fdd-pop"); if (pop && !pop.hidden && !e.target.closest(".fdd")) pop.hidden = true; }    const b = e.target.closest("[data-tech]"); if (b && !b.disabled) { applyPreset(b.dataset.tech); }
   });
   /* Infobulle façon jeu : au survol (ou au focus clavier) d'une technologie, placée à côté du nœud et gardée dans la fenêtre */
   function showTip(nd) {
@@ -540,7 +562,7 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
   tdlg.addEventListener("input", e => { if ("techtier" in e.target.dataset) tdlg.querySelector("[data-ttxt]").textContent = e.target.value; });
   tdlg.addEventListener("change", e => {
     if ("techtier" in e.target.dataset) { tState(techFac).tier = +e.target.value; applyPreset("tier"); }
-    else if ("tfac" in e.target.dataset) { techFac = e.target.value; techTab = null; drawTree(); } });
+ });
 
   /* ---------- Bouton « Technologies… » sous le choix de faction (tier list et « Unités par faction ») ----------
      Le sélecteur de faction est partagé par les deux onglets : quand il change, les stats sont recalculées AVANT que l'onglet se redessine (écoute en phase de capture). */

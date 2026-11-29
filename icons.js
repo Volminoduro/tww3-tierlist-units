@@ -97,13 +97,40 @@ function loadAbil() {
   });
 }
 const htmlEsc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
-function abilItem(a, isAttr) {
+function abilItem(a, isAttr, extra = "") {
   const en = window.LANG === "en", n = (en ? a.ne : a.n) || a.ne || a.n, d = (en ? a.de : a.d) || a.de || a.d || "";
   const L = en ? {sp: "Spell", pa: "Passive", ac: "Active", cd: "cooldown", u: "uses"} : {sp: "Sort", pa: "Passif", ac: "Actif", cd: "recharge", u: "util."};   // ligne assemblée : écrite directement dans la langue
   const meta = isAttr ? [] : [a.sp ? `${L.sp}${a.mana ? ` · ${a.mana} mana` : ""}` : a.pa ? L.pa : L.ac,
     a.dur > 0 && !a.pa ? `${Math.round(a.dur)} s` : "", a.cd > 0 ? `${L.cd} ${Math.round(a.cd)} s` : "", a.uses > 0 ? `${a.uses} ${L.u}` : ""].filter(Boolean);
   const ic = a.ic ? `<img src="img/abilities/${a.ic}.png" alt="" loading="lazy" onerror="this.remove()">` : "";
-  return `<div class="ab${a.sp ? " sp" : ""}${a.pa ? " pa" : ""}" title="${htmlEsc(d)}">${ic}<div><b>${htmlEsc(n)}</b>${meta.length ? `<small>${meta.join(" · ")}</small>` : ""}${d ? `<p>${htmlEsc(d)}</p>` : ""}</div></div>`;
+  return `<div class="ab${a.sp ? " sp" : ""}${a.pa ? " pa" : ""}" title="${htmlEsc(d)}">${ic}<div><b>${htmlEsc(n)}</b>${meta.length ? `<small>${meta.join(" · ")}</small>` : ""}${d ? `<p>${htmlEsc(d)}</p>` : ""}${extra}</div></div>`;
+}
+/* Marques du Chaos : le texte du jeu dit seulement « points de vie augmentés, attaque réduite… ». Les tables n'ont pas de valeurs : la marque est
+   déjà comprise dans les stats de l'unité. On montre donc l'écart avec la même unité sans marque (clé sans _mkho/_mnur/_msla/_mtze), et sinon
+   l'écart le plus fréquent pour cette marque sur toutes les paires trouvées (« en général »). */
+const MARK_RE = /_m(kho|nur|sla|tze)(?=_|$)/, markNorm = k => k.replace(/^wh\d?_(main|dlc\d+|pro\d+|twa\d+)_/, "").replace(/_0$/, "");
+const MARK_F = [["hp", "PV", u => u.hp, 1], ["ma", "attaque de mêlée", u => u.ma], ["md", "défense de mêlée", u => u.md], ["armour", "armure", u => u.armour], ["ld", "commandement", u => u.ld],
+  ["charge", "charge", u => u.charge], ["speed", "vitesse", u => u.speed, 1], ["dmg", "dégâts de mêlée", u => u.melee && u.melee.dmg, 1], ["ap", "dégâts perforants", u => u.melee && u.melee.ap, 1],
+  ["rph", "résistance physique", u => u.res && u.res.ph], ["rma", "résistance aux sorts", u => u.res && u.res.ma], ["rmi", "résistance aux projectiles", u => u.res && u.res.mi], ["rall", "résistance (tout)", u => u.res && u.res.all]];
+const MARK_EN = {PV: "HP", "attaque de mêlée": "melee attack", "défense de mêlée": "melee defence", armure: "armour", commandement: "leadership", charge: "charge bonus", vitesse: "speed", "dégâts de mêlée": "melee damage", "dégâts perforants": "AP damage", "résistance physique": "physical resistance", "résistance aux sorts": "spell resistance", "résistance aux projectiles": "missile resistance", "résistance (tout)": "ward save"};
+let MARK_IDX = null;
+const markBase = u => { if (!MARK_IDX) { MARK_IDX = {}; D.units.forEach(x => { if (!MARK_RE.test(x.id)) (MARK_IDX[markNorm(x.id)] ??= []).push(x); }); }
+  const k = markNorm(u.id); return MARK_RE.test(k) ? (MARK_IDX[k.replace(MARK_RE, "")] || [])[0] || null : null; };
+const markDiff = (u, b) => MARK_F.map(([k, l, g, pc]) => { const x = g(u), y = g(b); if (x == null || y == null || x === y || (pc && !y)) return null;
+  return [k, l, pc ? Math.round((x / y - 1) * 100) : Math.round((x - y) * 10) / 10, pc]; }).filter(d => d && d[2]);
+let MARK_TYP = null;
+const markTypical = mk => { if (!MARK_TYP) { MARK_TYP = {}; const A = window.TWW3_ABIL, cnt = {};
+    D.units.forEach(u => { const m = (A.ua[u.id] || []).find(a => /^mark_/.test(a)), b = m && markBase(u); if (!b) return; const c = cnt[m] ??= {n: 0, d: {}}; c.n++;
+      const ds = markDiff(u, b); MARK_F.forEach(([k]) => { const d = ds.find(x => x[0] === k), v = d ? d[2] : 0; (c.d[k] ??= {})[v] = (c.d[k][v] || 0) + 1; }); });
+    for (const [m, c] of Object.entries(cnt)) MARK_TYP[m] = c.n < 3 ? [] : MARK_F.map(([k, l, , pc]) => { const [v, n] = Object.entries(c.d[k] || {}).sort((a, b) => b[1] - a[1])[0] || [0, 0];
+      return +v && n * 2 > c.n ? [k, l, +v, pc] : null; }).filter(Boolean); }
+  return MARK_TYP[mk] || []; };
+function markNote(u, mk) {
+  if (!/^mark_/.test(mk)) return "";
+  const en = window.LANG === "en", b = markBase(u), ds = b ? markDiff(u, b) : markTypical(mk); if (!ds.length) return "";
+  const txt = ds.map(([, l, v, pc]) => `${en ? MARK_EN[l] || l : l} ${v > 0 ? "+" : "−"}${Math.abs(v)}${pc ? " %" : ""}`).join(", ");
+  const who = b ? (en ? `Compared with ${b.nameEn || b.name} (no mark)` : `Par rapport à ${b.name} (sans marque)`) : (en ? "Usually" : "En général");
+  return `<p class="mk"><b>${htmlEsc(who)} :</b> ${htmlEsc(txt)}</p>`;
 }
 /* Passifs (tools/passives.py) : la carte de jeu n'affiche pas leurs bonus (Frénésie +10 d'attaque…) ; la fiche indique donc seulement ce qu'ils font. Ils sont appliqués par le simulateur (duels, calcul d'armée) avec leurs conditions :
    permanents dès le départ, à intensité (temps en mêlée, victimes, dégâts subis…) au fil du combat, auras sur une part des alliés / ennemis. Les stats affichées sont celles de la carte du jeu. */
@@ -127,7 +154,7 @@ function passiveNote(u) {
 }
 function abilHTML(u) {
   const A = window.TWW3_ABIL; if (!A) return `<p class="abmsg">Capacités indisponibles.</p>`;
-  const list = (ks, isAttr) => (ks || []).map(k => (isAttr ? A.at : A.ab)[k]).filter(Boolean).map(a => abilItem(a, isAttr)).join("");
+  const list = (ks, isAttr) => (ks || []).filter(k => (isAttr ? A.at : A.ab)[k]).map(k => abilItem((isAttr ? A.at : A.ab)[k], isAttr, isAttr ? markNote(u, k) : "")).join("");
   const base = list(A.u[u.id]), sk = list(A.sk[u.id]), at = list(A.ua[u.id], true);
   return passiveNote(u) + (base ? `<h4>Capacités</h4><div class="abl">${base}</div>` : "")
     + (sk ? `<h4>Sorts et capacités par compétences</h4><div class="abl">${sk}</div>` : "")

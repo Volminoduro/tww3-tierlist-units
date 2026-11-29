@@ -268,10 +268,12 @@ document.addEventListener("click",e=>{
  if(e.target.id==="close")$("#detail").hidden=true;
  if(e.target.closest("#pin")) setPin($("#detail").dataset.unit);
  if(e.target.closest("#unpin")) setPin(PIN);
- /* Clic dans le vide (élément non interactif, hors fiche) : ferme la fiche */
- const dt=$("#detail");
- if(dt&&!dt.hidden&&e.target.isConnected&&!e.target.closest("#detail,[data-id],button,a,input,select,textarea,label,summary,dialog,.tp,.tp-pop,th,[role=button],[data-p],#nav,.dseg")) dt.hidden=true;
+ /* Clic dans le vide (élément non interactif, hors fiche) : ferme la fiche. L'élément sous le bouton enfoncé doit l'être aussi : si la liste
+    est redessinée entre l'appui et le relâchement (duels de la campagne qui arrivent), le clic tombe sur le conteneur commun et ne doit pas fermer. */
+ const dt=$("#detail"), OUT="#detail,[data-id],button,a,input,select,textarea,label,summary,dialog,.tp,.tp-pop,th,[role=button],[data-p],#nav,.dseg";
+ if(dt&&!dt.hidden&&e.target.isConnected&&!e.target.closest(OUT)&&DOWN&&DOWN.isConnected&&!DOWN.closest(OUT)) dt.hidden=true;
 });
+let DOWN=null; document.addEventListener("pointerdown",e=>{DOWN=e.target;},true);
 /* Icônes de types de stats (fiche d'unité) : tracés simples, couleur de l'accent */
 const STAT_ICON={
  pin:'<path d="M9 3h6l-1 6 3 3v2H7v-2l3-3z M12 14v7"/>',

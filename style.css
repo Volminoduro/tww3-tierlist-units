@@ -521,3 +521,12 @@ aside details.adv[open]>summary{border-bottom:1px solid var(--gold3)}aside detai
 #skilldlg [data-skmsg]{margin:0;padding:0 16px 2px;font-size:11.5px}
 #skilldlg .sk-scroll{margin-bottom:6px}
 }
+
+/* Menu de faction à icônes (arbre technologique) */
+#techdlg .fdd{position:relative}#techdlg .fdd-btn{display:flex;align-items:center;gap:8px;min-width:240px;max-width:320px;padding:3px 10px 3px 6px;background:linear-gradient(#2a2118,#16110c);border:1px solid var(--gold);border-radius:3px;color:#f1e2b8;font:700 12px var(--serif);text-transform:none;letter-spacing:0;cursor:pointer;text-align:left}#techdlg .fdd-btn span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#techdlg .fdd-btn i{font-style:normal;color:var(--gold)}
+#techdlg .fdd-pop{position:absolute;left:0;top:calc(100% + 4px);z-index:30;width:340px;max-height:min(70vh,560px);overflow-y:auto;background:linear-gradient(#1b1611,#120f0b);border:1px solid var(--gold);border-radius:3px;box-shadow:inset 0 0 0 1px #000,0 10px 30px #000d;padding-bottom:6px}#techdlg .fdd-pop[hidden]{display:none}
+#techdlg .fdd-g{display:flex;align-items:center;gap:8px;padding:8px 10px 3px;color:var(--gold);font:700 12px var(--serif);letter-spacing:.06em;text-transform:uppercase}#techdlg .fdd-g .crest.xs{width:18px;height:21px}
+#techdlg .fdd-it{display:flex;align-items:center;gap:10px;width:100%;padding:3px 10px 3px 24px;background:none;border:0;color:#e9dcc0;font:13px var(--serif);text-transform:none;letter-spacing:0;text-align:left;cursor:pointer}#techdlg .fdd-it:hover{background:#ffffff10}#techdlg .fdd-it.sel{background:#c9a45a2e;box-shadow:inset 3px 0 var(--gold)}#techdlg .fdd-it .crest.s{width:28px;height:32px;flex:none}
+
+.abl .ab p.mk{margin-top:3px;color:#e8d6a4}.abl .ab p.mk b{color:var(--gold);font-weight:700}
+#techdlg .tt-bar{position:relative;z-index:40}#techdlg .tt-fac{flex:none}#techdlg .fdd-btn{min-width:330px;max-width:380px}
