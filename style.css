@@ -468,3 +468,7 @@ aside details.adv[open]>summary{border-bottom:1px solid var(--gold3)}aside detai
 .techbox{display:flex;flex-direction:column;gap:4px;margin-top:8px}.techbox button{display:inline-flex;align-items:center;gap:6px;align-self:flex-start}.techbox button img{width:20px;height:20px}
 .techbox small{color:var(--m);font-size:12px;line-height:1.35}.techbox .duelst:empty{display:none}.techbox .duelst{color:#9be3ad}
 #techdlg .tt-fac{display:inline-flex;align-items:center;gap:6px;font:700 11px var(--serif);letter-spacing:.08em;text-transform:uppercase;color:#d9c48f}#techdlg .tt-fac select{max-width:240px}
+/* Technologies mutuellement exclusives : verrouillée par une rivale recherchée (cliquable pour changer de choix), bloc « Exclusive avec » de l'infobulle */
+#techdlg .tt-n.tex{filter:saturate(.6)}#techdlg .tt-n.tex .tt-lock{filter:drop-shadow(0 0 4px #b46bff) drop-shadow(0 2px 2px #000)}
+#techdlg .ttx{display:flex;flex-direction:column;gap:1px;font-size:12px;margin-bottom:6px;padding:5px 7px;border:1px solid #6b4a9a;background:#2a1a3a99}
+#techdlg .ttx b{font:700 11px var(--serif);letter-spacing:.08em;text-transform:uppercase;color:#cdb0ff}#techdlg .ttx span{color:#e7dcff}#techdlg .ttx small{color:#b8a8d8;font-size:11px}

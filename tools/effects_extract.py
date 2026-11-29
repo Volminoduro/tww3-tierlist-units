@@ -150,12 +150,14 @@ def build_effects(T, units, loc, facinfo, loc_fr=None):
         key = tuple(lst)
         if key not in set_idx: set_idx[key] = len(sets_); sets_.append(list(lst))
         return set_idx[key]
-    def nm_(k, L=None):                          # nom de la compétence (L : localisation, anglaise par défaut) ; certains noms sont des renvois « {{tr:autre_clé}} »
-        L = loc if L is None else L
-        v = L.get("character_skills_localised_name_" + k) or ""
+    def tr_(v, L):                               # suit les renvois « {{tr:clé}} » ; une clé abrégée (« {{tr:vmp_power_name}} ») est cherchée, comme le fait le jeu, dans ui_text_replacements
         for _ in range(5):
             if not v.startswith("{{tr:"): break
-            v = L.get(v[5:-2]) or ""
+            k = v[5:-2]; v = L.get(k) or L.get("ui_text_replacements_localised_text_" + k) or ""
+        return v
+    def nm_(k, L=None):                          # nom de la compétence (L : localisation, anglaise par défaut) ; certains noms sont des renvois « {{tr:autre_clé}} »
+        L = loc if L is None else L
+        v = tr_(L.get("character_skills_localised_name_" + k) or "", L)
         return v or ("" if L is not loc else k)
     skills = {}
     for st in lords:
@@ -194,10 +196,7 @@ def build_effects(T, units, loc, facinfo, loc_fr=None):
         if r.get("technology_node_set"): tnodes[r["technology_node_set"]].append(r)
     def tname(k, L=None):
         L = loc if L is None else L
-        v = L.get("technologies_onscreen_name_" + k) or ""
-        for _ in range(5):
-            if not v.startswith("{{tr:"): break
-            v = L.get(v[5:-2]) or ""
+        v = tr_(L.get("technologies_onscreen_name_" + k) or "", L)
         return v or ("" if L is not loc else k)
     techs = {}
     for ns in T.get("technology_node_sets", []):

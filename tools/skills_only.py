@@ -29,6 +29,14 @@ if "--loc-fr" in sys.argv:
     print("localisation française :", len(loc_fr), "entrées")
 eff = build_effects(T, D["units"], loc, D["facInfo"], loc_fr)
 skills = {"sets": eff.pop("skillSets"), "lords": eff.pop("skills"), "techs": eff.pop("techs")}
+# Technologies mutuellement exclusives : déclarées dans le script de campagne (pas dans la base) ; rechercher l'une verrouille les autres
+# du même groupe (script/campaign/wh3_campaign_mutually_exclusive_techs.lua). Groupes de clés de technologies, lus par profile.js.
+lua = os.path.join(src, "script", "campaign", "wh3_campaign_mutually_exclusive_techs.lua")
+if os.path.exists(lua):
+    body = open(lua, encoding="utf-8", errors="replace").read()
+    body = body[body.find("data"):body.find("function")]
+    skills["techExcl"] = [re.findall(r"\"([^\"]+)\"", g) for g in re.findall(r"\{\s*(\"[^\"]+\"(?:\s*,\s*\"[^\"]+\")+)\s*\}", body)]
+    print("technologies exclusives :", len(skills["techExcl"]), "groupes")
 if "--effects" in sys.argv: open(os.path.join(root, "data", "effects.js"), "w", encoding="utf-8").write("window.TWW3_EFFECTS=" + json.dumps(eff, ensure_ascii=False) + ";")   # régénère aussi effects.js (leaders, lords)
 old = json.loads(open(os.path.join(root, "data", "effects.js"), encoding="utf-8").read().split("=", 1)[1].rstrip(";\n"))
 print("seigneurs : nouveau", len(eff["lords"]), "ancien", len(old["lords"]), "| identiques :", sorted(eff["lords"]) == sorted(old["lords"]))

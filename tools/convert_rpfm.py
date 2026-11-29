@@ -119,7 +119,7 @@ def load_tables(root, only_needed=False):
                 p = os.path.join(dp, fn)
                 if only_needed:
                     name = norm_table(p) if "_tables" in p.lower() else fn.lower()
-                    if not (name in NEEDED or name.startswith("land_units__") or name.startswith("factions__") or name.startswith("effects__") or name.startswith("character_skills__") or name.startswith("technologies__") or name.startswith("ownership_products__") or name.startswith("units_custom_battle_mounts__")): continue
+                    if not (name in NEEDED or name.startswith("land_units__") or name.startswith("factions__") or name.startswith("effects__") or name.startswith("character_skills__") or name.startswith("technologies__") or name.startswith("ui_text_replacements__") or name.startswith("ownership_products__") or name.startswith("units_custom_battle_mounts__")): continue
                 tables[norm_table(p) if "_tables" in p.lower() else re.sub(r"\.tsv$","",fn.lower())].extend(read_tsv(p))
     return tables
 

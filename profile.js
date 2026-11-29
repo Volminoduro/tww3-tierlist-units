@@ -131,15 +131,35 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
   const tState = f => (TECHST[f] ??= {m: "auto", tier: 3, sel: []});
   const saveTechs = () => PREF.set("techs", TECHST);
   function techSelNodes(f) { const ks = new Set(tState(f).sel); return techNodes(f).filter(n => ks.has(n.id)); }
+  /* Technologies MUTUELLEMENT EXCLUSIVES (script du jeu, data/skills.js « techExcl » : groupes de clés de technologies) :
+     rechercher l'une verrouille les autres du groupe. Les préréglages les laissent en suspens (avec ce qui n'est accessible qu'à travers elles) ;
+     à la main, en choisir une retire les autres du groupe et ce qui en dépend. */
+  const EXCL = new Map(); for (const g of (SK.techExcl || [])) for (const k of g) EXCL.set(k, g.filter(x => x !== k));
+  const exclOf = n => EXCL.get(n.k) || [];
+  /* Fermeture : nœuds qui passent le filtre ET dont les prérequis (selon required_parents) sont atteints par des nœuds retenus */
+  function techClosure(f, ok) {
+    const out = [];
+    for (const k of techSets(f)) {
+      const all = TECH[k].n, keep = setNodesFor(k, f), byId = new Map(keep.map(n => [n.id, n])), inc = new Set(); let ch = true;
+      while (ch) { ch = false;
+        for (const n of keep) { if (inc.has(n.id) || !ok(n)) continue;
+          const ps = n.pa.map(i => all[i]).filter(p => byId.has(p.id));
+          if (ps.filter(p => inc.has(p.id)).length >= Math.min(nodeNeed(n), ps.length)) { inc.add(n.id); ch = true; } } }
+      out.push(...keep.filter(n => inc.has(n.id)));
+    }
+    return out;
+  }
   function techToggle(f, id) {
     const nodes = techNodes(f), byId = new Map(nodes.map(n => [n.id, n])), all = TECH[techSets(f).find(k => TECH[k].n.some(n => n.id === id))].n;
     const sel = new Set(techMode(f) === "custom" ? tState(f).sel : techSelected(f).map(n => n.id)), node = byId.get(id); if (!node) return;
     const parentsOf = n => n.pa.map(i => all[i]).filter(p => byId.has(p.id));
-    if (sel.has(id)) {                                            // retirer : et tout ce qui n'a plus ses prérequis
-      sel.delete(id); let ch = true;
-      while (ch) { ch = false; for (const n of nodes) if (sel.has(n.id) && parentsOf(n).filter(p => sel.has(p.id)).length < Math.min(nodeNeed(n), parentsOf(n).length)) { sel.delete(n.id); ch = true; } }
-    } else {                                                      // ajouter : et ses prérequis manquants
-      const add = n => { if (sel.has(n.id)) return; const ps = parentsOf(n), need = Math.min(nodeNeed(n), ps.length); let have = ps.filter(p => sel.has(p.id)).length;
+    const prune = () => { let ch = true;                          // retire ce qui n'a plus ses prérequis
+      while (ch) { ch = false; for (const n of nodes) if (sel.has(n.id) && parentsOf(n).filter(p => sel.has(p.id)).length < Math.min(nodeNeed(n), parentsOf(n).length)) { sel.delete(n.id); ch = true; } } };
+    if (sel.has(id)) { sel.delete(id); prune(); }                 // retirer : et tout ce qui en dépend
+    else {                                                        // ajouter : avec ses prérequis manquants ; une technologie exclusive remplace les autres de son groupe
+      const add = n => { if (sel.has(n.id)) return;
+        const rivals = new Set(exclOf(n)); if (rivals.size) { let any = false; for (const x of nodes) if (sel.has(x.id) && rivals.has(x.k)) { sel.delete(x.id); any = true; } if (any) prune(); }
+        const ps = parentsOf(n), need = Math.min(nodeNeed(n), ps.length); let have = ps.filter(p => sel.has(p.id)).length;
         for (const p of ps) { if (have >= need) break; if (!sel.has(p.id)) { add(p); have++; } } sel.add(n.id); };
       add(node);
     }
@@ -151,8 +171,8 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
     const m = techMode(f), nodes = techNodes(f);
     if (m === "custom") return techSelNodes(f);
     if (m === "save") { const got = new Set(hasSaveFor(f) ? PROFILE.sv.techs : []); return nodes.filter(n => got.has(n.k)); }
-    if (m === "tier") { const d = techDepth(f); return nodes.filter(n => (d.get(n.id) || 1) <= tState(f).tier); }
-    return m === "all" ? nodes : [];
+    if (m === "tier") { const d = techDepth(f), k = tState(f).tier; return techClosure(f, n => !EXCL.has(n.k) && (d.get(n.id) || 1) <= k); }   // exclusives laissées en suspens
+    return m === "all" ? techClosure(f, n => !EXCL.has(n.k)) : [];
   }
   const techName = n => window.LANG === "en" ? n.n : (n.nf || n.n);
   const techEffs = f => techSelected(f).filter(n => n.e.length).flatMap(n => n.e.map(e => toEff(e, "technologie", techName(n))));
@@ -271,10 +291,12 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
   function tipHTML(n, st, all, ids, sel) {
     const T = tui(), x = T.nodes[n.id] || {}, en = window.LANG === "en", d0 = (en ? x.d : (x.df || x.d)) || "", d = /^\[[A-Z _]+\]$/.test(d0.trim()) ? "" : d0;   // « [HIDDEN] » : description vide côté jeu
     const ps = n.pa.map(i => all[i]).filter(p => ids.has(p.id)), need = Math.min(nodeNeed(n), ps.length);
-    const stTxt = {tres: "Recherchée", av: "Disponible", lk2: "Verrouillée"}[st];
+    const stTxt = {tres: "Recherchée", av: "Disponible", lk2: "Verrouillée", "lk2 tex": "Verrouillée : une technologie exclusive a été recherchée"}[st];
+    const rivals = exclOf(n), byK = new Map(all.map(x => [x.k, x])), rivalNames = rivals.map(k => byK.get(k)).filter(Boolean).map(tnm);
     const fx = (x.fx || []).map(e => `<li class="${e[2] ? "g" : "b"}">${e[3] ? `<img src="img/techfx/${e[3]}.png" alt="" onerror="this.remove()">` : ""}<span>${esc((en ? e[0] : (e[1] || e[0])))}</span></li>`).join("");
     return `<div class="tth">${esc(tnm(n))}</div><div class="tts ${st}">${stTxt} · étape ${techDepth(techFac).get(n.id) || 1} · <img src="${TUI_IMG}skins/default/icon_tech.png" alt="">${n.rp.toLocaleString("fr-FR")} points de recherche</div>
       ${ps.length ? `<div class="ttr"><b>${need < ps.length ? `Prérequis (${need} sur ${ps.length})` : "Prérequis"}</b>${ps.map(p => `<span class="${sel.has(p.id) ? "ok" : "ko"}">${sel.has(p.id) ? "✓" : "✗"} ${esc(tnm(p))}</span>`).join("")}</div>` : ""}
+      ${rivalNames.length ? `<div class="ttx"><b>Exclusive avec</b>${rivalNames.map(x => `<span>${esc(x)}</span>`).join("")}<small>En rechercher une verrouille les autres${st === "lk2 tex" ? " ; clique pour changer de choix" : ""}.</small></div>` : ""}
       ${d ? `<p class="ttd">${esc(d)}</p>` : ""}${fx ? `<ul class="ttf">${fx}</ul>` : ""}
       ${n.e.length ? `<div class="ttu">Pris en compte par le site : ${esc(n.e.map(statTxt).join(" · "))}</div>` : `<div class="ttu dim">Effets de campagne : non pris en compte par le site</div>`}`;
   }
@@ -296,7 +318,8 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
     const pos = new Map([...raw].map(([k, p]) => [k, {x: p.x - mx + PAD, y: p.y - my + PAD + TOP}]));
     const W = Math.max(...[...pos.values()].map(p => p.x)) + NW + PAD, H = Math.max(...[...pos.values()].map(p => p.y)) + NH + PAD;
     const ok = n => { const ps = n.pa.map(i => all[i]).filter(p => ids.has(p.id)); return ps.filter(p => sel.has(p.id)).length >= Math.min(nodeNeed(n), ps.length); };
-    const stOfN = n => sel.has(n.id) ? "tres" : ok(n) ? "av" : "lk2";
+    const selK = new Set(setNodes.filter(n => sel.has(n.id)).map(n => n.k));
+    const stOfN = n => sel.has(n.id) ? "tres" : exclOf(n).some(k => selK.has(k)) ? "lk2 tex" : ok(n) ? "av" : "lk2";   // tex : verrouillée par une technologie exclusive recherchée
     let lines = "";
     for (const n of nodes) {
       const ls = (T.nodes[n.id] || {}).l || n.pa.map(i => [all[i].id, 2, 4, 0]);
@@ -306,7 +329,7 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
       return `<button type="button" class="tt-n ${st}${n.e.length ? " fx" : ""}" data-tnode="${esc(n.id)}" style="left:${p.x}px;top:${p.y}px" aria-label="${esc(tnm(n))}">
         <span class="tt-orn"></span><span class="tt-ic"><img src="${ic}" alt="" loading="lazy" onerror="this.onerror=null;this.src='${TUI_IMG}campaign_ui/technologies/placeholder_tech.png'"></span>
         <b class="tt-nm">${esc(tnm(n))}</b><span class="tt-cost"><img src="${TUI_IMG}skins/default/icon_tech.png" alt="">${n.rp.toLocaleString("fr-FR")}</span>
-        ${st === "tres" ? `<img class="tt-ok" src="${TUI_IMG}skins/default/icon_check_green.png" alt="">` : st === "lk2" ? `<img class="tt-lock" src="${TUI_IMG}skins/default/padlock.png" alt="">` : ""}${n.e.length ? `<i class="tt-fx" title="Bonus de stats d'unités pris en compte par le site"></i>` : ""}</button>`; }).join("");
+        ${st === "tres" ? `<img class="tt-ok" src="${TUI_IMG}skins/default/icon_check_green.png" alt="">` : st.startsWith("lk2") ? `<img class="tt-lock" src="${TUI_IMG}skins/default/padlock.png" alt="">` : ""}${n.e.length ? `<i class="tt-fx" title="Bonus de stats d'unités pris en compte par le site"></i>` : ""}</button>`; }).join("");
     const bg = TUI_IMG + sinfo.bg + "/", rp = techSelected(f).reduce((a, n) => a + n.rp, 0), nfx = techSelected(f).filter(n => n.e.length).length;
     tdlg.innerHTML = `<div class="tt-bgs" style="--bb:url('${bg}tech_tree_bg.png');--bm:url('${bg}tech_tree_bg_mid.png');--bf:url('${bg}tech_tree_bg_front.png')"></div>
       <div class="tt-head"><h2>Technologies — ${esc(D.factions[f] || f)}</h2><button class="x" type="button" data-tclose>✕</button></div>

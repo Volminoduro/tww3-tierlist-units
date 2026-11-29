@@ -35,9 +35,10 @@ def loc_dir(d):
 def resolver(L):
     def res(k):
         v = L.get(k, "")
-        for _ in range(6):
-            if not (v.startswith("{{tr:") and v.endswith("}}")): break
-            v = L.get(v[5:-2], "")
+        for _ in range(6):                           # renvois « {{tr:clé}} », y compris au milieu d'un texte ; clé abrégée -> ui_text_replacements (comme le jeu)
+            w = re.sub(r"\{\{tr:([^}]+)\}\}", lambda m: L.get(m.group(1)) or L.get("ui_text_replacements_localised_text_" + m.group(1)) or "", v)
+            if w == v: break
+            v = w
         return v
     return res
 def clean(s):
@@ -93,8 +94,9 @@ for r in nodes:
     fxs = []
     for e in sorted(fx_rows.get(tk, []), key=lambda e: int(num((eff.get(e["effect"]) or {}).get("priority")) or 9999)):
         v = num(e.get("value")); er = eff.get(e["effect"], {})
+        if "mutually_exclusive" in e["effect"] or e["effect"] == "blank_effect": continue   # effet factice d'exclusivité (bloc dédié dans l'infobulle) et espaceur du jeu
         de, df = tx("effects_description_" + e["effect"])
-        if not de and not df: continue
+        if not re.search(r"\w", de) and not re.search(r"\w", df): continue
         se, sf = tx("campaign_effect_scopes_localised_text_" + e.get("effect_scope", ""))
         good = (v >= 0) == ((er.get("is_positive_value_good") or "true") != "false")
         ic = fx_icon(er.get("icon") if v >= 0 or not er.get("icon_negative") else er.get("icon_negative"))
