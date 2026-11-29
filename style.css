@@ -398,12 +398,69 @@ aside details.adv[open]>summary{border-bottom:1px solid var(--gold3)}aside detai
 .techsel{display:flex;gap:4px;flex-wrap:wrap;margin:4px 0}.techsel button.on{border-color:var(--gold);color:var(--gold2)}.techtier{display:block;margin:4px 0}.techtier input{width:100%}.techlist ul{max-height:220px;overflow:auto}
 
 /* Arbre technologique interactif */
-#techdlg{width:min(1180px,96vw);max-height:92vh;overflow:auto;background:#120f0b;color:var(--t,#e8dcc0);border:2px solid var(--gold3);padding:14px}
-#techdlg .tscroll{overflow:auto;margin:6px 0 14px;border:1px solid var(--gold3);background:#0d0a07}#techdlg .tcanvas{position:relative}#techdlg svg{position:absolute;inset:0;pointer-events:none}
-#techdlg .lk{fill:none;stroke:#5b4a2c;stroke-width:1.5}#techdlg .lk.on{stroke:var(--gold);stroke-width:2.5}
-#techdlg .tn{position:absolute;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;gap:2px;padding:4px 6px;text-align:left;cursor:pointer;border:1px solid #4a3b22;background:#1b1611;color:#bdb199;border-radius:2px;overflow:hidden}
-#techdlg .tn b{font:700 11px/1.15 var(--serif);color:inherit;white-space:normal}#techdlg .tn small{font-size:10px;color:var(--m);line-height:1.2}#techdlg .tn i{position:absolute;right:4px;bottom:2px;font-size:9px;font-style:normal;opacity:.6}
-#techdlg .tn.av{border-color:#8a7140;color:#e8dcc0}#techdlg .tn.tres{border-color:var(--gold);background:linear-gradient(#4a3a14,#2c2209);color:#fff3cf;box-shadow:0 0 8px #c9a45a55}#techdlg .tn.lk2{opacity:.55}
-#techdlg .tn.fx{border-left:4px solid #6bbd8a}#techdlg .tn:hover{border-color:var(--gold2)}
-#techdlg .tleg i{display:inline-block;width:12px;height:12px;margin:0 3px 0 10px;vertical-align:-2px;border:1px solid #4a3b22;background:#1b1611}#techdlg .tleg i.tres{background:#4a3a14;border-color:var(--gold)}#techdlg .tleg i.av{border-color:#8a7140}#techdlg .tleg i.lk2{opacity:.55}#techdlg .tleg i.fx{border-left:4px solid #6bbd8a}
-#techdlg .dlch{display:flex;justify-content:space-between;align-items:center}
+/* ---------- Arbre technologique façon jeu (profile.js, drawTree ; images img/techui, img/tech, img/techfx ; voir ui_ref/NOTES.md) ---------- */
+#techdlg{width:min(1600px,98vw);height:min(900px,94vh);max-height:none;max-width:none;padding:0;overflow:hidden;display:none;flex-direction:column;color:#FFF8D7;background:#0b0907;border:0;
+ border-image:url(img/skin/panel_back_border.png) 16 / 8px / 0 stretch;box-shadow:0 10px 40px #000}
+#techdlg[open]{display:flex}#techdlg::backdrop{background:#000c}
+#techdlg>*{position:relative;z-index:1}
+#techdlg .tt-bgs{position:absolute;inset:0;z-index:0;pointer-events:none;background:var(--bf) center bottom/cover no-repeat,var(--bm) center bottom/cover no-repeat,var(--bb) center/cover no-repeat,#0b0907}
+#techdlg .tt-bgs::after{content:"";position:absolute;inset:0;background:linear-gradient(#000a,#0004 30%,#0006)}
+#techdlg .tt-load{padding:40px;text-align:center;font:600 16px var(--serif)}
+#techdlg .tt-head{display:flex;justify-content:center;align-items:center;margin:10px auto 2px;min-width:min(560px,92%);height:52px;padding:0 60px;
+ border-style:solid;border-width:0;border-image:url(img/techui/skins/default/panel_title_large.png) 0 230 0 230 fill / 0 170px 0 170px stretch}
+#techdlg .tt-head h2{margin:0;font:700 18px var(--serif);letter-spacing:.12em;text-transform:uppercase;color:#FFF8D7;text-shadow:0 2px 3px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#techdlg .tt-head h2::after{display:none}
+#techdlg .tt-head{position:static}#techdlg .tt-head .x{position:absolute;right:12px;top:18px;z-index:3}
+#techdlg .tt-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:4px 16px}
+#techdlg .techtier{flex:1;min-width:200px;margin:0}
+#techdlg .tt-zoom{display:inline-flex;gap:3px;margin-left:auto}#techdlg .tt-zoom button{min-width:34px;padding:4px 8px}
+#techdlg .tt-tabs{display:flex;gap:6px;padding:2px 16px 6px;flex-wrap:wrap}
+#techdlg .tt-tabs button{display:inline-flex;align-items:center;gap:6px;padding:4px 14px 4px 6px;font:700 12px var(--serif);letter-spacing:.06em;text-transform:uppercase}
+#techdlg .tt-tabs img{width:30px;height:30px}
+#techdlg .tt-scroll{flex:1;overflow:auto;margin:0 10px;border-top:1px solid #7d643155;border-bottom:1px solid #7d643155;cursor:grab}
+#techdlg .tt-zw{position:relative}#techdlg .tt-canvas{position:absolute;left:0;top:0;transform-origin:0 0}
+/* Liens : traits de parchemin du jeu ; inactifs teintés #FFFFFF96 (≈ 59 % d'opacité) */
+#techdlg .tl{position:absolute;display:block;pointer-events:none}
+#techdlg .tl.h{height:13px;background:url(img/techui/skins/default/parchment_divider_length.png) left center/auto 13px repeat-x}
+#techdlg .tl.v{width:13px;background:url(img/techui/skins/default/parchment_divider_height.png) center top/13px auto repeat-y}
+#techdlg .ta{position:absolute;width:15px;height:13px;pointer-events:none}
+#techdlg .tl.off,#techdlg .ta.off{opacity:.45;filter:grayscale(.7)}
+/* Nœud : bannière 230×67 (tech_skills_tab_*, 9 tranches 0/40/0/60), socle rond + icône 72×72 à gauche, nom, coût */
+#techdlg .tt-n{position:absolute;width:230px;height:67px;padding:0;margin:0;cursor:pointer;color:#FFF8D7;text-align:left;box-shadow:none;filter:none;text-shadow:0 1px 2px #000;
+ border-style:solid;border-width:0;border-image:url(img/techui/skins/default/tech_skills_tab_active.png) 0 40 0 60 fill / 0 40px 0 60px stretch;background:none}
+#techdlg .tt-n.tres{border-image-source:url(img/techui/skins/default/tech_skills_tab_selected.png)}
+#techdlg .tt-n.lk2{border-image-source:url(img/techui/skins/default/tech_skills_tab_inactive.png);color:#b8ae9a}
+#techdlg .tt-n:hover,#techdlg .tt-n:focus-visible{filter:brightness(1.25);outline:none}
+#techdlg .tt-n.tres:hover{border-image-source:url(img/techui/skins/default/tech_skills_tab_selected_hover.png)}
+#techdlg .tt-orn{position:absolute;left:-35px;top:0;width:220px;height:67px;background:url(img/techui/skins/default/skills_tab_ornament.png) left top/220px 67px no-repeat;pointer-events:none}
+#techdlg .tt-ic{position:absolute;left:-3px;top:-5px;width:72px;height:72px;border-radius:50%;
+ background:url(img/techui/skins/warhammer3/tech_frame_wh3.png) center/72px no-repeat,url(img/techui/skins/default/tech_frame_base_small_icons.png) center/72px no-repeat}
+#techdlg .tt-ic img{position:absolute;inset:0;width:72px;height:72px;border-radius:50%}
+#techdlg .tt-n.lk2 .tt-ic img{filter:grayscale(.85) brightness(.7)}
+#techdlg .tt-nm{position:absolute;left:74px;right:24px;top:6px;bottom:20px;display:flex;align-items:center;font:700 12.5px/1.12 var(--serif);letter-spacing:.02em;overflow:hidden}
+#techdlg .tt-cost{position:absolute;right:-5px;bottom:-7px;height:24px;display:inline-flex;align-items:center;gap:3px;padding:0 9px 0 4px;font:600 12px var(--sans);color:#FFF8D7;
+ border-style:solid;border-width:0;border-image:url(img/techui/skins/default/icon_banner_bg.png) 0 15 0 0 fill / 0 15px 0 0 stretch}
+#techdlg .tt-cost img{width:20px;height:20px}
+#techdlg .tt-ok{position:absolute;right:-24px;top:20px;width:27px;height:25px;pointer-events:none}
+#techdlg .tt-lock{position:absolute;left:18px;top:11px;width:32px;height:40px;pointer-events:none;filter:drop-shadow(0 2px 2px #000)}
+#techdlg .tt-fx{position:absolute;left:62px;top:3px;width:9px;height:9px;border-radius:50%;background:#6bd38a;box-shadow:0 0 6px #6bd38a,0 0 0 1px #000}
+/* Barre du bas (taux de recherche) */
+#techdlg .tt-info{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;padding:8px 16px 12px}
+#techdlg .tt-rate{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 18px 0 38px;font:600 13px var(--sans);position:relative;
+ border-style:solid;border-width:0;border-image:url(img/techui/skins/default/icon_banner.png) 0 40 0 10 fill / 0 40px 0 10px stretch}
+#techdlg .tt-rate img{position:absolute;left:-10px;top:-5px;width:44px;height:44px}
+#techdlg .tt-info small{color:#cbbf9f;font-size:12px}
+/* Infobulle : cadre du jeu (tooltip_frame, 9 tranches), 340 px comme en jeu */
+#techdlg .tt-tip{position:absolute;z-index:5;width:340px;max-width:calc(100% - 16px);padding:12px 14px;pointer-events:none;color:#FFF8D7;
+ border-style:solid;border-width:0;border-image:url(img/techui/skins/default/tooltip_frame.png) 24 fill / 12px stretch;box-shadow:0 6px 18px #000c}
+#techdlg .tth{font:700 15px var(--serif);letter-spacing:.04em;margin-bottom:3px}
+#techdlg .tts{display:flex;align-items:center;gap:4px;font-size:12px;color:#cbbf9f;margin-bottom:6px}#techdlg .tts img{width:18px;height:18px}
+#techdlg .tts.tres{color:#9be3ad}#techdlg .tts.lk2{color:#e69a8a}
+#techdlg .ttr{display:flex;flex-direction:column;gap:1px;font-size:12px;margin-bottom:6px}#techdlg .ttr b{font:700 11px var(--serif);letter-spacing:.08em;text-transform:uppercase;color:#d9c48f}
+#techdlg .ttr .ok{color:#9be3ad}#techdlg .ttr .ko{color:#e69a8a}
+#techdlg .ttd{font:italic 12px/1.4 Georgia,serif;color:#e4d9bd;margin:0 0 8px;padding-bottom:8px;border-bottom:1px solid #7d643155}
+#techdlg .ttf{list-style:none;margin:0 0 6px;padding:0;display:flex;flex-direction:column;gap:3px}
+#techdlg .ttf li{display:flex;gap:6px;align-items:flex-start;font-size:12.5px;line-height:1.3}#techdlg .ttf li img{width:22px;height:22px;flex:none;margin-top:-2px}
+#techdlg .ttf li span{white-space:pre-line}#techdlg .ttf li.g{color:#a7e0b2}#techdlg .ttf li.b{color:#ef9c8c}
+#techdlg .ttu{font-size:11px;color:#9be3ad;border-top:1px solid #7d643155;padding-top:5px}#techdlg .ttu.dim{color:#a39478}
+@media(max-width:700px){#techdlg .tt-head{border-image-width:0 90px 0 90px;padding:0 34px;min-width:0;width:92%}#techdlg .tt-head h2{font-size:13px}#techdlg .tt-head{margin-right:44px}#techdlg .tt-head .x{right:6px;top:14px}}
