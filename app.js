@@ -219,7 +219,7 @@ function render(){
   const tcap=`<p class="tcap">Ordre dans un tier : score décroissant, métrique « ${({value:"efficacité (puissance ÷ coût)",power:"puissance brute",duels:"résultats de duels"})[$("#metric").value]} » (score en cible, taux de victoire en duels à côté sur chaque carte). Les unités à distance sont classées entre elles (échelle de tiers à part), sur leur efficacité (Avec coût) ou leur puissance brute (Sans coût) : leurs duels contre de la mêlée ne sont pas représentatifs, le simulateur ne modélisant ni ciblage, ni couvert, ni flanquement. Les unités de mêlée pouvant tirer restent classées en mêlée.</p>`;
   /* Rendu PROGRESSIF : la liste complète (≈ 1 100 cartes, 6,5 Mo de HTML, 150 000 nœuds en « Toutes les factions ») bloquait le navigateur ≈ 1 s. Les FIRST premières cartes sont posées tout de suite,
      le reste arrive par lots (CHUNK cartes par image) ; un nouveau rendu annule les lots restants (jeton TOK). Les cartes hors écran ne coûtent ni mise en page ni peinture (content-visibility, style.css). */
-  const card=x=>`<div class="card${x.u.ror?" ror":""}" data-t="${x.tier}" data-id="${x.u.id}"><button type="button" class="cpin${PIN===x.u.id?" on":""}" data-pin="${x.u.id}" title="Épingler : la prochaine unité ouverte lui sera comparée">${si("pin")}</button>${portrait(x.u,"tall")}<div class="ct"><b>${x.u.name}</b><div class="tags">${rortag(x.u)}${gtier(x.u)}</div><small>${cardInfo(x)}</small>${cardStats(x)}${fn(x.u)}</div></div>`;
+  const card=x=>`<div class="card${x.u.ror?" ror":""}" tabindex="0" data-t="${x.tier}" data-id="${x.u.id}"><button type="button" class="cpin${PIN===x.u.id?" on":""}" data-pin="${x.u.id}" title="Épingler : la prochaine unité ouverte lui sera comparée">${si("pin")}</button>${portrait(x.u,"tall")}<div class="ct"><b>${x.u.name}</b><div class="tags">${rortag(x.u)}${gtier(x.u)}</div><small>${cardInfo(x)}</small>${cardStats(x)}${fn(x.u)}</div></div>`;
   const rows=TIERS.map(([t])=>({t,l:us.filter(x=>x.tier===t).sort((a,b)=>b.rk-a.rk),p:0}));
   let left=TIER_FIRST;
   $("#tiers").innerHTML=tcap+rows.map(r=>{const n=Math.min(r.l.length,left); left-=n; r.p=n;
@@ -271,6 +271,8 @@ function syncDetail(us){
  const st=dt.scrollTop; detail(x); dt.scrollTop=st;
 }
 function setPin(id){ PIN=PIN===id?null:id; window._pinX=PIN?(window._us||[]).find(y=>y.u.id===PIN)||null:null; document.querySelectorAll(".cpin").forEach(b=>b.classList.toggle("on",b.dataset.pin===PIN)); const dt=$("#detail"); if(!dt.hidden&&dt.dataset.unit){const x=(window._us||[]).find(y=>y.u.id===dt.dataset.unit); if(x) detail(x);} }
+/* Clavier : Entrée ou Espace sur une carte (ou une unité de composition) l'ouvre comme un clic */
+document.addEventListener("keydown",e=>{ if((e.key==="Enter"||e.key===" ")&&e.target.matches&&e.target.matches(".card,.cp-u")){ e.preventDefault(); e.target.click(); } });
 document.addEventListener("click",e=>{
  const pb=e.target.closest("[data-pin]"); if(pb){ e.stopPropagation(); return setPin(pb.dataset.pin); }
  const th=e.target.closest("th[data-k]"); if(th){sortDir=sortKey===th.dataset.k?-sortDir:-1;sortKey=th.dataset.k;return render();}

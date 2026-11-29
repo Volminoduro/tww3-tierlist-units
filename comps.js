@@ -203,11 +203,11 @@
     resEl.innerHTML = res.map((x, r) => {
       const n = countOf(x.c) + (lord ? 1 : 0), cost = costOf(x.c, U) + (lord ? lord.u.cost : 0), wins = x.m.filter(v => v > 0).length;
       const rows = x.c.slice().sort((a, b) => b[1] - a[1] || (U[b[0]].cost - U[a[0]].cost)).map(([i, k]) => { const u = U[i];
-        return `<div class="cp-u" data-id="${E(u.id)}">${portrait(u)}<span><b>${k} × ${roricon(u)}${E(u.name)}</b><small>${E(ROLES[u.role] || u.role)} · ${u.cost.toLocaleString("fr-FR")} or</small></span></div>`; }).join("");
-      const lrow = lord ? `<div class="cp-u cp-lord" data-id="${E(lord.u.id)}">${portrait(lord.u)}<span><b>Seigneur : ${E(lord.u.name)}</b><small>Niveau ${lord.lv} · ${lord.u.cost.toLocaleString("fr-FR")} or</small></span></div>` : "";
+        return `<div class="cp-u" tabindex="0" data-id="${E(u.id)}">${portrait(u)}<span><b>${k} × ${roricon(u)}${E(u.name)}</b><small>${E(ROLES[u.role] || u.role)} · ${u.cost.toLocaleString("fr-FR")} or</small></span></div>`; }).join("");
+      const lrow = lord ? `<div class="cp-u cp-lord" tabindex="0" data-id="${E(lord.u.id)}">${portrait(lord.u)}<span><b>Seigneur : ${E(lord.u.name)}</b><small>Niveau ${lord.lv} · ${lord.u.cost.toLocaleString("fr-FR")} or</small></span></div>` : "";
       const vs = cults.map((c, j) => { const v = x.m[j]; return `<span class="cp-vs ${v > 0 ? "w" : "l"}" title="${E(name(c))} : marge ${fmt(v)}">${crest(mainFacOf(c), "xs", D.cultures[c])}<i>${fmt(v)}</i></span>`; }).join("");
       const st = STYLES.find(s => s[0] === x.st);
-      return `<article class="cp-card"><header><b class="cp-rank">${r + 1}</b><span class="cp-style ${x.st}">${st ? st[1] : ""}</span><span class="cp-score" title="Marge moyenne contre les ${cults.length} armées de référence (sur 100)">Note ${fmt(x.s)}</span>
+      return `<article class="cp-card st-${x.st}"><header><b class="cp-rank">${r + 1}</b><span class="cp-style ${x.st}">${st ? st[1] : ""}</span><span class="cp-score" title="Marge moyenne contre les ${cults.length} armées de référence (sur 100)">Note ${fmt(x.s)}</span>
         <span class="cp-meta">${wins} victoire${wins > 1 ? "s" : ""} sur ${cults.length} · ${n} unité${n > 1 ? "s" : ""} · ${cost.toLocaleString("fr-FR")} or${B ? ` sur ${B.toLocaleString("fr-FR")}` : ""}</span></header>
         <div class="cp-units">${lrow}${rows}</div><div class="cp-vsl"><small>Contre :</small>${vs}</div></article>`;
     }).join("") || (final ? `<p class="cp-empty">Aucune composition trouvée.</p>` : "");
