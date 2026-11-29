@@ -99,22 +99,12 @@
   let ctl = null;
   function stop() { if (ctl) { ctl.cancelled = true; ctl.workers.forEach(w => w.terminate()); ctl = null; } goEl.textContent = "Chercher les meilleures compositions"; }
   function pool(U, panel, lordA) {
-    const W = hwThreads(), workers = [], ready = [];
-    for (let k = 0; k < W; k++) { const w = new Worker(workerUrl("compworker.js", {sim: "sim.js"})); workers.push(w);
-      ready.push(new Promise((res, rej) => { w.onmessage = e => { if (e.data.type === "ready") res(); }; w.onerror = e => rej(new Error(e.message || "erreur du worker")); }));
-      w.postMessage({type: "init", units: U, panel, lordA}); }
-    let id = 0;
-    /* Évalue une liste de compositions : renvoie pour chacune les marges contre chaque armée du panel.
-       Répartition DYNAMIQUE : chaque worker prend la composition suivante dès qu'il a fini (les batailles n'ont pas toutes la même durée : un découpage en parts égales attendait le plus lent). */
-    const evalAll = async (comps, auto) => { await Promise.all(ready); const P = panel.length, out = new Array(comps.length); let next = 0;
-      await new Promise((res, rej) => { let alive = workers.length;
-        const feed = w => { if (next >= comps.length) { if (--alive === 0) res(); return; }
-          const a = next++, my = ++id;
-          w.onmessage = e => { if (e.data.type === "done" && e.data.id === my) { out[a] = Array.from(e.data.out.slice(0, P)); feed(w); } };
-          w.onerror = e => rej(new Error(e.message || "erreur du worker")); w.postMessage({type: "eval", id: my, comps: [comps[a]], auto}); };
-        workers.forEach(feed); });
+    const P = panel.length, wp = new WorkerPool(workerUrl("compworker.js", {sim: "sim.js"}), hwThreads(), {type: "init", units: U, panel, lordA});
+    /* Évalue une liste de compositions : renvoie pour chacune les marges contre chaque armée du panel (répartition dynamique : un worker prend la composition suivante dès qu'il a fini) */
+    const evalAll = async (comps, auto) => { const out = new Array(comps.length);
+      await wp.run(comps.length, i => ({msg: {type: "eval", comps: [comps[i]], auto}}), (i, d) => { out[i] = Array.from(d.out.slice(0, P)); });
       return out; };
-    return {W, workers, evalAll};
+    return {W: wp.W, workers: wp.workers, evalAll};
   }
 
   /* ---------- Recherche ---------- */

@@ -56,27 +56,17 @@ const CampDuels = (() => {
       const pairs = []; for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) if ((touched[i] || touched[j]) && !Number.isNaN(M[i * n + j])) pairs.push(i, j);
       const total = pairs.length / 2, W = hwThreads(), CH = 3000;
       progress(`${total.toLocaleString("fr-FR")} duels à rejouer (${touched.filter(Boolean).length} unité${touched.filter(Boolean).length > 1 ? "s" : ""} modifiée${touched.filter(Boolean).length > 1 ? "s" : ""} depuis ${prev ? "le dernier calcul" : "le précalcul"}) sur ${W} thread${W > 1 ? "s" : ""}…`);
-      let next = 0, done = 0; const t0 = Date.now(), workers = [];
-      await new Promise((resolve, reject) => {
-        let alive = W; ctl.stop = () => { workers.forEach(x => x.terminate()); reject(new Error("annulé")); };
-        const feed = (w) => {
-          if (next >= total) { if (--alive === 0) resolve(); w.terminate(); return; }
-          const a = next, b = Math.min(total, a + CH); next = b;
-          const chunk = Int32Array.from(pairs.slice(2 * a, 2 * b)); w.postMessage({type: "run", id: a, pairs: chunk}, [chunk.buffer]);
-        };
-        for (let k = 0; k < W; k++) {
-          const w = new Worker(workerUrl("duelworker.js", {sim: "sim.js", calc: "duelcalc.js"})); workers.push(w);
-          w.onerror = e => { workers.forEach(x => x.terminate()); reject(new Error(e.message || "erreur du worker")); };
-          w.onmessage = e => { const m = e.data;
-            if (m.type === "ready") feed(w);
-            else if (m.type === "done") {
-              const a = m.id; for (let q = 0; q < m.out.length; q++) { const i = pairs[2 * (a + q)], j = pairs[2 * (a + q) + 1]; M[i * n + j] = m.out[q]; M[j * n + i] = -m.out[q]; }
-              done += m.out.length; const el = (Date.now() - t0) / 1000, eta = done ? Math.round(el / done * (total - done)) : 0;
-              progress(`Duels rejoués : ${Math.round(done / total * 100)} % (${done.toLocaleString("fr-FR")} / ${total.toLocaleString("fr-FR")}) · reste ~${eta} s`); feed(w);
-            } };
-          w.postMessage({type: "init", units, prof, mode});
-        }
-      });
+      let done = 0; const t0 = Date.now(), nChunks = Math.ceil(total / CH);
+      const wp = new WorkerPool(workerUrl("duelworker.js", {sim: "sim.js", calc: "duelcalc.js"}), W, {type: "init", units, prof, mode});
+      ctl.stop = () => wp.cancel();            // annulation : les workers sont arrêtés et run() rejette « annulé »
+      try {
+        await wp.run(nChunks, c => { const a = c * CH, b = Math.min(total, a + CH), chunk = Int32Array.from(pairs.slice(2 * a, 2 * b)); return {msg: {type: "run", pairs: chunk}, transfer: [chunk.buffer]}; },
+          (c, m) => {
+            const a = c * CH; for (let q = 0; q < m.out.length; q++) { const i = pairs[2 * (a + q)], j = pairs[2 * (a + q) + 1]; M[i * n + j] = m.out[q]; M[j * n + i] = -m.out[q]; }
+            done += m.out.length; const el = (Date.now() - t0) / 1000, eta = done ? Math.round(el / done * (total - done)) : 0;
+            progress(`Duels rejoués : ${Math.round(done / total * 100)} % (${done.toLocaleString("fr-FR")} / ${total.toLocaleString("fr-FR")}) · reste ~${eta} s`);
+          });
+      } finally { wp.terminate(); }
       if (ctl.cancelled) throw new Error("annulé");
       progress("Calcul du classement…"); await new Promise(r => setTimeout(r, 20));
       let skipped = 0; for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) if (Number.isNaN(M[i * n + j])) skipped++;
