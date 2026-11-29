@@ -58,5 +58,7 @@ button,nav button,.cp-go{transition:filter .12s,color .12s,background-color .12s
 .cp-u:hover{background:#c9a45a14}
 /* Téléphone : la lettre du tier devient un bandeau au-dessus des cartes (la colonne de 72 px mangeait 20 % de la largeur) */
 @media (max-width:560px){.row{grid-template-columns:minmax(0,1fr);min-height:0}.row>.lab{font-size:22px;line-height:1.5;border-right:0;border-bottom:1px solid #000;box-shadow:inset 0 -1px 0 var(--gold3),inset 0 0 30px #0006}.cards{padding:8px 6px}}
+/* Cartes : résumé « +N » des factions au-delà de 12 icônes */
+.card .f .fbmore{font-size:12px;padding:0 4px;align-self:center;color:var(--gold2)}
 /* Combat : les étiquettes de formulaire héritaient du filet et de l'ombre intérieure de la lettre de tier (.lab) : filet noir parasite à droite des listes */
 .lordbox .lab,.ctxg .lab{border-right:0;box-shadow:none}

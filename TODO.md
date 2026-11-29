@@ -4,7 +4,7 @@
 
 **Fait** (mesures en Chromium headless / Node, 4 cœurs ; détail dans README « Performances et code partagé ») :
 - Simulateur `sim.js` ≈ 2,2 × plus rapide, résultats identiques au bit près ; `data/duels.js` 5,7 → 2,2 Mo (format 4, `tools/build_duels.js` + `util.js`) ; recalcul des duels « Ma campagne » 70 → 31 s ; Compositions 29 → 13 s ; chargement de la page 5,0 → 1,0 s.
-- Tier list, tableau, matrice et « Unités par faction » dessinés progressivement ; `content-visibility` sur les cartes ; écussons plus courts (6,5 → 5,6 Mo de HTML pour 1 096 cartes) ; onglet masqué non dessiné.
+- Tier list, tableau, matrice et « Unités par faction » dessinés progressivement ; `content-visibility` sur les cartes ; écussons plus courts et au plus 12 par carte (« +N » au-delà) : 6,5 → 4,9 Mo de HTML pour 1 096 cartes ; onglet masqué non dessiné.
 - Mutualisation : `util.js` (`htmlEsc`, `verOf`, `siteVer`, `hwThreads`, `workerUrl`, `WorkerPool`, `mulberry`, `addEffect`, `UNIT_BY_ID`), `DuelCalc.raceTags` / `CULT_TAGS` partagés par app.js et battle.js.
 - Graphismes : cartes de la tier list en grille pleine largeur (bandeau de tier sur téléphone), focus clavier doré, cartes ouvrables au clavier (Entrée / Espace), transitions courtes, `prefers-reduced-motion`, Compositions (rang en médaillon, liseré par style).
 

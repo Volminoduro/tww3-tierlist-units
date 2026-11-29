@@ -190,15 +190,17 @@ function factionBanner(key, n) {
 }
 
 /* Icônes des factions d'où vient l'unité dans le périmètre choisi (nom en infobulle). Si l'unité est disponible dans TOUTES les factions d'une race,
-   on ne donne que la race (icône de sa faction principale, nom de la race). */
-function facIcons(u, key) {
-  const fl = facsInScope(u, key), set = new Set(fl), out = [], done = new Set();
+   on ne donne que la race (icône de sa faction principale, nom de la race). max : au-delà, les icônes restantes sont résumées en « +N » (noms en infobulle) : une unité disponible dans 50 factions
+   noyait sa carte sous les écussons (la fiche d'unité, elle, les montre tous). */
+function facIcons(u, key, max = Infinity) {
+  const fl = facsInScope(u, key), set = new Set(fl), out = [], names = [], done = new Set();
   const esc = htmlEsc;
   const cults = [...new Set(fl.map(f => D.facInfo[f].culture))].sort((a, b) => D.cultures[a].localeCompare(D.cultures[b], "fr"));
   for (const c of cults) {
     const all = factionsOfRace(c);
-    if (all.every(f => set.has(f))) out.push(`<span class="fi" title="${esc(D.cultures[c])}">${crest(mainFacOf(c), "xs", D.cultures[c])}</span>`);
-    else fl.filter(f => D.facInfo[f].culture === c).forEach(f => out.push(`<span class="fi" title="${esc(D.factions[f])}">${crest(f, "xs")}</span>`));
+    if (all.every(f => set.has(f))) { out.push(`<span class="fi" title="${esc(D.cultures[c])}">${crest(mainFacOf(c), "xs", D.cultures[c])}</span>`); names.push(D.cultures[c]); }
+    else fl.filter(f => D.facInfo[f].culture === c).forEach(f => { out.push(`<span class="fi" title="${esc(D.factions[f])}">${crest(f, "xs")}</span>`); names.push(D.factions[f]); });
   }
+  if (out.length > max) return out.slice(0, max).join("") + `<span class="fbmore" title="${esc(names.slice(max).join(", "))}">+${out.length - max}</span>`;
   return out.join("");
 }
