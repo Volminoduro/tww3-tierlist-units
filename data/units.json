@@ -28810,7 +28810,8 @@
      ],
      "t": "s"
     }
-   ]
+   ],
+   "uniq": true
   },
   {
    "id": "wh2_dlc12_lzd_mon_ancient_salamander_0",
@@ -35863,7 +35864,8 @@
      ],
      "t": "s"
     }
-   ]
+   ],
+   "uniq": true
   },
   {
    "id": "wh2_dlc14_brt_cha_henri_le_massif_3",
@@ -35967,7 +35969,8 @@
      ],
      "t": "s"
     }
-   ]
+   ],
+   "uniq": true
   },
   {
    "id": "wh2_dlc14_brt_cha_henri_le_massif_4",
@@ -36067,7 +36070,8 @@
      ],
      "t": "s"
     }
-   ]
+   ],
+   "uniq": true
   },
   {
    "id": "wh2_dlc14_brt_cha_repanse_de_lyonesse_0",
@@ -48224,7 +48228,8 @@
      ],
      "t": "s"
     }
-   ]
+   ],
+   "uniq": true
   },
   {
    "id": "wh2_dlc16_skv_cha_packmaster_0",
@@ -49943,7 +49948,8 @@
      ],
      "t": "s"
     }
-   ]
+   ],
+   "uniq": true
   },
   {
    "id": "wh2_dlc16_wef_cha_ariel_0",
@@ -56183,7 +56189,8 @@
      ],
      "t": "s"
     }
-   ]
+   ],
+   "uniq": true
   },
   {
    "id": "wh2_dlc17_dwf_cha_thorek_ironbrow_0",
@@ -77694,7 +77701,8 @@
      ],
      "t": "s"
     }
-   ]
+   ],
+   "uniq": true
   },
   {
    "id": "wh2_pro08_neu_cha_gotrek",
@@ -77796,7 +77804,8 @@
      ],
      "t": "s"
     }
-   ]
+   ],
+   "uniq": true
   },
   {
    "id": "wh2_pro09_grn_cha_black_orc_big_boss_0",
@@ -80971,7 +80980,8 @@
      ],
      "t": "s"
     }
-   ]
+   ],
+   "uniq": true
   },
   {
    "id": "wh3_cp1_cth_inf_iron_claw_guandao",
@@ -95613,7 +95623,8 @@
      ],
      "t": "s"
     }
-   ]
+   ],
+   "uniq": true
   },
   {
    "id": "wh3_dlc23_chd_cha_gorduz_backstabber_giant_wolf",
@@ -101083,7 +101094,8 @@
      ],
      "t": "s"
     }
-   ]
+   ],
+   "uniq": true
   },
   {
    "id": "wh3_dlc23_neu_cha_ulrika_warhorse",
@@ -103290,7 +103302,8 @@
      ],
      "t": "s"
     }
-   ]
+   ],
+   "uniq": true
   },
   {
    "id": "wh3_dlc24_cth_cha_yuan_bo_dragon",
@@ -104880,7 +104893,8 @@
      ],
      "t": "s"
     }
-   ]
+   ],
+   "uniq": true
   },
   {
    "id": "wh3_dlc24_ksl_cha_golden_knight_warhorse",
@@ -106594,7 +106608,8 @@
      ],
      "t": "s"
     }
-   ]
+   ],
+   "uniq": true
   },
   {
    "id": "wh3_dlc24_tze_cha_blue_scribes",
@@ -106707,7 +106722,8 @@
      ],
      "t": "s"
     }
-   ]
+   ],
+   "uniq": true
   },
   {
    "id": "wh3_dlc24_tze_cha_changeling",
@@ -109846,7 +109862,8 @@
      ],
      "t": "s"
     }
-   ]
+   ],
+   "uniq": true
   },
   {
    "id": "wh3_dlc25_dwf_cha_malakai_makaisson",
@@ -112073,7 +112090,8 @@
      ],
      "t": "s"
     }
-   ]
+   ],
+   "uniq": true
   },
   {
    "id": "wh3_dlc25_emp_cha_theodore_bruckner_demigryph_reaper",
@@ -114599,7 +114617,8 @@
      ],
      "t": "s"
     }
-   ]
+   ],
+   "uniq": true
   },
   {
    "id": "wh3_dlc25_nur_cha_skin_wolf_werekin_chieftain",
@@ -131426,7 +131445,8 @@
      ],
      "t": "s"
     }
-   ]
+   ],
+   "uniq": true
   },
   {
    "id": "wh3_dlc27_sla_cha_styrkaar_the_sortsvinaer_daemonic_steed",
@@ -133689,7 +133709,8 @@
      ],
      "t": "s"
     }
-   ]
+   ],
+   "uniq": true
   },
   {
    "id": "wh3_dlc29_chs_cha_bloab_bilespurter",
@@ -134068,7 +134089,8 @@
      ],
      "t": "s"
     }
-   ]
+   ],
+   "uniq": true
   },
   {
    "id": "wh3_dlc29_chs_cha_gutrot_spume_warshrine",
@@ -134319,7 +134341,8 @@
      ],
      "t": "s"
     }
-   ]
+   ],
+   "uniq": true
   },
   {
    "id": "wh3_dlc29_chs_cha_morbidex_tripletongue",
@@ -134594,7 +134617,8 @@
      ],
      "t": "s"
     }
-   ]
+   ],
+   "uniq": true
   },
   {
    "id": "wh3_dlc29_chs_cha_orghotts_whippermaw",
@@ -136606,7 +136630,8 @@
      ],
      "t": "s"
     }
-   ]
+   ],
+   "uniq": true
   },
   {
    "id": "wh3_dlc29_emp_cha_emil_valgeir_warhorse",
@@ -138381,7 +138406,8 @@
      ],
      "t": "s"
     }
-   ]
+   ],
+   "uniq": true
   },
   {
    "id": "wh3_dlc29_skv_cha_thanquol",
@@ -142472,7 +142498,8 @@
      ],
      "t": "s"
     }
-   ]
+   ],
+   "uniq": true
   },
   {
    "id": "wh3_dlc29_vmp_cha_dieter_helsnicht_undead_manticore",
@@ -142707,7 +142734,8 @@
      ],
      "t": "s"
     }
-   ]
+   ],
+   "uniq": true
   },
   {
    "id": "wh3_dlc29_vmp_cha_lahmian_vampire",
@@ -145788,7 +145816,8 @@
      ],
      "t": "s"
     }
-   ]
+   ],
+   "uniq": true
   },
   {
    "id": "wh3_dlc29_vmp_cha_walach_harkon_barded_nightmare",
@@ -170047,7 +170076,8 @@
      ],
      "t": "e"
     }
-   ]
+   ],
+   "uniq": true
   },
   {
    "id": "wh3_pro12_kho_cha_karanak",
@@ -170184,7 +170214,8 @@
      ],
      "t": "s"
     }
-   ]
+   ],
+   "uniq": true
   },
   {
    "id": "wh3_twa06_cth_inf_dragon_guard_ror_0",
@@ -183117,7 +183148,8 @@
      "t": "s",
      "h": 0.001
     }
-   ]
+   ],
+   "uniq": true
   },
   {
    "id": "wh_dlc04_vmp_inf_feasters_in_the_dusk_0",
@@ -194319,7 +194351,8 @@
      ],
      "t": "s"
     }
-   ]
+   ],
+   "uniq": true
   },
   {
    "id": "wh_dlc07_brt_cha_prophetess_0",
@@ -220862,7 +220895,8 @@
      "t": "s",
      "h": 0.001
     }
-   ]
+   ],
+   "uniq": true
   },
   {
    "id": "wh_pro02_vmp_cha_isabella_von_carstein_2",
@@ -220949,7 +220983,8 @@
      "t": "s",
      "h": 0.001
     }
-   ]
+   ],
+   "uniq": true
   },
   {
    "id": "wh_pro02_vmp_cha_isabella_von_carstein_4",
@@ -221036,7 +221071,8 @@
      "t": "s",
      "h": 0.001
     }
-   ]
+   ],
+   "uniq": true
   },
   {
    "id": "wh_pro04_brt_cav_knights_errant_ror_0",

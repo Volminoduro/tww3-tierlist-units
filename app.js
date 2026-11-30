@@ -147,7 +147,7 @@ function duelPanel(u){
   <details class="more"><summary>Détail par catégorie et adversaires</summary>${rows}
   <small class="kv2">Bat le mieux : ${top(d.best)}<br>Battue par : ${top(d.worst)}</small></details>
   ${cduelHtml(u)}
-  ${DU.caveat.includes(u.id)?`<p class="dn">Seigneur : un seul par armée ; héros : 4 au plus (en « sans coût », 1 contre 1 pour un seigneur, 4 contre 4 pour un héros) ; sorts, capacités et objets non modélisés, résultats indicatifs.</p>`:""}
+  ${DU.caveat.includes(u.id)?`<p class="dn">Seigneur : un seul par armée ; héros légendaire : un seul exemplaire (en « sans coût », 1 contre 1 pour eux) ; sorts, capacités et objets non modélisés, résultats indicatifs.</p>`:""}
   ${ranged?`<p class="dn">Unité à distance : la typologie vient du DPS contre un défenseur moyen de chaque catégorie (${ranged?"efficacité de DPS":"duels"}), pas de duels contre de la mêlée.</p>`:""}`;
 }
 function score(u){

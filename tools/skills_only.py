@@ -41,5 +41,18 @@ if "--effects" in sys.argv: open(os.path.join(root, "data", "effects.js"), "w", 
 old = json.loads(open(os.path.join(root, "data", "effects.js"), encoding="utf-8").read().split("=", 1)[1].rstrip(";\n"))
 print("seigneurs : nouveau", len(eff["lords"]), "ancien", len(old["lords"]), "| identiques :", sorted(eff["lords"]) == sorted(old["lords"]))
 open(os.path.join(root, "data", "skills.js"), "w", encoding="utf-8").write("window.TWW3_SKILLS=" + json.dumps(skills, ensure_ascii=False, separators=(",", ":")) + ";")
+# héros LÉGENDAIRES = sous-types d'agent limités à 1 exemplaire dans la campagne (agent_subtypes.cap = 1 : Felix, Gotrek, Dieter Helsnicht…) : champ `uniq` des unités (toutes variantes), lu par duelcalc.js
+base_ = lambda k: re.sub(r"_\d+(_boss)?$", "", k or "")
+uq = {base_(r.get("associated_unit_override")) for r in T.get("agent_subtypes", []) if r.get("cap") == "1" and r.get("associated_unit_override")}
+jp = os.path.join(root, "data", "units.json"); J = json.load(open(jp, encoding="utf-8"))
+sp = os.path.join(root, "data", "units.js"); tx = open(sp, encoding="utf-8").read(); pre = "window.TWW3_DATA="; tail = ";" if tx.rstrip().endswith(";") else ""
+DJ = json.loads(tx[len(pre):].rstrip().rstrip(";"))
+for L_ in (J["units"], DJ["units"]):
+    for u in L_:
+        u.pop("uniq", None)
+        if base_(u["id"]) in uq: u["uniq"] = True
+open(jp, "w", encoding="utf-8").write(json.dumps(J, ensure_ascii=False, indent=1))
+open(sp, "w", encoding="utf-8").write(pre + json.dumps(DJ, ensure_ascii=False) + tail + ("\n" if tx.endswith("\n") else ""))
+print("héros légendaires (uniques) :", sum(1 for u in J["units"] if u.get("uniq")), "unités")
 print("technologies :", len(skills["techs"]), "arbres,", sum(len(v["n"]) for v in skills["techs"].values()), "nœuds dont", sum(1 for v in skills["techs"].values() for x in v["n"] if x["e"]), "avec effets de stats")
 print("skills.js :", len(skills["lords"]), "seigneurs avec arbre,", sum(len(v) for v in skills["lords"].values()), "compétences,", len(skills["sets"]), "listes d'unités")
