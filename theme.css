@@ -70,15 +70,39 @@ button,nav button,.cp-go{transition:filter .12s,color .12s,background-color .12s
 .rgrid{display:flex;flex-wrap:wrap;align-content:flex-start;gap:7px;max-height:360px;overflow:auto;padding:8px;border:1px solid var(--b);border-radius:3px;background:linear-gradient(#0d0a07dd,#14100bdd);box-shadow:inset 0 0 14px #000a}
 .rh{flex:0 0 calc(100% + 16px);position:sticky;top:-8px;z-index:2;margin:0 -8px;padding:5px 10px 3px;background:#0f0c08;border-bottom:1px solid #c9a45a40;font:700 11px var(--serif);letter-spacing:.14em;text-transform:uppercase;color:var(--gold)}.rh small{color:var(--m);letter-spacing:0;font-weight:400}
 .rnone{flex:1 0 100%;margin:6px;color:var(--m);font-style:italic}
-.army .rt{position:relative;display:block;flex:0 0 64px;width:64px;aspect-ratio:60/108;padding:0;margin:0;overflow:hidden;border:1px solid var(--gold3);border-image:none;border-radius:3px;background:#120d08;cursor:pointer;text-shadow:none;transition:border-color .12s,box-shadow .15s,transform .12s}
+.army .rt{position:relative;display:block;flex:0 0 60px;width:60px;aspect-ratio:60/90;padding:0;margin:0;overflow:hidden;border:1px solid var(--gold3);border-image:none;border-radius:3px;background:#120d08;cursor:pointer;text-shadow:none;transition:border-color .12s,box-shadow .15s,transform .12s}
 .army .rt:hover,.army .rt:focus-visible{filter:none;border-color:var(--gold2);transform:translateY(-2px);box-shadow:0 3px 10px #000a,0 0 8px #e8cd8a44;z-index:1}
 .army .rt .pt{position:absolute;inset:0;display:block;width:100%;height:100%;min-height:0;aspect-ratio:auto;border:0;border-radius:0;box-shadow:none}
 .army .rt .pt img{object-fit:cover;object-position:50% 8%}.army .rt .pt svg{padding:12px 8px}
 .army .rt.ror{border-color:#e0bf6e;box-shadow:inset 0 0 0 1px #000,0 0 6px #e0bf6e55}
-.army .rt .rc{position:absolute;left:0;right:0;bottom:0;z-index:3;padding:9px 0 2px;background:linear-gradient(#0000,#000e);color:var(--gold2);font:700 11px var(--sans);text-align:center;font-style:normal}
+.army .rt .rcap{position:absolute;left:0;right:0;bottom:0;z-index:3;display:grid;gap:1px;padding:12px 2px 2px;background:linear-gradient(#0000,#000d 38%,#000f);text-align:center}
+.army .rt .rcap em{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font:600 9px/1.08 var(--sans);font-style:normal;color:#f4e9d0;text-shadow:0 1px 1px #000}
+.army .rt .rcap i{font:700 10px var(--sans);font-style:normal;color:var(--gold2)}
+.army .rt .lnone{position:absolute;inset:0 0 34px;display:grid;place-items:center;font:700 26px var(--serif);color:var(--gold3)}
+.lordbox .lbl{font:700 11px var(--serif);letter-spacing:.12em;text-transform:uppercase;color:#d9c48f;margin-bottom:6px}
+.lpick{display:flex;flex-wrap:wrap;gap:6px;max-height:200px;overflow:auto;padding:6px;border:1px solid var(--b);border-radius:3px;background:linear-gradient(#0d0a07dd,#14100bdd);box-shadow:inset 0 0 14px #000a;margin-bottom:6px}
+.army .rt.lt.on{border-color:var(--gold2);box-shadow:0 0 0 1px var(--gold2),0 0 12px #e8cd8a77}
 .army .rt .rn{position:absolute;top:3px;right:3px;z-index:3;display:none;min-width:22px;padding:0 5px;border-radius:10px;background:var(--blood);border:1px solid var(--gold2);color:#fff;font:700 12px/18px var(--serif);text-align:center}
 .army .rt .rm{position:absolute;top:3px;left:3px;z-index:3;display:none;width:21px;height:21px;border-radius:50%;background:#000c;border:1px solid var(--gold);color:#fff;font:700 15px/17px var(--serif);text-align:center}.army .rt .rm:hover{background:var(--blood)}
 .army .rt.on{border-color:var(--gold2);box-shadow:0 0 0 1px var(--gold2),0 0 12px #e8cd8a77}.army .rt.on .rn,.army .rt.on .rm{display:block}
 .rgrid.full .rt:not(.on){opacity:.35}
 @media (max-width:560px){.rgrid{gap:5px;max-height:300px}.army .rt{flex-basis:56px;width:56px}.rhint{display:none}}
+/* Frise du combat : courbes de coût, aires empilées par unité, curseur de lecture et infobulle */
+.bchart{margin:10px 0 6px;outline-offset:3px}
+.bpanels{position:relative;display:grid;gap:8px;touch-action:pan-y;cursor:crosshair}
+.bpanel{position:relative;border:1px solid var(--b);border-radius:3px;background:#0b0907;overflow:hidden}.bpanel svg{display:block;width:100%;height:150px}.bpanel .bg{stroke:#c9a45a22;stroke-width:1;vector-effect:non-scaling-stroke}
+.bpanel .bt{position:absolute;left:8px;top:4px;z-index:1;font:700 11px var(--serif);letter-spacing:.06em;color:#d9c48f;text-shadow:0 1px 2px #000;pointer-events:none}
+.bpanel .by{position:absolute;right:6px;top:4px;z-index:1;font-size:10px;color:var(--m);pointer-events:none}
+.bcur{position:absolute;top:0;bottom:0;width:0;border-left:1px dashed #f1e2b8;display:none;pointer-events:none;z-index:4}
+.btip{position:absolute;z-index:5;display:none;min-width:230px;max-width:min(380px,92%);padding:7px 9px;border:1px solid var(--gold3);border-radius:3px;background:#120e0af2;box-shadow:0 4px 14px #000c;font-size:12px;pointer-events:none}
+.btip .bh{font:700 13px var(--serif);color:var(--gold2);margin-bottom:4px}
+.btip .br{display:grid;grid-template-columns:10px 1fr auto;gap:2px 7px;align-items:baseline;padding:1px 0}.btip .br i{width:9px;height:9px;border-radius:2px;align-self:center}.btip .br span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.btip .br b{color:#f1e2b8;text-align:right;white-space:nowrap}
+.btip .br em{grid-column:2/4;font-style:normal;color:var(--m);font-size:11px;text-align:right}
+.btip .br.tt{grid-template-columns:1fr auto;border-bottom:1px solid #c9a45a33;margin-bottom:3px;padding-bottom:2px}.btip .br.tt em{grid-column:1/3}.btip .br.tt.A span{color:#8db9ff}.btip .br.tt.B span{color:#ff9d80}
+.bax{position:relative;height:16px;margin-top:2px;font-size:10px;color:var(--m)}.bax span{position:absolute;transform:translateX(-50%);white-space:nowrap}.bax span:first-child{transform:none}
+.bleg{display:flex;flex-wrap:wrap;gap:3px 12px;font-size:11px;color:var(--m);margin-top:4px}.bleg b{color:#d9c48f;margin-right:4px}.bleg span{display:inline-flex;align-items:center;gap:4px}.bleg i{width:9px;height:9px;border-radius:2px;display:inline-block}
+.bhint{display:block;margin-top:4px;color:var(--m)}
 @media (prefers-reduced-motion:reduce){.army .rt:hover{transform:none}}
+/* Résultat du combat : la colonne de la grille ne doit pas être élargie par son contenu (tableau, légendes) : pas de défilement horizontal sur téléphone */
+.res{grid-template-columns:minmax(0,1fr)}.res>table{display:block;max-width:100%;overflow-x:auto}
+.ctxnote{margin:6px 0;color:var(--m);font-size:12px;line-height:1.4}.ctxnote b{color:#d9c48f}

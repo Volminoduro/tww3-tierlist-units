@@ -68,10 +68,13 @@ function applyMods() { // calcule e.mods de chaque unité des armées (lus par s
   }
 }
 function renderLordOptions(side) { // liste des seigneurs de la race / faction choisie
-  const el = document.querySelector(`.army[data-side=${side}]`), sel = el.querySelector(".lsel"), sc = scopeOf(side), auto = autoLord(sc), cur = LORD[side].sel;
-  sel.innerHTML = `<option value="auto">Auto — ${auto ? lordLabel(auto) : "aucun seigneur de départ connu"}</option><option value="none">Aucun seigneur</option>` +
-    lordChoices(sc).map(st => `<option value="${st}">${lordLabel(st)}</option>`).join("");
-  sel.value = [...sel.options].some(o => o.value === cur) ? cur : "auto"; LORD[side].sel = sel.value;
+  const el = document.querySelector(`.army[data-side=${side}]`), box = el.querySelector(".lpick"), sc = scopeOf(side), auto = autoLord(sc), list = lordChoices(sc);
+  if (!box) return;
+  if (!(LORD[side].sel === "auto" || LORD[side].sel === "none" || list.includes(LORD[side].sel))) LORD[side].sel = "auto";
+  /* Icônes des seigneurs (comme les unités) : un seigneur par monture est un portrait presque identique, d'où le nom sur chaque icône */
+  const tile = (v, label, u, mark) => `<button type="button" class="rt lt${LORD[side].sel === v ? " on" : ""}" data-lv="${v}" title="${htmlEsc(label)}" aria-label="${htmlEsc(label)}" aria-pressed="${LORD[side].sel === v}">${u ? portrait(u, "tile") : `<span class="lnone">${mark}</span>`}<span class="rcap"><em>${htmlEsc(label)}</em></span></button>`;
+  const lu = st => UNIT[FX.lords[st].unit];
+  box.innerHTML = tile("auto", auto ? `Auto : ${lordLabel(auto)}` : "Auto : aucun seigneur de départ connu", auto ? lu(auto) : null, "✦") + tile("none", "Aucun seigneur", null, "∅") + list.map(st => tile(st, lordLabel(st), lu(st), "?")).join("");
   renderLordList(side);
 }
 function renderLordList(side) {
@@ -118,7 +121,7 @@ document.querySelectorAll(".army").forEach(el => {
     rchips.innerHTML = roleChips(present, rroles, r => r === null ? list.length : cnt[r] || 0);
     const shown = list.filter(u => (!rroles.size || rroles.has(u.role)) && (!q || u.name.toLowerCase().includes(q)));
     rgrid.innerHTML = ROLE_ORDER.map(r => { const us = shown.filter(u => u.role === r).sort((a, b) => a.cost - b.cost || a.name.localeCompare(b.name)); if (!us.length) return "";
-      return `<div class="rh">${ROLES[r]} <small>${us.length}</small></div>` + us.map(u => `<button type="button" class="rt${u.ror ? " ror" : ""}" data-ru="${u.id}" title="${htmlEsc(tip(u))}" aria-label="${htmlEsc(tip(u))}" aria-pressed="false">${portrait(u, "tile")}<i class="rc">${Math.round(u.cost)}</i><b class="rn"></b><span class="rm" title="Retirer un exemplaire">−</span></button>`).join(""); }).join("")
+      return `<div class="rh">${ROLES[r]} <small>${us.length}</small></div>` + us.map(u => `<button type="button" class="rt${u.ror ? " ror" : ""}" data-ru="${u.id}" title="${htmlEsc(tip(u))}" aria-label="${htmlEsc(tip(u))}" aria-pressed="false">${portrait(u, "tile")}<span class="rcap"><em>${htmlEsc(u.name)}</em><i>${Math.round(u.cost)}</i></span><b class="rn"></b><span class="rm" title="Retirer un exemplaire">−</span></button>`).join(""); }).join("")
       || `<p class="rnone">Aucune unité ne correspond.</p>`;
     mark(); };
   rgrid.onclick = e => { const t = e.target.closest(".rt"); if (!t) return; const u = UNIT[t.dataset.ru]; (e.target.closest(".rm") || e.shiftKey) ? delOne(u) : addOne(u); };
@@ -131,9 +134,10 @@ document.querySelectorAll(".army").forEach(el => {
   // Protection de l'arrière (tireurs, artillerie) : réglage manuel ou automatique selon la composition
   $$("details", el).insertAdjacentHTML("beforebegin", `<div class="prot"><label class="sl"><span title="Part des coups de mêlée adverses détournés de vos tireurs/artillerie vers votre ligne de front, tant qu'elle tient">Protection de l'arrière (%)</span><b id="pr${side}v">0</b><input type="range" id="pr${side}" min="0" max="100" value="0"></label>
     <div class="ph"><small id="pr${side}h"></small><button class="auto" type="button">Auto</button></div></div>`);
-  $$(".prot", el).insertAdjacentHTML("beforebegin", `<div class="lordbox"><label class="lab"><span>Seigneur (effets par défaut)</span><select class="lsel"></select></label><ul class="lfxl"></ul></div>`);
-  $$(".lsel", el).onchange = e => { LORD[side].sel = e.target.value; renderLordList(side); saveArmy(); };
-  $$(".lordbox", el).insertAdjacentHTML("afterend", `<details class="ctxbox"><summary>Conditions de bataille (effets conditionnels)</summary><div class="ctxg">${CTX_BOX.map(([k, l]) => `<label class="chk"><input type="checkbox" data-c="${k}"> ${l}</label>`).join("")}
+  $$(".prot", el).insertAdjacentHTML("beforebegin", `<div class="lordbox"><div class="lbl">Seigneur (effets par défaut)</div><div class="lpick" role="group" aria-label="Seigneur"></div><ul class="lfxl"></ul></div>`);
+  $$(".lpick", el).onclick = e => { const b = e.target.closest("button[data-lv]"); if (!b) return; LORD[side].sel = b.dataset.lv; renderLordOptions(side); saveArmy(); };
+  /* Conditions de bataille : n'activent QUE les bonus de stats conditionnels du seigneur et des compétences (« +X en attaque pendant une embuscade »…) ; le simulateur ne modélise pas la situation elle-même (embuscade, siège, terrain, nuit) */
+  $$(".lordbox", el).insertAdjacentHTML("afterend", `<details class="ctxbox"><summary>Conditions de bataille (bonus conditionnels du seigneur)</summary><p class="ctxnote">Ces cases n'activent que les <b>bonus de stats conditionnels du seigneur</b> et de ses compétences ; le simulateur ne modélise pas la situation elle-même (embuscade, siège, terrain, nuit : aucun effet sur le déroulement).</p><div class="ctxg">${CTX_BOX.map(([k, l]) => `<label class="chk"><input type="checkbox" data-c="${k}"> ${l}</label>`).join("")}
     <label class="lab"><select data-c="terrain">${Object.entries(CTX_TERRAIN).map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select></label></div></details>`);
   const cb = $$(".ctxbox", el); cb.onchange = e => { const k = e.target.dataset.c; if (!k) return; CTX[side][k] = e.target.type === "checkbox" ? e.target.checked : e.target.value; renderLordList("A"); renderLordList("B"); saveArmy(); };
   fs.addEventListener("change", () => renderLordOptions(side)); renderLordOptions(side);
@@ -165,7 +169,7 @@ function draw(side) {
     const el = document.querySelector(`.army[data-side=${side}]`), fs = el.querySelector(".fac");
     if (x.f && (x.f === ALL || D.factions[x.f])) { fs.value = x.f; fs.dispatchEvent(new Event("change")); }
     ARMY[side] = (x.u || []).map(([id, c]) => UNIT[id] ? {u: UNIT[id], count: Math.max(1, +c || 1)} : null).filter(Boolean); capArmy(side);
-    LORD[side].sel = x.lord || "auto"; CTX[side] = x.ctx || {};
+    LORD[side].sel = x.lord || "auto"; CTX[side] = x.ctx || {}; renderLordOptions(side);
     el.querySelectorAll(".ctxbox [data-c]").forEach(i => { const v = CTX[side][i.dataset.c]; if (i.type === "checkbox") i.checked = !!v; else i.value = v || ""; }); draw(side); }
   armyReady = true; saveArmy();
   const tab = PREF.get("tab", "tier"), tb = document.querySelector(`#nav [data-tab=${tab}]`); if (tab !== "tier" && tb) tb.click();   // onglet actif mémorisé
@@ -179,9 +183,7 @@ $("#sim").onclick = () => {
   const rdA = kill("A","B")/r.tot.A, rdB = kill("B","A")/r.tot.B, eff = r.tot.B/(eq.k*r.tot.A);
   const effTxt = eq.edge === "high" ? "&lt; 1/40" : eq.edge === "low" ? "&gt; 40" : (eff >= 1 ? `A ×${eff.toFixed(2)}` : `B ×${(1/eff).toFixed(2)}`);
   const pct = (v, t) => t ? Math.round(v/t*100) : 0;
-  const svg = (() => { const W = 600, H = 150, mx = r.time || 1, my = Math.max(r.tot.A, r.tot.B) || 1;
-    const line = (i, col) => `<polyline fill="none" stroke="${col}" stroke-width="2" points="${r.timeline.map(p => `${p[0]/mx*W},${H-8-p[i]/my*(H-16)}`).join(" ")}"/>`;
-    return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${line(1,"#6aa9ff")}${line(2,"#ff8a6a")}</svg>`; })();
+  const bc = battleChart(r);
   const rows = ["A","B"].flatMap(s => r.S[s].map(x => `<tr><td>${s}</td><td>${x.u.name}</td><td>${fmt(x.cnt*x.u.men*(x.pool/x.pool0))} / ${fmt(x.cnt*x.u.men)}</td><td>${pct(x.pool,x.pool0)} %</td><td>${x.routed ? "en déroute" : x.out ? "détruite" : "debout"}</td><td>${fmt(x.up)}</td></tr>`)).join("");
   $("#result").innerHTML = `<div class="res"><div class="verdict ${win||""}">${win ? `Victoire de l'armée ${win}` : "Match nul"} <small style="font-weight:400;color:var(--m)">— après ${r.time} s (contact à ${Math.round(r.T0)} s)</small></div>
    <small style="color:var(--m)">${r.impasse ? "Impasse : aucune des deux armées n'a intérêt à attaquer (les deux tiennent leur position) ; résultat affiché = bataille forcée au contact, sans charge. " : ""}Choix retenus : armée A ${CHOICE_TXT[r.choice.A]}${r.auto.A ? " (auto)" : ""}, armée B ${CHOICE_TXT[r.choice.B]}${r.auto.B ? " (auto)" : ""}.</small>
@@ -191,6 +193,42 @@ $("#sim").onclick = () => {
    <small style="color:var(--m)">Efficacité : l'armée A devrait être multipliée par ×${eq.k.toFixed(2)} (coût ${fmt(eq.k*r.tot.A)} or) pour faire jeu égal avec B (${fmt(r.tot.B)} or).</small>
    ${BON.A.prot || BON.B.prot ? `<small style="color:var(--m)">Protection de l'arrière : A ${BON.A.prot} % · B ${BON.B.prot} %.</small>` : ""}
    ${["A","B"].some(s => effectsOf(s).eff.some(e => !e.cond)) ? `<small style="color:var(--m)">Effets par défaut du seigneur appliqués : ${["A","B"].map(s => { const {st, eff} = effectsOf(s), n = eff.filter(e => !e.cond).length; return `${s} ${st && n ? lordLabel(st) + " (" + n + " effet" + (n > 1 ? "s" : "") + ")" : "aucun"}`; }).join(" · ")}.</small>` : ""}
-   ${svg}<small style="color:var(--m)">Coût restant au combat : A en bleu, B en orange (0 → ${r.time} s).</small>
+   ${bc.html}
    <table><tr><th>Camp</th><th>Unité</th><th>Hommes</th><th>PV restants</th><th>État</th><th>Coût</th></tr>${rows}</table></div>`;
+  bc.init($("#result .bchart"));
 };
+/* Frise du combat : coût survivant de chaque armée seconde par seconde (courbes A bleu / B orange), puis décomposition PAR UNITÉ de chaque armée (aires empilées). Le curseur (souris ou doigt) lit la seconde
+   survolée sur les trois graphiques : coût et part restante de chaque unité, hommes encore debout, unités détruites ou en déroute. Valeurs reconstruites depuis les PV de chaque unité à chaque seconde (S[].hist)
+   et la seconde de sortie du combat (S[].outT) : leur somme redonne exactement la courbe de coût survivant du simulateur. */
+function battleChart(r) {
+  const T = Math.max(1, r.time), W = 1000, H = 150, my = Math.max(r.tot.A, r.tot.B) || 1;
+  const col = (s, i) => s === "A" ? `hsl(${200 + (i * 37) % 70},72%,${46 + (i % 3) * 8}%)` : `hsl(${(i * 29) % 52},80%,${52 + (i % 3) * 7}%)`;
+  const poolAt = (x, t) => t <= 0 ? x.pool0 : x.hist[Math.min(t - 1, x.hist.length - 1)];
+  const alive = (x, t) => !(x.outT >= 0 && t > x.outT);
+  const val = (x, t) => alive(x, t) ? x.up * poolAt(x, t) / x.pool0 : 0;
+  const tot = {A: [], B: []}; for (const s of ["A", "B"]) for (let t = 0; t <= T; t++) tot[s].push(r.S[s].reduce((a, x) => a + val(x, t), 0));
+  const X = t => (t / T * W).toFixed(1), Y = v => (H - 4 - v / my * (H - 8)).toFixed(1), step = Math.max(1, Math.ceil(T / 300));
+  const ts = []; for (let t = 0; t <= T; t += step) ts.push(t); if (ts[ts.length - 1] !== T) ts.push(T);
+  const lines = ["A", "B"].map(s => `<polyline class="bl ${s}" fill="none" stroke="${s === "A" ? "#6aa9ff" : "#ff8a6a"}" stroke-width="2" vector-effect="non-scaling-stroke" points="${ts.map(t => `${X(t)},${Y(tot[s][t])}`).join(" ")}"/>`).join("");
+  const stack = s => { const us = r.S[s], cum = ts.map(() => 0); return us.map((x, i) => { const lo = cum.slice(); ts.forEach((t, k) => { cum[k] += val(x, t); });
+      const top = ts.map((t, k) => `${X(t)},${Y(cum[k])}`), bot = ts.map((t, k) => `${X(t)},${Y(lo[k])}`).reverse();
+      return `<polygon points="${top.concat(bot).join(" ")}" fill="${col(s, i)}" stroke="#0008" stroke-width=".6" vector-effect="non-scaling-stroke"/>`; }).join(""); };
+  const tick = T <= 40 ? 5 : T <= 90 ? 10 : T <= 200 ? 20 : T <= 450 ? 50 : 100, ticks = []; for (let t = 0; t <= T; t += tick) ticks.push(t);
+  const panel = (p, title, body) => `<div class="bpanel" data-p="${p}"><b class="bt">${title}</b><span class="by">${fmt(my)} or</span><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${ticks.map(t => `<line x1="${X(t)}" x2="${X(t)}" y1="0" y2="${H}" class="bg"/>`).join("")}${body}</svg></div>`;
+  const leg = s => `<div class="bleg ${s}"><b>Armée ${s}</b>${r.S[s].map((x, i) => `<span><i style="background:${col(s, i)}"></i>${htmlEsc(x.u.name)}${x.cnt > 1 ? ` ×${Math.round(x.cnt * 100) / 100}` : ""}</span>`).join("")}</div>`;
+  const html = `<div class="bchart" tabindex="0" aria-label="Frise du combat : survolez ou déplacez le curseur pour lire chaque seconde"><div class="bpanels">${panel("tot", "Coût survivant · armée A (bleu) et armée B (orange)", lines)}${panel("A", "Armée A : coût survivant par unité", stack("A"))}${panel("B", "Armée B : coût survivant par unité", stack("B"))}
+    <div class="bcur"></div><div class="btip"></div></div><div class="bax">${ticks.map(t => `<span style="left:${t / T * 100}%">${t} s</span>`).join("")}</div>${leg("A")}${leg("B")}<small class="bhint">Survolez la frise (ou touchez-la) pour lire la seconde : coût restant, part de chaque unité et hommes debout.</small></div>`;
+  const init = root => {
+    if (!root) return; const area = root.querySelector(".bpanels"), cur = root.querySelector(".bcur"), tip = root.querySelector(".btip");
+    const sideRows = (s, t) => r.S[s].map((x, i) => { const v = val(x, t), f = alive(x, t) ? poolAt(x, t) / x.pool0 : 0, men = x.cnt * x.u.men * f, state = alive(x, t) ? "" : x.routed ? " · en déroute" : " · détruite";
+      return {v, html: `<div class="br"><i style="background:${col(s, i)}"></i><span>${htmlEsc(x.u.name)}${state}</span><b>${fmt(v)} or</b><em>${Math.round(f * 100)} % · ${fmt(men)} h.</em></div>`}; }).sort((a, b) => b.v - a.v).map(o => o.html).join("");
+    const show = e => { const rc = area.getBoundingClientRect(), f = Math.min(1, Math.max(0, (e.clientX - rc.left) / rc.width)), t = Math.round(f * T), p = (e.target.closest && e.target.closest(".bpanel") || {dataset: {p: "tot"}}).dataset.p;
+      const head = `<div class="bh">${t} s${t < r.T0 ? " · approche" : ""}</div>`;
+      const body = p === "tot" ? ["A", "B"].map(s => `<div class="br tt ${s}"><span>Armée ${s}</span><b>${fmt(tot[s][t])} / ${fmt(r.tot[s])} or</b><em>${Math.round(tot[s][t] / (r.tot[s] || 1) * 100)} % · ${r.S[s].filter(x => alive(x, t)).length} / ${r.S[s].length} unités</em></div>`).join("")
+        : `<div class="br tt ${p}"><span>Armée ${p}</span><b>${fmt(tot[p][t])} / ${fmt(r.tot[p])} or</b><em>${Math.round(tot[p][t] / (r.tot[p] || 1) * 100)} %</em></div>` + sideRows(p, t);
+      tip.innerHTML = head + body; cur.style.left = f * 100 + "%"; cur.style.display = tip.style.display = "block";
+      const tw = tip.offsetWidth; tip.style.left = (f > 0.55 ? Math.max(4, f * rc.width - tw - 12) : Math.min(rc.width - tw - 4, f * rc.width + 12)) + "px"; tip.style.top = Math.max(0, Math.min(e.clientY - rc.top - 10, rc.height - tip.offsetHeight)) + "px"; };
+    area.addEventListener("pointermove", show); area.addEventListener("pointerdown", show); area.addEventListener("pointerleave", () => { cur.style.display = tip.style.display = "none"; });
+  };
+  return {html, init};
+}
