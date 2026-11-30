@@ -127,7 +127,7 @@ function simulate(ARMY, BON, opts) {
             cav: /^cav/.test(u.cls || ""), lg: isLarge(u), inf: isInf(u), isBk: isBack(u), fim: (u.at || []).includes("fatigue_immune") || !!m.pv || !!u.pvx, fUA: (u.at || []).includes("unyielding_assault"), fMFM: (u.at || []).includes("mounted_fire_move"),
             fCD: (u.at || []).includes("charge_defense"), fCDL: (u.at || []).includes("charge_defense_vs_large"), fOG: (u.at || []).includes("ogre_charge"), fOGU: (u.at || []).includes("ogre_charge_upgraded"), fCR: (u.at || []).includes("charge_reflection"),
             fGC: (u.at || []).includes("glorious_charge"), fFear: (u.at || []).includes("causes_fear"), fTerr: (u.at || []).includes("causes_terror"), fFree: (u.at || []).includes("immune_to_psychology") || (u.at || []).includes("unbreakable"), fUnb: (u.at || []).includes("unbreakable"),
-            sI: side === "A" ? 0 : 1, din: 0, min: 0, ein: 0, rin: 0, mHas: false, cf: 1, raw: 0, pdyn: true, pext: null, psig: -1, rsc: null};
+            sI: side === "A" ? 0 : 1, outT: -1, din: 0, min: 0, ein: 0, rin: 0, mHas: false, cf: 1, raw: 0, pdyn: true, pext: null, psig: -1, rsc: null};
   });
   const S = {A: mk("A"), B: mk("B")}, G = {dead: {A: 0, B: 0}};
   const ALL = S.A.concat(S.B);
@@ -315,6 +315,7 @@ function simulate(ARMY, BON, opts) {
         }
       }
     }
+    for (const x of ALL) if (x.out && x.outT < 0) x.outT = t;                              // seconde où l'unité est sortie du combat (détruite ou en déroute) : sert aux courbes par unité de l'onglet Combat ; sans effet sur le calcul
   }
   timeline.push([t, surv("A"), surv("B")]);
   return {S, tot, timeline, time: t, sA: surv("A"), sB: surv("B"), T0, vA, vB};
