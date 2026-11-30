@@ -565,3 +565,6 @@ aside details.adv[open]>summary{border-bottom:1px solid var(--gold3)}aside detai
 #skilldlg .sk-n.rival{filter:grayscale(1) brightness(.65)}#skilldlg .sk-n.rival b{text-decoration:line-through;text-decoration-thickness:2px;text-decoration-color:#e0503e}
 
 .techbox .maxsw{display:flex;align-items:center;gap:6px;margin:4px 0 6px;font-size:12px}
+
+.adjw{color:#e0a43a;cursor:help}
+#detail .adjn{margin-top:6px}
