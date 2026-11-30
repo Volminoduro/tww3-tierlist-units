@@ -34,7 +34,7 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
   }
   /* Seigneurs et héros au NIVEAU PvP (6, bataille personnalisée / multijoueur : 5 points de compétence dépensés automatiquement, lordmax.js) : stats de base de la tier list, des fiches et des duels précalculés.
      Un personnage réglé à part (seigneur d'une faction affichée, héros réglé, mode Max) reçoit à la place ses compétences selon ce réglage (pas de cumul). u._bb = stats de départ des duels (campduels.js). */
-  const PVP_LV = 6;
+  const PVP_LV = 1;   // niveau par défaut des réglages « Seigneur… » / « Héros… » : aucune dépense de points supposée (règle du PvP ordinaire non établie ; 6 serait le niveau, voir README)
   function baseline(u, skip) {
     if (u.lmax && !skip) LordMax.apply(u);
     u._bb = {ma: u.ma, md: u.md, armour: u.armour, ld: u.ld, charge: u.charge, speed: u.speed, hp: u.hp, m: {...u.melee}, r: u.ranged ? {...u.ranged} : null};

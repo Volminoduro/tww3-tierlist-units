@@ -243,7 +243,7 @@ def build_effects(T, units, loc, facinfo, loc_fr=None):
     # Chaque sous-type d'agent (seigneur ou héros) a son arbre (character_skill_node_sets) ; ses unités sont toutes les variantes <clé>_<n> de son unité associée (montures comprises).
     # Les effets conditionnels sont écartés (comme pour le profil) ; effets d'armée (portée « force ») et de personnage comptent : le personnage fait partie de son armée.
     # Résultat : lmax[id d'unité] (niveau PvP) = {stat: valeur} au format de profile.js modify() (points pour ma/md/arm/ld/charge ; % pour ws/ms/spd/hp/ammo/range/vig ; pv = 1).
-    LMAX_POINTS = 5                          # PvP ordinaire (bataille personnalisée) : seigneurs et héros au niveau 6, soit 5 points de compétence (indiqué par le propriétaire du site, non lu dans les tables)
+    LMAX_POINTS = 0                          # points de compétence supposés pour un seigneur ou un héros SANS réglage : 0 = aucune dépense supposée (règle du PvP ordinaire non établie : niveau 6 annoncé, répartition inconnue) ; mettre 5 pour un niveau 6 réparti automatiquement
     W_ = {"ma": 1.5, "md": 1.5, "arm": 0.8, "ld": 0.4, "charge": 0.4, "ws": 1, "ms": 1, "spd": 0.3, "hp": 1, "ammo": 0.2, "range": 0.2, "vig": -0.05, "pv": 4}
     BASE_ = {"ma": 40, "md": 35, "arm": 45, "ld": 65, "charge": 35}
     uvars = defaultdict(list)
@@ -293,4 +293,5 @@ def build_effects(T, units, loc, facinfo, loc_fr=None):
             m = {k: round(v, 3) for k, v in m.items() if v}
             if m: lmax[uv["id"]] = m
 
+    if not LMAX_POINTS: lmax = {}
     return {"leaders": dict(leaders), "lords": lords, "skills": skills, "skillSets": sets_, "techs": techs, "lmax": lmax, "heroes": {st: h for st, h in heroes.items() if st in skills}}
