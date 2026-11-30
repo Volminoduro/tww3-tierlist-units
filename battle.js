@@ -90,6 +90,7 @@ function renderLordList(side) {
 
 /* ---------- UI ---------- */
 const $$ = (s, r=document) => r.querySelector(s);
+const ROLE_ORDER = ["lord", "hero", "inf_melee", "inf_ranged", "cav_melee", "cav_ranged", "monster", "beast", "chariot", "artillery"], ROSTER = {};   // ordre des catégories dans la grille ; ROSTER[camp].mark() met à jour les badges d'effectif
 const unitsOf = f => D.units.filter(u => inScope(u, f)).sort((a,b) => a.name.localeCompare(b.name));
 document.querySelectorAll("#nav button").forEach(b => b.onclick = () => {
   PREF.set("tab", b.dataset.tab);
@@ -98,12 +99,35 @@ document.querySelectorAll("#nav button").forEach(b => b.onclick = () => {
   $("#detail").hidden = true; }); // la fiche d'unité appartient à l'onglet Tier list
 $("#bhow").innerHTML = "<b>Repris du jeu :</b> chance de toucher = 35 + attaque − défense (bornée 8–90 %) ; jet d'armure uniforme entre 0 et la valeur d'armure (plafond 100) qui réduit les dégâts de base, pas les perforants ; bonus contre grands/infanterie répartis entre base et perforants ; cadence d'attaque de l'arme ; munitions. <b>Approximé :</b> engagement (60 % des hommes au contact, 100 % pour monstres), élan de charge (+ attaque et dégâts, décroissant sur 13 s, pour le camp qui avance ; un camp « tient sa position » ne charge pas ; la défense contre la charge, la réflexion et « Ogre Charge » sont reprises ; impact de la charge selon la masse et la vitesse, avec pénétration des rangs, échelle calibrée à vue ; tireurs : « garde ses distances » modélisé simplement, les rangs arrière tirent encore au contact), précision des tirs (réglable), vitesse convertie en m/s (×0,2), cibles réparties au prorata des effectifs adverses (pas de ciblage ni de flanquement), <b>front de combat</b> (le nombre d'attaquants qui peuvent engager une unité est plafonné à 4 fois la largeur de son front, hommes ÷ rangs : une horde n'attaque plus avec tous ses hommes à la fois), <b>protection de l'arrière</b> (réglable ou « Auto » : tant que la ligne de front tient, la mêlée adverse n'atteint tireurs et artillerie qu'à (1 − protection) ; « Auto » = 80 % si au moins autant d'unités de ligne que d'unités de tir), <b>armée limitée à 20 unités</b>, <b>effets par défaut du seigneur</b> (menu « Seigneur » : « Auto » = seigneur de départ de la faction ; seuls les effets de stats d'unités non conditionnels sont appliqués, les effets de campagne, conditionnels, de compétences à choisir, de technologies, de bâtiments ou d'objets ne le sont pas), moral = déroute quand les pertes dépassent 15 % + 0,6 × moral. Résultat déterministe (valeurs attendues) : il sert à comparer des compositions, pas à prédire une bataille précise. Les unités doivent venir de ton export de données.";
 document.querySelectorAll(".army").forEach(el => {
-  const side = el.dataset.side, fs = $$(".fac", el), us = $$(".usel", el);
+  const side = el.dataset.side, fs = $$(".fac", el);
   initPicker(fs, side === "A" ? "wh_main_emp_empire" : "wh_main_chs_chaos");
-  const fill = () => { us.innerHTML = ""; unitsOf(fs.value).forEach(u => us.add(new Option(`${u.ror ? "★ " : ""}${u.name}${u.tier > 0 ? ` (T${u.tier})` : ""} — ${Math.round(u.cost)} or`, u.id))); };
+  /* Sélection des unités : grille d'icônes de TOUTES les unités de la faction (comme l'écran d'armée du jeu), groupées par catégorie. Clic : ajouter un exemplaire ; clic droit, Maj + clic, bouton « − » ou touche
+     Suppr : en retirer un ; le badge « ×n » donne l'effectif dans l'armée. Filtres : catégories et recherche par nom. */
+  const rost = $$(".roster", el); let rroles = new Set();
+  rost.innerHTML = `<div class="rbar"><input type="search" class="rq" placeholder="Rechercher une unité…" aria-label="Rechercher une unité"><small class="rhint">Clic : ajouter · clic droit, Maj + clic ou « − » : retirer</small></div><div class="rchips"></div><div class="rgrid" role="group" aria-label="Unités disponibles"></div>`;
+  const rq = $$(".rq", rost), rchips = $$(".rchips", rost), rgrid = $$(".rgrid", rost);
+  const tip = u => `${u.name} — ${ROLES[u.role] || u.role} · ${Math.round(u.cost)} or${u.tier > 0 ? ` · tier ${u.tier}` : ""}${u.ror ? " · bataillon de renom" : ""}`;
+  const addOne = u => { if (!u || countOf(side) >= MAX_ARMY) return; const e = ARMY[side].find(x => x.u.id === u.id); e ? e.count++ : ARMY[side].push({u, count: 1}); draw(side); };
+  const delOne = u => { const i = ARMY[side].findIndex(x => x.u.id === (u && u.id)); if (i < 0) return; if (--ARMY[side][i].count <= 0) ARMY[side].splice(i, 1); draw(side); };
+  const mark = () => { const cnt = new Map(ARMY[side].map(e => [e.u.id, e.count]));
+    rgrid.classList.toggle("full", countOf(side) >= MAX_ARMY);
+    rgrid.querySelectorAll(".rt").forEach(t => { const n = cnt.get(t.dataset.ru) || 0, on = n > 0; if (t.classList.contains("on") !== on) t.classList.toggle("on", on); t.setAttribute("aria-pressed", on); t.querySelector(".rn").textContent = on ? "×" + n : ""; }); };
+  const fill = () => {
+    const list = unitsOf(fs.value), q = rq.value.trim().toLowerCase(), cnt = {}; list.forEach(u => { cnt[u.role] = (cnt[u.role] || 0) + 1; });
+    const present = ROLE_ORDER.filter(r => cnt[r]); rroles = new Set([...rroles].filter(r => cnt[r]));
+    rchips.innerHTML = roleChips(present, rroles, r => r === null ? list.length : cnt[r] || 0);
+    const shown = list.filter(u => (!rroles.size || rroles.has(u.role)) && (!q || u.name.toLowerCase().includes(q)));
+    rgrid.innerHTML = ROLE_ORDER.map(r => { const us = shown.filter(u => u.role === r).sort((a, b) => a.cost - b.cost || a.name.localeCompare(b.name)); if (!us.length) return "";
+      return `<div class="rh">${ROLES[r]} <small>${us.length}</small></div>` + us.map(u => `<button type="button" class="rt${u.ror ? " ror" : ""}" data-ru="${u.id}" title="${htmlEsc(tip(u))}" aria-label="${htmlEsc(tip(u))}" aria-pressed="false">${portrait(u, "tile")}<i class="rc">${Math.round(u.cost)}</i><b class="rn"></b><span class="rm" title="Retirer un exemplaire">−</span></button>`).join(""); }).join("")
+      || `<p class="rnone">Aucune unité ne correspond.</p>`;
+    mark(); };
+  rgrid.onclick = e => { const t = e.target.closest(".rt"); if (!t) return; const u = UNIT[t.dataset.ru]; (e.target.closest(".rm") || e.shiftKey) ? delOne(u) : addOne(u); };
+  rgrid.oncontextmenu = e => { const t = e.target.closest(".rt"); if (!t) return; e.preventDefault(); delOne(UNIT[t.dataset.ru]); };
+  rgrid.onkeydown = e => { const t = e.target.closest && e.target.closest(".rt"); if (t && (e.key === "Delete" || e.key === "Backspace" || e.key === "-")) { e.preventDefault(); delOne(UNIT[t.dataset.ru]); } };
+  rchips.onclick = e => { const b = e.target.closest("button[data-r]"); if (!b) return; const r = b.dataset.r; if (!r) rroles.clear(); else rroles.has(r) ? rroles.delete(r) : rroles.add(r); fill(); };
+  rq.oninput = fill;
+  ROSTER[side] = {mark, del: delOne};
   fs.onchange = () => { fill(); saveArmy(); }; fill(); document.addEventListener("rorchange", fill);
-  $$(".addbtn", el).onclick = () => { const u = UNIT[us.value]; if (!u || countOf(side) >= MAX_ARMY) return;
-    const e = ARMY[side].find(x => x.u.id === u.id); e ? e.count++ : ARMY[side].push({u, count: 1}); draw(side); };
   // Protection de l'arrière (tireurs, artillerie) : réglage manuel ou automatique selon la composition
   $$("details", el).insertAdjacentHTML("beforebegin", `<div class="prot"><label class="sl"><span title="Part des coups de mêlée adverses détournés de vos tireurs/artillerie vers votre ligne de front, tant qu'elle tient">Protection de l'arrière (%)</span><b id="pr${side}v">0</b><input type="range" id="pr${side}" min="0" max="100" value="0"></label>
     <div class="ph"><small id="pr${side}h"></small><button class="auto" type="button">Auto</button></div></div>`);
@@ -129,9 +153,10 @@ function draw(side) {
   const nU = a.reduce((s,e) => s+e.count, 0), up = a.reduce((s,e) => s+upk(side,e)*e.count, 0), c = a.reduce((s,e) => s+e.u.upkeep*e.count, 0);
   $$(".tot", el).innerHTML = `<b>${nU}</b> unité(s)/${MAX_ARMY}${nU>=MAX_ARMY?' <span style="color:#ff9272">limite atteinte</span>':""} · coût de recrutement <b class="up">${fmt(up)} or</b> · entretien (info) <b>${fmt(c)}</b>`;
   $$(".list", el).querySelectorAll("input").forEach(i => i.onchange = () => { const e = ARMY[side][+i.dataset.i]; e.count = clamp(Math.floor(+i.value) || 1, 1, MAX_ARMY - (countOf(side) - e.count)); draw(side); });
-  renderLordList(side);
+  renderLordList(side); if (ROSTER[side]) ROSTER[side].mark();
   const {f, b} = frontBack(side), h = $(`#pr${side}h`); if (h) h.textContent = `Écran : ${f} unité(s) de ligne pour ${b} de tir/artillerie`;
   $$(".list", el).querySelectorAll(".x").forEach(b => b.onclick = () => { ARMY[side].splice(+b.dataset.i, 1); draw(side); });
+  $$(".list", el).querySelectorAll(".nm").forEach((n, i) => { n.title = "Cliquer pour retirer un exemplaire"; n.style.cursor = "pointer"; n.onclick = () => ROSTER[side].del(ARMY[side][i].u); });   // comme dans le jeu : recliquer sur l'unité de l'armée en retire une
   renderLordList("A"); renderLordList("B");   // les races adverses changent avec l'armée d'en face : les effets conditionnels actifs aussi
   saveArmy();
 }
