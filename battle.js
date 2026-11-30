@@ -136,6 +136,10 @@ document.querySelectorAll(".army").forEach(el => {
     <div class="ph"><small id="pr${side}h"></small><button class="auto" type="button">Auto</button></div></div>`);
   $$(".prot", el).insertAdjacentHTML("beforebegin", `<div class="lordbox"><div class="lbl">Seigneur (effets par défaut)</div><div class="lpick" role="group" aria-label="Seigneur"></div><ul class="lfxl"></ul></div>`);
   $$(".lpick", el).onclick = e => { const b = e.target.closest("button[data-lv]"); if (!b) return; LORD[side].sel = b.dataset.lv; renderLordOptions(side); saveArmy(); };
+  /* Conditions de bataille : n'activent QUE les bonus de stats conditionnels du seigneur et des compétences (« +X en attaque pendant une embuscade »…) ; le simulateur ne modélise pas la situation elle-même (embuscade, siège, terrain, nuit) */
+  $$(".lordbox", el).insertAdjacentHTML("afterend", `<details class="ctxbox"><summary>Conditions de bataille (bonus conditionnels du seigneur)</summary><p class="ctxnote">Ces cases n'activent que les <b>bonus de stats conditionnels du seigneur</b> et de ses compétences ; le simulateur ne modélise pas la situation elle-même (embuscade, siège, terrain, nuit : aucun effet sur le déroulement).</p><div class="ctxg">${CTX_BOX.map(([k, l]) => `<label class="chk"><input type="checkbox" data-c="${k}"> ${l}</label>`).join("")}
+    <label class="lab"><select data-c="terrain">${Object.entries(CTX_TERRAIN).map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select></label></div></details>`);
+  const cb = $$(".ctxbox", el); cb.onchange = e => { const k = e.target.dataset.c; if (!k) return; CTX[side][k] = e.target.type === "checkbox" ? e.target.checked : e.target.value; renderLordList("A"); renderLordList("B"); saveArmy(); };
   fs.addEventListener("change", () => renderLordOptions(side)); renderLordOptions(side);
   $$(`#pr${side}`, el).oninput = e => { BON[side].prot = +e.target.value; $(`#pr${side}v`).textContent = e.target.value; };
   $$(".auto", el).onclick = () => { const {f, b} = frontBack(side), v = b ? Math.round(80 * Math.min(1, f / b)) : 0;
@@ -165,7 +169,8 @@ function draw(side) {
     const el = document.querySelector(`.army[data-side=${side}]`), fs = el.querySelector(".fac");
     if (x.f && (x.f === ALL || D.factions[x.f])) { fs.value = x.f; fs.dispatchEvent(new Event("change")); }
     ARMY[side] = (x.u || []).map(([id, c]) => UNIT[id] ? {u: UNIT[id], count: Math.max(1, +c || 1)} : null).filter(Boolean); capArmy(side);
-    LORD[side].sel = x.lord || "auto"; renderLordOptions(side); draw(side); }
+    LORD[side].sel = x.lord || "auto"; CTX[side] = x.ctx || {}; renderLordOptions(side);
+    el.querySelectorAll(".ctxbox [data-c]").forEach(i => { const v = CTX[side][i.dataset.c]; if (i.type === "checkbox") i.checked = !!v; else i.value = v || ""; }); draw(side); }
   armyReady = true; saveArmy();
   const tab = PREF.get("tab", "tier"), tb = document.querySelector(`#nav [data-tab=${tab}]`); if (tab !== "tier" && tb) tb.click();   // onglet actif mémorisé
 })();

@@ -105,3 +105,4 @@ button,nav button,.cp-go{transition:filter .12s,color .12s,background-color .12s
 @media (prefers-reduced-motion:reduce){.army .rt:hover{transform:none}}
 /* Résultat du combat : la colonne de la grille ne doit pas être élargie par son contenu (tableau, légendes) : pas de défilement horizontal sur téléphone */
 .res{grid-template-columns:minmax(0,1fr)}.res>table{display:block;max-width:100%;overflow-x:auto}
+.ctxnote{margin:6px 0;color:var(--m);font-size:12px;line-height:1.4}.ctxnote b{color:#d9c48f}
