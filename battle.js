@@ -72,8 +72,9 @@ function renderLordOptions(side) { // liste des seigneurs de la race / faction c
   if (!box) return;
   if (!(LORD[side].sel === "auto" || LORD[side].sel === "none" || list.includes(LORD[side].sel))) LORD[side].sel = "auto";
   /* Icônes des seigneurs (comme les unités) : un seigneur par monture est un portrait presque identique, d'où le nom sur chaque icône */
-  const tile = (v, label, u, mark) => `<button type="button" class="rt lt${LORD[side].sel === v ? " on" : ""}" data-lv="${v}" title="${htmlEsc(label)}" aria-label="${htmlEsc(label)}" aria-pressed="${LORD[side].sel === v}">${u ? portrait(u, "tile") : `<span class="lnone">${mark}</span>`}<span class="rcap"><em>${htmlEsc(label)}</em></span></button>`;
+  const tile = (v, label, u, mark) => `<button type="button" class="rt lt${LORD[side].sel === v ? " on" : ""}" data-lv="${v}" data-tip="${htmlEsc(label)}" aria-label="${htmlEsc(label)}" aria-pressed="${LORD[side].sel === v}"><span class="rpic">${u ? portrait(u, "tile") : `<span class="lnone">${mark}</span>`}</span><span class="rcap"><em>${htmlEsc(label)}</em></span></button>`;
   const lu = st => UNIT[FX.lords[st].unit];
+  if (!box.nextElementSibling || !box.nextElementSibling.classList.contains("rinfo")) box.insertAdjacentHTML("afterend", `<div class="rinfo" aria-live="polite"></div>`);
   box.innerHTML = tile("auto", auto ? `Auto : ${lordLabel(auto)}` : "Auto : aucun seigneur de départ connu", auto ? lu(auto) : null, "✦") + tile("none", "Aucun seigneur", null, "∅") + list.map(st => tile(st, lordLabel(st), lu(st), "?")).join("");
   renderLordList(side);
 }
@@ -94,6 +95,13 @@ function renderLordList(side) {
 /* ---------- UI ---------- */
 const $$ = (s, r=document) => r.querySelector(s);
 const ROLE_ORDER = ["lord", "hero", "inf_melee", "inf_ranged", "cav_melee", "cav_ranged", "monster", "beast", "chariot", "artillery"], ROSTER = {};   // ordre des catégories dans la grille ; ROSTER[camp].mark() met à jour les badges d'effectif
+/* Récapitulatif de chaque armée dans la barre ancrée en haut de l'onglet : faction choisie, effectif et coût total (mis à jour par draw) */
+const SUMV = {A: {n: 0, up: 0}, B: {n: 0, up: 0}};
+function updateSum(side, n, up) {
+  SUMV[side] = {n, up}; const el = document.querySelector(`#bstick .bsum[data-side="${side}"]`); if (!el) return;
+  const k = scopeOf(side), name = k === ALL ? "Toutes les factions" : isMulti(k) ? "Sélection de factions" : isRace(k) ? D.cultures[cultOf(k)] + " (race entière)" : D.factions[k] || k;
+  el.innerHTML = `<span class="bs-n">Armée ${side}</span><span class="bs-f">${crest(k === ALL || isMulti(k) ? ALL : isRace(k) ? mainFacOf(cultOf(k)) : k, "xs")}<span>${htmlEsc(name)}</span></span><span class="bs-c"><b>${n}</b> / ${MAX_ARMY} unités · <b>${fmt(up)} or</b></span>`;
+}
 const unitsOf = f => D.units.filter(u => inScope(u, f)).sort((a,b) => a.name.localeCompare(b.name));
 document.querySelectorAll("#nav button").forEach(b => b.onclick = () => {
   PREF.set("tab", b.dataset.tab);
@@ -107,7 +115,7 @@ document.querySelectorAll(".army").forEach(el => {
   /* Sélection des unités : grille d'icônes de TOUTES les unités de la faction (comme l'écran d'armée du jeu), groupées par catégorie. Clic : ajouter un exemplaire ; clic droit, Maj + clic, bouton « − » ou touche
      Suppr : en retirer un ; le badge « ×n » donne l'effectif dans l'armée. Filtres : catégories et recherche par nom. */
   const rost = $$(".roster", el); let rroles = new Set();
-  rost.innerHTML = `<div class="rbar"><input type="search" class="rq" placeholder="Rechercher une unité…" aria-label="Rechercher une unité"><small class="rhint">Clic : ajouter · clic droit, Maj + clic ou « − » : retirer</small></div><div class="rchips"></div><div class="rgrid" role="group" aria-label="Unités disponibles"></div>`;
+  rost.innerHTML = `<div class="rbar"><input type="search" class="rq" placeholder="Rechercher une unité…" aria-label="Rechercher une unité"><small class="rhint">Clic : ajouter · clic droit, Maj + clic ou « − » : retirer</small></div><div class="rchips"></div><div class="rinfo" aria-live="polite">Survolez une icône pour lire son nom complet.</div><div class="rgrid" role="group" aria-label="Unités disponibles"></div>`;
   const rq = $$(".rq", rost), rchips = $$(".rchips", rost), rgrid = $$(".rgrid", rost);
   const tip = u => `${u.name} — ${ROLES[u.role] || u.role} · ${Math.round(u.cost)} or${u.tier > 0 ? ` · tier ${u.tier}` : ""}${u.ror ? " · bataillon de renom" : ""}`;
   const addOne = u => { if (!u || countOf(side) >= MAX_ARMY) return; const e = ARMY[side].find(x => x.u.id === u.id); e ? e.count++ : ARMY[side].push({u, count: 1}); draw(side); };
@@ -121,9 +129,12 @@ document.querySelectorAll(".army").forEach(el => {
     rchips.innerHTML = roleChips(present, rroles, r => r === null ? list.length : cnt[r] || 0);
     const shown = list.filter(u => (!rroles.size || rroles.has(u.role)) && (!q || u.name.toLowerCase().includes(q)));
     rgrid.innerHTML = ROLE_ORDER.map(r => { const us = shown.filter(u => u.role === r).sort((a, b) => a.cost - b.cost || a.name.localeCompare(b.name)); if (!us.length) return "";
-      return `<div class="rh">${ROLES[r]} <small>${us.length}</small></div>` + us.map(u => `<button type="button" class="rt${u.ror ? " ror" : ""}" data-ru="${u.id}" title="${htmlEsc(tip(u))}" aria-label="${htmlEsc(tip(u))}" aria-pressed="false">${portrait(u, "tile")}<span class="rcap"><em>${htmlEsc(u.name)}</em><i>${Math.round(u.cost)}</i></span><b class="rn"></b><span class="rm" title="Retirer un exemplaire">−</span></button>`).join(""); }).join("")
+      return `<div class="rh">${ROLES[r]} <small>${us.length}</small></div>` + us.map(u => `<button type="button" class="rt${u.ror ? " ror" : ""}" data-ru="${u.id}" data-tip="${htmlEsc(tip(u))}" aria-label="${htmlEsc(tip(u))}" aria-pressed="false"><span class="rpic">${portrait(u, "tile")}</span><span class="rcap"><em>${htmlEsc(u.name)}</em><i>${Math.round(u.cost)}</i></span><b class="rn"></b><span class="rm" title="Retirer un exemplaire">−</span></button>`).join(""); }).join("")
       || `<p class="rnone">Aucune unité ne correspond.</p>`;
     mark(); };
+  /* Nom complet au survol (ou au focus) dans une ligne fixe au-dessus de la grille : plus d'infobulle du navigateur par-dessus l'icône */
+  const info = $$(".rinfo", rost), showTip = e => { const t = e.target.closest && e.target.closest(".rt"); if (t && t.dataset.tip) info.textContent = t.dataset.tip; };
+  rgrid.addEventListener("mouseover", showTip); rgrid.addEventListener("focusin", showTip);
   rgrid.onclick = e => { const t = e.target.closest(".rt"); if (!t) return; const u = UNIT[t.dataset.ru]; (e.target.closest(".rm") || e.shiftKey) ? delOne(u) : addOne(u); };
   rgrid.oncontextmenu = e => { const t = e.target.closest(".rt"); if (!t) return; e.preventDefault(); delOne(UNIT[t.dataset.ru]); };
   rgrid.onkeydown = e => { const t = e.target.closest && e.target.closest(".rt"); if (t && (e.key === "Delete" || e.key === "Backspace" || e.key === "-")) { e.preventDefault(); delOne(UNIT[t.dataset.ru]); } };
@@ -135,12 +146,13 @@ document.querySelectorAll(".army").forEach(el => {
   $$("details", el).insertAdjacentHTML("beforebegin", `<div class="prot"><label class="sl"><span title="Part des coups de mêlée adverses détournés de vos tireurs/artillerie vers votre ligne de front, tant qu'elle tient">Protection de l'arrière (%)</span><b id="pr${side}v">0</b><input type="range" id="pr${side}" min="0" max="100" value="0"></label>
     <div class="ph"><small id="pr${side}h"></small><button class="auto" type="button">Auto</button></div></div>`);
   $$(".prot", el).insertAdjacentHTML("beforebegin", `<div class="lordbox"><div class="lbl">Seigneur (effets par défaut)</div><div class="lpick" role="group" aria-label="Seigneur"></div><ul class="lfxl"></ul></div>`);
+  $$(".lpick", el).addEventListener("mouseover", e => { const t = e.target.closest(".rt"), box = $$(".lpick", el).nextElementSibling; if (t && box && box.classList.contains("rinfo")) box.textContent = t.dataset.tip; });
   $$(".lpick", el).onclick = e => { const b = e.target.closest("button[data-lv]"); if (!b) return; LORD[side].sel = b.dataset.lv; renderLordOptions(side); saveArmy(); };
   /* Conditions de bataille : n'activent QUE les bonus de stats conditionnels du seigneur et des compétences (« +X en attaque pendant une embuscade »…) ; le simulateur ne modélise pas la situation elle-même (embuscade, siège, terrain, nuit) */
   $$(".lordbox", el).insertAdjacentHTML("afterend", `<details class="ctxbox"><summary>Conditions de bataille (bonus conditionnels du seigneur)</summary><p class="ctxnote">Ces cases n'activent que les <b>bonus de stats conditionnels du seigneur</b> et de ses compétences ; le simulateur ne modélise pas la situation elle-même (embuscade, siège, terrain, nuit : aucun effet sur le déroulement).</p><div class="ctxg">${CTX_BOX.map(([k, l]) => `<label class="chk"><input type="checkbox" data-c="${k}"> ${l}</label>`).join("")}
     <label class="lab"><select data-c="terrain">${Object.entries(CTX_TERRAIN).map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select></label></div></details>`);
   const cb = $$(".ctxbox", el); cb.onchange = e => { const k = e.target.dataset.c; if (!k) return; CTX[side][k] = e.target.type === "checkbox" ? e.target.checked : e.target.value; renderLordList("A"); renderLordList("B"); saveArmy(); };
-  fs.addEventListener("change", () => renderLordOptions(side)); renderLordOptions(side);
+  fs.addEventListener("change", () => { renderLordOptions(side); updateSum(side, SUMV[side].n, SUMV[side].up); }); renderLordOptions(side);
   $$(`#pr${side}`, el).oninput = e => { BON[side].prot = +e.target.value; $(`#pr${side}v`).textContent = e.target.value; };
   $$(".auto", el).onclick = () => { const {f, b} = frontBack(side), v = b ? Math.round(80 * Math.min(1, f / b)) : 0;
     BON[side].prot = v; $(`#pr${side}`).value = v; $(`#pr${side}v`).textContent = v; };
@@ -157,6 +169,7 @@ function draw(side) {
   const nU = a.reduce((s,e) => s+e.count, 0), up = a.reduce((s,e) => s+upk(side,e)*e.count, 0), c = a.reduce((s,e) => s+e.u.upkeep*e.count, 0);
   $$(".tot", el).innerHTML = `<b>${nU}</b> unité(s)/${MAX_ARMY}${nU>=MAX_ARMY?' <span style="color:#ff9272">limite atteinte</span>':""} · coût de recrutement <b class="up">${fmt(up)} or</b> · entretien (info) <b>${fmt(c)}</b>`;
   $$(".list", el).querySelectorAll("input").forEach(i => i.onchange = () => { const e = ARMY[side][+i.dataset.i]; e.count = clamp(Math.floor(+i.value) || 1, 1, MAX_ARMY - (countOf(side) - e.count)); draw(side); });
+  updateSum(side, nU, up);
   renderLordList(side); if (ROSTER[side]) ROSTER[side].mark();
   const {f, b} = frontBack(side), h = $(`#pr${side}h`); if (h) h.textContent = `Écran : ${f} unité(s) de ligne pour ${b} de tir/artillerie`;
   $$(".list", el).querySelectorAll(".x").forEach(b => b.onclick = () => { ARMY[side].splice(+b.dataset.i, 1); draw(side); });
@@ -232,3 +245,15 @@ function battleChart(r) {
   };
   return {html, init};
 }
+/* Barre ANCRÉE en haut de l'onglet : faction, effectif et coût de chaque armée, et toute la barre de simulation (distance, précision, stratégies, ▶ Simuler) : on règle et on lance sans remonter.
+   Sur un écran étroit, seule une barre compacte (récapitulatifs + ▶ Simuler) reste ancrée ; les réglages restent sous les armées. */
+(() => {
+  const tab = document.getElementById("tab-battle"), params = document.getElementById("bparams"), result = document.getElementById("result"), bar = document.createElement("div");
+  bar.id = "bstick"; bar.innerHTML = `<div class="bsum" data-side="A"></div><div class="bmid"><button type="button" class="bsim" title="Lancer la simulation">▶ Simuler</button></div><div class="bsum" data-side="B"></div>`;
+  tab.insertBefore(bar, document.getElementById("armies"));
+  bar.querySelector(".bsim").onclick = () => document.getElementById("sim").click();
+  const mid = bar.querySelector(".bmid"), mq = matchMedia("(min-width: 1280px)");
+  const place = () => { if (mq.matches) mid.appendChild(params); else tab.insertBefore(params, result); };
+  mq.addEventListener("change", place); place();
+  updateSum("A", SUMV.A.n, SUMV.A.up); updateSum("B", SUMV.B.n, SUMV.B.up);
+})();

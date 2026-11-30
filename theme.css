@@ -106,3 +106,22 @@ button,nav button,.cp-go{transition:filter .12s,color .12s,background-color .12s
 /* Résultat du combat : la colonne de la grille ne doit pas être élargie par son contenu (tableau, légendes) : pas de défilement horizontal sur téléphone */
 .res{grid-template-columns:minmax(0,1fr)}.res>table{display:block;max-width:100%;overflow-x:auto}
 .ctxnote{margin:6px 0;color:var(--m);font-size:12px;line-height:1.4}.ctxnote b{color:#d9c48f}
+/* Tuiles : image en haut, légende lisible SOUS l'image (fond plein, nom sur 3 lignes, coût) ; plus de texte par-dessus l'icône ni d'infobulle du navigateur (le nom complet s'affiche dans la ligne « rinfo ») */
+.army .rt{flex:0 0 66px;width:66px;aspect-ratio:auto;display:flex;flex-direction:column}
+.army .rt .rpic{position:relative;flex:none;height:56px;overflow:hidden}
+.army .rt .rpic .pt{position:absolute;inset:0}.army .rt .rpic .lnone{inset:0}
+.army .rt .rcap{position:static;display:grid;align-content:start;gap:1px;min-height:42px;padding:3px;background:#0b0907;border-top:1px solid #c9a45a40}
+.army .rt .rcap em{-webkit-line-clamp:3;font:600 10px/1.12 var(--sans);color:#f6ecd4;text-shadow:none}
+.army .rt .rcap i{font:700 11px var(--sans);color:var(--gold2)}
+.rinfo{min-height:1.5em;padding:1px 3px;font-size:12px;color:#e9dcc0}
+@media (max-width:560px){.army .rt{flex-basis:62px;width:62px}}
+/* Barre ancrée en haut de l'onglet Combat : récapitulatif des deux armées + barre de simulation */
+#bstick{position:sticky;top:0;z-index:30;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:center;margin:0 0 10px;padding:7px 12px;border:1px solid var(--gold3);border-radius:3px;background:linear-gradient(#1a130d,#100c08);box-shadow:0 6px 16px #000d}
+.bsum{display:flex;flex-direction:column;gap:2px;min-width:0}.bsum[data-side=B]{align-items:flex-end;text-align:right}
+.bsum .bs-n{font:700 11px var(--serif);letter-spacing:.14em;text-transform:uppercase}.bsum[data-side=A] .bs-n{color:#6aa9ff}.bsum[data-side=B] .bs-n{color:#ff8a6a}
+.bsum .bs-f{display:flex;align-items:center;gap:6px;min-width:0;max-width:100%;font:700 14px var(--serif);color:var(--gold2)}.bsum .bs-f>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bsum .crest{flex:none}
+.bsum .bs-c{font-size:13px;color:var(--m)}.bsum .bs-c b{color:var(--t)}
+#bstick #bparams{display:flex;flex-wrap:wrap;gap:6px 12px;justify-content:center;align-items:center;margin:0;padding:0;border:0;border-image:none;background:none;box-shadow:none}
+#bstick #bparams label{margin:0;font-size:12px}#bstick #bparams input,#bstick #bparams select{margin:0;padding:3px 6px;font-size:13px}#bstick #bparams input[type=number]{width:72px}
+.bmid .bsim{display:none}
+@media (max-width:1279px){#bstick{grid-template-columns:1fr 1fr;padding:6px 8px}.bmid{grid-column:1/-1;order:3}.bmid .bsim{display:block;width:100%;margin:0}.bsum .bs-f{font-size:12px}}
