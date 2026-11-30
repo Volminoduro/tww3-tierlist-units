@@ -14,7 +14,7 @@ const CampDuels = (() => {
   const statKey = s => [s.ma, s.md, s.armour, s.ld, s.charge, s.speed, s.hp, JSON.stringify(s.melee), JSON.stringify(s.ranged), s.vig || 0, !!s.pvx].join("|");
   /* Empreinte d'une unité dans le calcul en cours ; base = celle qu'elle a dans le précalcul (stats d'origine u._b, sans effet conditionnel) */
   const unitKey = (prof, u) => statKey(u) + "#" + ((u.factions || []).includes(prof.fac) || u.id === prof.lord ? condKey(prof, u) : "");
-  const baseKey = u => { const b = u._b; return b ? statKey({ma: b.ma, md: b.md, armour: b.armour, ld: b.ld, charge: b.charge, speed: b.speed, hp: b.hp, melee: b.m, ranged: b.r, vig: 0, pvx: false}) + "#" : ""; };
+  const baseKey = u => { const b = u._bb || u._b; return b ? statKey({ma: b.ma, md: b.md, armour: b.armour, ld: b.ld, charge: b.charge, speed: b.speed, hp: b.hp, melee: b.m, ranged: b.r, vig: 0, pvx: false}) + "#" : ""; };
   /* Cache persistant (IndexedDB) : les duels recalculés survivent au rafraîchissement. Clé = signature des réglages + mode + version du site
      (hachages ?v= de tous les scripts, dont les données) : une mise à jour du site ou des données invalide tout. 12 résultats au plus. */
   const IDB = (() => { let dbp = null;

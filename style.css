@@ -568,3 +568,5 @@ aside details.adv[open]>summary{border-bottom:1px solid var(--gold3)}aside detai
 
 .adjw{color:#e0a43a;cursor:help}
 #detail .adjn{margin-top:6px}
+
+#detail .lmtag{display:inline-block;margin:2px 0 0 4px;padding:0 6px;font-size:10px;border:1px solid var(--gold3);color:var(--gold2);background:#2c2209;border-radius:2px}

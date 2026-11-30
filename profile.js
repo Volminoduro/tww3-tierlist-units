@@ -32,9 +32,16 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
       addEffect(m, x, u); }
     return m;
   }
+  /* Seigneurs et héros au NIVEAU PvP (6, bataille personnalisée / multijoueur : 5 points de compétence dépensés automatiquement, lordmax.js) : stats de base de la tier list, des fiches et des duels précalculés.
+     Un personnage réglé à part (seigneur d'une faction affichée, héros réglé, mode Max) reçoit à la place ses compétences selon ce réglage (pas de cumul). u._bb = stats de départ des duels (campduels.js). */
+  const PVP_LV = 6;
+  function baseline(u, skip) {
+    if (u.lmax && !skip) LordMax.apply(u);
+    u._bb = {ma: u.ma, md: u.md, armour: u.armour, ld: u.ld, charge: u.charge, speed: u.speed, hp: u.hp, m: {...u.melee}, r: u.ranged ? {...u.ranged} : null};
+  }
   function restore(u) {
     const b = u._b; u.ma = b.ma; u.md = b.md; u.armour = b.armour; u.ld = b.ld; u.charge = b.charge; u.speed = b.speed; u.hp = b.hp;
-    u.melee = {...b.m}; u.ranged = b.r ? {...b.r} : null; u._pm = false; u.vig = 0; u.pvx = false;
+    u.melee = {...b.m}; u.ranged = b.r ? {...b.r} : null; u._pm = false; u._lm = false; u.vig = 0; u.pvx = false;
   }
   function modify(u, m) {
     const p = v => 1 + (v || 0) / 100;
@@ -210,8 +217,8 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
      HEROST[sous-type] = {lv, al}, PREF « heroes » : compétences d'un héros, qui ne modifient QUE ses propres stats (toutes ses variantes d'unité).
      Le seigneur d'une faction s'applique quand la tier list / « Unités par faction » affiche cette faction (comme ses technologies). */
   const HEROES = SK.heroes || {}, LORDST = {}, HEROST = {};
-  const lState = f => (LORDST[f] ??= {st: "auto", lv: 1, m: "auto", al: {}});
-  const hState = st => (HEROST[st] ??= {lv: 1, al: {}});
+  const lState = f => (LORDST[f] ??= {st: "auto", lv: PVP_LV, m: "auto", al: {}});
+  const hState = st => (HEROST[st] ??= {lv: PVP_LV, al: {}});
   const saveLords = () => { PREF.set("lords", LORDST); PREF.set("heroes", HEROST); };
   const lordOf = f => { const s = lState(f).st; return s === "none" ? null : s === "auto" ? autoLord(f) : (FX.lords[s] ? s : autoLord(f)); };
   /* Niveaux par nœud : répartition automatique, ou réglage à la main revalidé (prérequis, exclusivités, points disponibles) */
@@ -277,6 +284,7 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
     for (const u of D.units) {
       restore(u);
       const cands = (u.factions || []).filter(f => sel.has(f)); let best = null, bv = 0;
+      baseline(u, cands.length && (heroOfUnit[u.id] || lordByBase[baseId(u.id)]));
       if (!cands.length) continue;                                                // hors des factions affichées : stats d'origine
       for (const f of cands) { const e = facEff(f); if (!e.length) continue; const m = modsFor(u, null, e), v = Object.keys(m).reduce((a, k) => a + (W[k] || 0) * m[k], 0); if (v > bv) { bv = v; best = m; } }
       const m = best ? {...best} : {}, st = heroOfUnit[u.id] || lordByBase[baseId(u.id)];
@@ -297,7 +305,7 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
     PROFILE.n = 0; TECHVIEW.facs = vf; TECHVIEW.n = 0;
     const heroOn = Object.keys(HEROST).filter(st => HEROES[st] && heroEffs(st).length), hEff = new Map(heroOn.map(st => [st, heroEffs(st).filter(e => !e.cond)]));
     for (const u of D.units) {
-      restore(u);
+      restore(u); baseline(u, vf.some(x => lords.get(x) && lords.get(x).unit === u.id) || hEff.has(heroOfUnit[u.id]));
       // une unité prend le seigneur et les technologies de la 1re faction affichée qui la contient (ou dont elle est le seigneur)
       const f = vf.find(x => inFac(u, x) || (lords.get(x) && u.id === lords.get(x).unit)), lord = f ? lords.get(f) : null;
       let eff = f ? lEff.get(f).concat(tEff.get(f)).filter(e => !e.cond) : [];
@@ -312,7 +320,7 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
     /* Recalcul des duels seulement si l'utilisateur a RÉGLÉ quelque chose pour une faction affichée (seigneur choisi, niveau > 1, compétences à la main,
        technologies à effets) ou pour un de ses héros : le seigneur de départ au niveau 1 (traits de départ) s'applique aux stats, mais ne relance pas 40 s de duels
        à chaque changement de faction ; les duels restent alors ceux du précalcul (sans seigneur). */
-    PROFILE.custom = heroOn.some(st => HEROES[st].units.some(id => UN[id] && vf.some(f => inFac(UN[id], f)))) || vf.some(f => { const s = LORDST[f]; return (s && (s.st !== "auto" || s.lv > 1 || s.m === "custom")) || techSelected(f).some(n => n.e.length); });
+    PROFILE.custom = heroOn.some(st => HEROES[st].units.some(id => UN[id] && vf.some(f => inFac(UN[id], f)))) || vf.some(f => { const s = LORDST[f]; return (s && (s.st !== "auto" || s.lv !== PVP_LV || s.m === "custom")) || techSelected(f).some(n => n.e.length); });
     PROFILE.viewSig = vf.map(f => f + ":" + (lordOf(f) || "-") + ":" + lordLv(f).join("") + ":" + techSelected(f).filter(n => n.e.length).map(n => n.id).join(",")).join(";") + "|" + heroOn.map(st => st + ":" + heroLv(st).join("")).join(";");
   }
   const save = () => PREF.set("profile", {sv: PROFILE.sv});
@@ -320,7 +328,7 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
 
     { const s = PREF.get("profile", null), t = PREF.get("techs", null), l = PREF.get("lords", null), h = PREF.get("heroes", null);
     if (t && typeof t === "object") for (const [f, v] of Object.entries(t)) if (D.facInfo[f] && v && typeof v.m === "string") TECHST[f] = {m: v.m, tier: Math.max(1, +v.tier || 3), sel: Array.isArray(v.sel) ? v.sel : []};
-    const clampLv = v => Math.min(50, Math.max(1, Math.round(+v) || 1));
+    const clampLv = v => Math.min(50, Math.max(1, Math.round(+v) || PVP_LV));
     if (l && typeof l === "object") for (const [f, v] of Object.entries(l)) if (D.facInfo[f] && v) LORDST[f] = {st: typeof v.st === "string" ? v.st : "auto", lv: clampLv(v.lv), m: v.m === "custom" ? "custom" : "auto", al: v.al && typeof v.al === "object" ? v.al : {}};
     if (h && typeof h === "object") for (const [st, v] of Object.entries(h)) if (HEROES[st] && v) HEROST[st] = {lv: clampLv(v.lv), al: v.al && typeof v.al === "object" ? v.al : {}};
     if (s && s.sv && s.sv.lords) PROFILE.sv = s.sv;

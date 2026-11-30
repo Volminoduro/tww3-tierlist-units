@@ -28,6 +28,7 @@ if "--loc-fr" in sys.argv:
                 for k_, t_ in C.read_loc_binary(path): loc_fr[k_] = t_
     print("localisation française :", len(loc_fr), "entrées")
 eff = build_effects(T, D["units"], loc, D["facInfo"], loc_fr)
+lmax = eff.pop("lmax")
 skills = {"sets": eff.pop("skillSets"), "lords": eff.pop("skills"), "techs": eff.pop("techs"), "heroes": eff.pop("heroes")}   # « lords » : arbres de compétences (seigneurs ET héros) ; « heroes » : unités de chaque héros
 # Technologies mutuellement exclusives : déclarées dans le script de campagne (pas dans la base) ; rechercher l'une verrouille les autres
 # du même groupe (script/campaign/wh3_campaign_mutually_exclusive_techs.lua). Groupes de clés de technologies, lus par profile.js.
@@ -49,10 +50,12 @@ sp = os.path.join(root, "data", "units.js"); tx = open(sp, encoding="utf-8").rea
 DJ = json.loads(tx[len(pre):].rstrip().rstrip(";"))
 for L_ in (J["units"], DJ["units"]):
     for u in L_:
-        u.pop("uniq", None)
+        u.pop("uniq", None); u.pop("lmax", None)
         if base_(u["id"]) in uq: u["uniq"] = True
+        if u["id"] in lmax: u["lmax"] = lmax[u["id"]]
 open(jp, "w", encoding="utf-8").write(json.dumps(J, ensure_ascii=False, indent=1))
 open(sp, "w", encoding="utf-8").write(pre + json.dumps(DJ, ensure_ascii=False) + tail + ("\n" if tx.endswith("\n") else ""))
+print("niveau PvP : stats ajoutées à", len(lmax), "unités de seigneurs et héros")
 print("héros légendaires (uniques) :", sum(1 for u in J["units"] if u.get("uniq")), "unités")
 print("technologies :", len(skills["techs"]), "arbres,", sum(len(v["n"]) for v in skills["techs"].values()), "nœuds dont", sum(1 for v in skills["techs"].values() for x in v["n"] if x["e"]), "avec effets de stats")
 print("skills.js :", len(skills["lords"]), "seigneurs avec arbre,", sum(len(v) for v in skills["lords"].values()), "compétences,", len(skills["sets"]), "listes d'unités")
