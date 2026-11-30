@@ -281,7 +281,7 @@ function render(){
   $("#table").innerHTML=`<table><tr>${cols.map(c=>`<th data-k="${c[0]}"${c[5]?` title="${c[5]}"`:""}>${c[3]?si(c[3]):""}<span>${c[0]}</span></th>`).join("")}</tr>${us.slice(0,ROW_FIRST).map(trow).join("")}</table><p style="padding:8px;color:var(--m);font-size:12px">Barres : valeur ÷ P95 de la colonne parmi les unités affichées (100 % = les plus fortes), une couleur par colonne. Cliquer un en-tête trie ; cliquer dans le vide ferme la fiche.</p>`;
   progressRows($("#table"),us,trow,true);
  }
- window._us=us; syncDetail(us); saveUI();
+ window._us=us; syncDetail(us); saveUI(); document.dispatchEvent(new Event("tierchange"));   // l'onglet Combat met à jour les pastilles de tier de ses icônes
 }
 /* La fiche d'unité suit la liste : elle se met à jour si l'unité reste affichée, et se ferme si un filtre la fait disparaître. */
 function syncDetail(us){
