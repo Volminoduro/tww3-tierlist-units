@@ -156,6 +156,16 @@ Chantiers décidés, pas encore commencés. Les notes ci-dessous viennent de l'e
 
 **Dépend de** : point 5 (bracing et attributs déjà en place), flancs et dos (non modélisés : `devastating_flanker_charge_multiplier` 2,0, `melee_defence_direction_penalty_coefficient_flank` 0,6 / `_rear` 0,3).
 
+## 7. Précision des projectiles et zones d'impact (à faire dans le modèle)
+
+**Aujourd'hui** : la précision des tirs est UN réglage du site (« Précision des tirs », 40 % par défaut, `opts.acc` dans `sim.js`), la même pour tous les tireurs et toutes les distances ; ce n'est pas une valeur du jeu. L'artillerie touche comme n'importe quel tireur : ni dispersion, ni zone d'impact (rayon d'explosion), ni tir qui manque sa cible.
+
+**À faire** :
+- **Précision par projectile** : le champ `accuracy` des unités existe dans les données (`u.acc` : 10 pour 94 % des unités, 33 pour des archers elfes et quelques machines, 15 ou 20 pour d'autres, 200 pour le Luminark) mais n'est pas utilisé. Un essai proportionnel (33 → 100 % de tirs qui touchent) a été abandonné : il faisait bouger de plus de 40 points le taux de victoire de machines comme les Great Cannons, sans formule du jeu pour le justifier. Il faut la VRAIE règle : d'après un résumé de recherche web non vérifié à la source ([Tutorial: Missiles and You](https://tw-modding.com/wiki/Tutorial:Missiles_and_You), page inaccessible au moment de la recherche), la précision d'un projectile serait la somme de `projectiles.marksmanship_bonus` et de `land_units.accuracy` ; il manque comment elle devient une dispersion ou un taux de touche (et le rôle de la distance, de l'expérience, des capacités passives `stat_accuracy`, déjà lues dans `sim.js`).
+- **Zones d'impact (artillerie)** : rayon de l'explosion (`explosion_*` de la table des projectiles), nombre de modèles touchés selon la densité de la cible (front, rangs, `rw` / `rd` / `per` déjà dans les données), dégâts selon la distance au centre, tirs qui manquent (dispersion à longue portée), tirs en cloche contre tirs directs (ligne de vue). Interaction avec le front de combat (`FRONT_K`) et les grands modèles.
+- **Données à extraire** (dump du jeu requis, non disponible dans ce dépôt) : tables `projectiles` (marksmanship_bonus, spread, rayon d'explosion, dégâts de zone), `missile_weapons`, `land_units.accuracy`, `battle_entities` ; puis colonnes dans `tools/convert_rpfm.py` et `data/units.js`.
+- **Après** : recalibrer `opts.acc` (ou le supprimer), régénérer les duels (`node tools/build_duels.js`), re-vérifier `tools/simbench.js` et mettre à jour la note du README sur la précision.
+
 ## Autres pistes déjà évoquées
 
 - **Duels recalculés** : seulement quand une faction affichée a des réglages (seigneur choisi, niveau > 1, compétences à la main, technologies, héros réglés) ; le seigneur de départ au niveau 1 s'applique aux stats mais pas aux duels (précalculés sans seigneur). Recalcul **incrémental** : on part du dernier calcul (en mémoire, par mode) et seules les paires d'une unité dont les stats ou les effets conditionnels ont changé sont rejouées (ex. une technologie qui touche 2 unités : 4 653 duels en 3 s au lieu de 313 699 en 38 s). Après un rafraîchissement, le premier calcul repart du précalcul.
