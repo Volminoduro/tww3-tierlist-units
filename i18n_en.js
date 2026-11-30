@@ -378,6 +378,7 @@ Object.assign(I18N.dict, {
   "Choisis une faction (pas une race entière) pour régler son seigneur, ses héros et ses technologies.": "Pick a faction (not a whole race) to set its lord, heroes and technologies.",
   "Importer une autre sauvegarde…": "Import another save…", "Importer ma sauvegarde (.save)…": "Import my save (.save)…", "Copier le dossier des sauvegardes": "Copy the saves folder",
   "Seigneurs de la sauvegarde": "Lords in the save", "Aucun seigneur reconnu.": "No known lord.",
+  "Max : niveau 50 et toutes les technologies": "Max: level 50 and all technologies",
   "Choisis une faction (pas une race entière) pour régler ses technologies.": "Pick a faction (not a whole race) to set its technologies.",
   "{} : aucune recherchée.": "{}: none researched.",
   "# factions affichées, chacune avec ses technologies.": "# factions shown, each with its own technologies.",

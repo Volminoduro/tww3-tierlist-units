@@ -563,3 +563,5 @@ aside details.adv[open]>summary{border-bottom:1px solid var(--gold3)}aside detai
 #techdlg .tt-n.rival{filter:grayscale(1) brightness(.6)}#techdlg .tt-n.rival .tt-nm{text-decoration:line-through;text-decoration-thickness:2px;text-decoration-color:#e0503e}
 #techdlg .tt-n.rival::after,#skilldlg .sk-n.rival::after{content:"";position:absolute;inset:6px 4px;pointer-events:none;background:linear-gradient(to top right,transparent calc(50% - 1.5px),#e0503e calc(50% - 1.5px),#e0503e calc(50% + 1.5px),transparent calc(50% + 1.5px));filter:drop-shadow(0 0 3px #000)}
 #skilldlg .sk-n.rival{filter:grayscale(1) brightness(.65)}#skilldlg .sk-n.rival b{text-decoration:line-through;text-decoration-thickness:2px;text-decoration-color:#e0503e}
+
+.techbox .maxsw{display:flex;align-items:center;gap:6px;margin:4px 0 6px;font-size:12px}
