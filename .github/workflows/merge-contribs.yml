@@ -1,0 +1,32 @@
+name: Fusionner les contributions de compositions
+
+# Se déclenche quand un fichier contrib/*.json arrive sur main (pull request acceptée) : les armées sont validées, rejouées contre le pool commun
+# (notes recalculées ici, jamais reprises de la contribution), l'état et le résultat sont mis à jour, puis le fichier de contribution est supprimé.
+on:
+  push:
+    branches: [main]
+    paths: ['contrib/*.json']
+
+permissions:
+  contents: write
+
+jobs:
+  fusion:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Fusionner (import, calibrage, ajustement global)
+        run: node tools/build_comps.js --import contrib --steps 0 --seed ${{ github.run_number }}
+      - name: Valider et pousser
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm -q --ignore-unmatch contrib/*.json
+          git add data/comps_state.json data/comps_pool.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Compositions : contributions fusionnées"
+            git push
+          fi
