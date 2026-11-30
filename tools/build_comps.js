@@ -6,9 +6,12 @@
    (le panel contient les meilleures armées des `--history` derniers tours, pas seulement du dernier).
    Quantités : par paliers (QL) plutôt qu'au pas de 1 (18 ou 19 zombies, c'est la même armée) ; aucun plafond par unité autre que 20 unités et le budget (un bataillon de renom : 1 exemplaire).
    Pas de seigneur ni de héros dans cette première version. Départ (tour 0) : armées tirées au hasard pondéré par le taux de victoire en duel (data/duels.js), sans parts par catégorie.
-   Sortie (JSON) : pour chaque race, les meilleures compositions finales (stratégie automatique des deux camps), les marges contre chaque race du panel (la matrice « contre X »), et les
+   Recherche PAR FACTION : une armée ne vient que d'une faction (les unités d'une race entière mélangeraient des unités propres à une seule faction). Les factions dont la liste d'unités est strictement
+   identique forment une CLASSE (64 classes pour 359 factions) ; une recherche par classe. Panel adverse (--panel) : « race » (défaut) = pour chaque race, l'armée de sa meilleure classe du tour ;
+   « class » = l'armée de chaque classe (une armée par faction adverse, ≈ 2,5 fois plus lourd).
+   Sortie (JSON) : pour chaque classe, les meilleures compositions finales (stratégie automatique des deux camps), les marges contre chaque race du panel (la matrice « contre X »), et les
    GRANDES LIGNES (présence et nombre moyen de chaque unité, part du coût par rôle, avec dispersion) sur les meilleures compositions.
-   Usage : node tools/build_comps.js [--budget 10000] [--rounds 3] [--history 2] [--races a,b] [--pop 20] [--gens 25] [--top 12] [--seed 1] [--out data/comps_samples.json] [--threads N] */
+   Usage : node tools/build_comps.js [--budget 10000] [--rounds 3] [--history 2] [--panel race|class] [--only faction_ou_race,…] [--pop 20] [--gens 25] [--top 12] [--seed 1] [--out data/comps_samples.json] [--threads N] */
 const fs = require("fs"), path = require("path"), os = require("os");
 const {Worker, isMainThread, parentPort, workerData} = require("worker_threads");
 const Sim = require("../sim.js");
@@ -25,6 +28,13 @@ const D = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "data", "units.j
     u.factions = [...s]; u.races = new Set(u.factions.map(f => D.facInfo[f].culture)); } })();
 const UL = D.units.filter(u => u.role !== "lord" && u.role !== "hero" && u.cost > 0 && u.men > 0 && u.hp > 0);   // unités de l'armée (indices stables)
 const RACES = D.cultureOrder.filter(c => UL.some(u => u.races.has(c)));
+const NF = (() => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, "..", "data", "names_fr.js"), "utf8").replace(/^window\.TWW3_NAMES_FR=/, "").replace(/;\s*$/, "")); } catch (e) { return {}; } })();
+const unitName = u => (NF.units && NF.units[u.id]) || u.name, facName = f => (NF.factions && NF.factions[f]) || D.factions[f] || f;
+/* Classes de rosters : factions dont la liste d'unités (hors seigneurs et héros) est strictement la même ; au moins 8 unités */
+const CLASSES = (() => { const by = new Map();
+  for (const f of Object.keys(D.facInfo)) { const r = UL.map((u, i) => u.factions.includes(f) ? i : -1).filter(i => i >= 0); if (r.length < 8) continue; const k = r.join(","); if (!by.has(k)) by.set(k, {roster: r, factions: []}); by.get(k).factions.push(f); }
+  return [...by.values()].map(c => { c.factions.sort((a, b) => D.facInfo[a].sort - D.facInfo[b].sort); c.main = c.factions[0]; c.race = D.facInfo[c.main].culture; c.key = c.main; c.label = facName(c.main) + (c.factions.length > 1 ? ` (+${c.factions.length - 1})` : ""); return c; })
+    .sort((a, b) => RACES.indexOf(a.race) - RACES.indexOf(b.race) || D.facInfo[a.main].sort - D.facInfo[b.main].sort); })();
 const prot = (A) => { let f = 0, b = 0; for (const e of A) (Sim.isBack(e.u) ? (b += e.count) : (f += e.count)); return b ? Math.round(80 * Math.min(1, f / b)) : 0; };   // protection « Auto » de l'onglet Combat
 const bon = p => ({arm: 0, dmg: 0, hp: 0, mor: 0, up: 0, prot: p});
 const army = c => c.map(([i, n]) => ({u: UL[i], count: n}));
@@ -91,8 +101,8 @@ const WR = (() => { const t = fs.readFileSync(path.join(__dirname, "..", "data",
   return id => (o.modes.cost[id] && o.modes.cost[id].wr) || 0.2; })();
 
 /* ---------- Recherche évolutionnaire pour une race contre un panel (déjà envoyé aux workers) ---------- */
-async function search(race, rnd) {
-  const cand = UL.map((u, i) => i).filter(i => UL[i].races.has(race)), wr = i => WR(UL[i].id), seen = new Map();
+async function search(cls, rnd) {
+  const cand = cls.roster, wr = i => WR(UL[i].id), seen = new Map();
   const score = async cs => { const todo = [], ks = new Set();
     for (const c of cs) { const k = ckey(c); if (!seen.has(k) && !ks.has(k)) { ks.add(k); todo.push(c); } }
     const res = await evalAll(todo, false);
@@ -133,33 +143,35 @@ function outline(top) {
     for (const r of new Set([...Object.keys(byRole), ...Object.keys(roleShare)])) (roleShare[r] ??= []).push(byRole[r] || 0); }
   const stat = a => { const s = a.slice().sort((x, y) => x - y), n = s.length; return {moy: +(a.reduce((x, y) => x + y, 0) / n).toFixed(3), min: +s[0].toFixed(3), max: +s[n - 1].toFixed(3)}; };
   return {
-    unites: [...pres].map(([i, p]) => ({id: UL[i].id, nom: UL[i].name, role: UL[i].role, presence: +(p.k / top.length).toFixed(2), nbMoyen: +(p.n / p.k).toFixed(1), nbMin: p.min, nbMax: p.max})).sort((a, b) => b.presence - a.presence || b.nbMoyen - a.nbMoyen),
+    unites: [...pres].map(([i, p]) => ({id: UL[i].id, nom: unitName(UL[i]), role: UL[i].role, presence: +(p.k / top.length).toFixed(2), nbMoyen: +(p.n / p.k).toFixed(1), nbMin: p.min, nbMax: p.max})).sort((a, b) => b.presence - a.presence || b.nbMoyen - a.nbMoyen),
     partCoutParRole: Object.fromEntries(Object.entries(roleShare).map(([r, a]) => [r, stat(a)]).sort((a, b) => b[1].moy - a[1].moy))};
 }
 
 /* ---------- Boucle principale : meilleure réponse itérée ---------- */
 (async () => {
-  const only = arg("races", "") ? arg("races").split(",") : RACES, t0 = Date.now();
+  const onlyArg = arg("only", ""), only = onlyArg ? CLASSES.filter(c => onlyArg.split(",").some(k => c.factions.includes(k) || c.race === k)) : CLASSES, t0 = Date.now(), PANEL = arg("panel", "race");
   const log = (...a) => console.log(`[${((Date.now() - t0) / 1000).toFixed(0).padStart(5)} s]`, ...a);
-  const hist = {};                                                    // race -> [armée du tour 0, du tour 1, …] (la meilleure de chaque tour)
-  RACES.forEach((r, k) => { const cand = UL.map((u, i) => i).filter(i => UL[i].races.has(r)); hist[r] = [fill([], cand, i => WR(UL[i].id), mulberry(SEED * 1000 + k), 6)]; });
+  const hist = new Map(), last = new Map();                           // classe -> [armée du tour 0, du tour 1, …] (la meilleure de chaque tour) ; note du dernier tour
+  CLASSES.forEach((c, k) => { hist.set(c, [fill([], c.roster, i => WR(UL[i].id), mulberry(SEED * 1000 + k), 6)]); last.set(c, 0); });
   const archive = {};
   for (let round = 1; round <= ROUNDS; round++) {
-    // panel : les meilleures armées des HISTORY derniers tours de chaque race
-    const panel = [], labels = []; for (const r of RACES) hist[r].slice(-HISTORY).forEach((c, k, a) => { panel.push(c); labels.push({race: r, tour: hist[r].length - a.length + k}); });
+    // panel : « race » = l'armée de la meilleure classe de chaque race ; « class » = l'armée de chaque classe ; HISTORY derniers tours de chacune
+    const panel = [], labels = [], units = PANEL === "class" ? CLASSES : RACES.map(r => CLASSES.filter(c => c.race === r).sort((a, b) => last.get(b) - last.get(a))[0]);
+    for (const c of units) hist.get(c).slice(-HISTORY).forEach((a, k, h) => { panel.push(a); labels.push({faction: c.main, race: c.race, tour: hist.get(c).length - h.length + k}); });
     await setPanel(panel);
-    log(`tour ${round}/${ROUNDS} : panel de ${panel.length} armées, recherche pour ${only.length} race(s)`);
-    const next = {};
-    for (const [k, race] of only.entries()) {
-      const rnd = mulberry(SEED * 100003 + round * 1009 + RACES.indexOf(race));
-      const found = await search(race, rnd), top = await finalists(found);
-      next[race] = top[0].c; (archive[race] ??= []).push({tour: round, panel: labels, top: top.map(x => ({c: x.c.map(([i, n]) => [UL[i].id, n]), s: +x.s.toFixed(4), m: x.m.map(v => +v.toFixed(3))})), grandesLignes: outline(top), vues: found.length});
-      log(`  ${race.replace(/^wh\d?_?(main_|dlc\d+_)?/, "")} : note ${(top[0].s * 100).toFixed(0)}, ${found.length} compositions jouées, ${top[0].c.map(([i, n]) => n + "×" + UL[i].name).join(", ")}`);
+    log(`tour ${round}/${ROUNDS} : panel de ${panel.length} armées (${PANEL}), recherche pour ${only.length} classe(s) de factions`);
+    const next = new Map();
+    for (const cls of only) {
+      const rnd = mulberry(SEED * 100003 + round * 1009 + CLASSES.indexOf(cls));
+      const found = await search(cls, rnd), top = await finalists(found);
+      next.set(cls, top[0]); (archive[cls.key] ??= {faction: cls.main, nom: cls.label, race: cls.race, factions: cls.factions, unites: cls.roster.length, tours: []}).tours.push({tour: round, panel: labels,
+        top: top.map(x => ({c: x.c.map(([i, n]) => [UL[i].id, n]), s: +x.s.toFixed(4), m: x.m.map(v => +v.toFixed(3))})), grandesLignes: outline(top), vues: found.length});
+      log(`  ${cls.label} : note ${(top[0].s * 100).toFixed(0)}, ${found.length} compositions, ${top[0].c.map(([i, n]) => n + "×" + unitName(UL[i])).join(", ")}`);
     }
-    for (const r of only) hist[r].push(next[r]);                      // les races non recherchées gardent leur armée précédente
+    for (const [c, x] of next) { hist.get(c).push(x.c); last.set(c, x.s); }   // les classes non recherchées gardent leur armée précédente
   }
   const out = path.resolve(__dirname, "..", arg("out", "data/comps_samples.json"));
-  fs.writeFileSync(out, JSON.stringify({version: 1, budget: BUDGET, tours: ROUNDS, historique: HISTORY, graine: SEED, paliers: QL, races: RACES, archive}, null, 1));
+  fs.writeFileSync(out, JSON.stringify({version: 2, budget: BUDGET, tours: ROUNDS, historique: HISTORY, panel: PANEL, graine: SEED, paliers: QL, panelRaces: RACES, classes: archive}));
   log("écrit", out);
   workers.forEach(w => w.terminate());
 })();
