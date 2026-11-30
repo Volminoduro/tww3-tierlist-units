@@ -11,7 +11,8 @@
    « class » = l'armée de chaque classe (une armée par faction adverse, ≈ 2,5 fois plus lourd).
    Sortie (JSON) : pour chaque classe, les meilleures compositions finales (stratégie automatique des deux camps), les marges contre chaque race du panel (la matrice « contre X »), et les
    GRANDES LIGNES (présence et nombre moyen de chaque unité, part du coût par rôle, avec dispersion) sur les meilleures compositions.
-   Usage : node tools/build_comps.js [--budget 10000] [--rounds 3] [--history 2] [--panel race|class] [--only faction_ou_race,…] [--pop 20] [--gens 25] [--top 12] [--seed 1] [--out data/comps_samples.json] [--threads N] */
+   Mode (--mode) : « pool » (défaut, battle royale continu avec notes Elo, voir poolMain) ou « rounds » (meilleure réponse par tours, ci-dessus).
+   Usage : node tools/build_comps.js [--mode pool|rounds] [--steps 40] [--kids 16] [--budget 10000] [--rounds 3] [--history 2] [--panel race|class] [--only faction_ou_race,…] [--pop 20] [--gens 25] [--top 12] [--seed 1] [--out data/comps_samples.json] [--threads N] */
 const fs = require("fs"), path = require("path"), os = require("os");
 const {Worker, isMainThread, parentPort, workerData} = require("worker_threads");
 const Sim = require("../sim.js");
@@ -147,8 +148,82 @@ function outline(top) {
     partCoutParRole: Object.fromEntries(Object.entries(roleShare).map(([r, a]) => [r, stat(a)]).sort((a, b) => b[1].moy - a[1].moy))};
 }
 
+/* ---------- Mode « pool » (défaut) : battle royale continu, classement Elo ----------
+   Un seul pool d'armées pour toutes les factions, sans tours. À chaque pas, pour chaque classe de factions : des candidats (croisements, mutations, tirages) issus des armées actives de la classe
+   (tournoi sur la note) sont joués contre un échantillon d'adversaires du pool (le champion de la classe, des champions d'autres classes, quelques membres au hasard). La note du candidat est celle
+   qui explique ses résultats contre ces adversaires (maximum de vraisemblance, échelle Elo, score d'une bataille = (marge + 1) / 2) ; les adversaires bougent un peu (facteur K faible) : le système
+   reste cohérent et les notes se comparent dans le temps. Un candidat entre toujours dans le pool. Une armée est RETIRÉE seulement quand elle est trop faible (battue dans ≥ 90 % de ses parties,
+   au moins 30 jouées) ou pour borner la taille du pool d'une classe (les plus mal notées) ; jamais pour son âge, jamais un meilleur. Une classe garde au moins 3 armées actives. Les armées retirées
+   restent dans la sortie avec leur note finale. */
+const R0 = 1500, ELO = 400, KOPP = 6, MAXACTIVE = 24, MINACTIVE = 3, LOSS_MAX = 0.9, LOSS_MIN_GAMES = 30, SAMPLE_CH = 19, SAMPLE_RND = 10;
+const expected = (r, ro) => 1 / (1 + Math.pow(10, (ro - r) / ELO));
+function fitRating(ros, sc) {                                              // note R telle que la somme des scores attendus = somme des scores obtenus (bissection)
+  const target = sc.reduce((a, b) => a + b, 0); let lo = 300, hi = 3300;
+  for (let i = 0; i < 40; i++) { const mid = (lo + hi) / 2; ros.reduce((a, ro) => a + expected(mid, ro), 0) < target ? lo = mid : hi = mid; }
+  return (lo + hi) / 2;
+}
+async function poolMain() {
+  const onlyArg = arg("only", ""), only = onlyArg ? CLASSES.filter(c => onlyArg.split(",").some(k => c.factions.includes(k) || c.race === k)) : CLASSES, STEPS = +arg("steps", 40), KIDS = +arg("kids", 16);
+  const t0 = Date.now(), log = (...a) => console.log(`[${((Date.now() - t0) / 1000).toFixed(0).padStart(5)} s]`, ...a);
+  const pool = new Map(CLASSES.map(c => [c, []])), keys = new Map(CLASSES.map(c => [c, new Set()])), retired = new Map(CLASSES.map(c => [c, []]));
+  let uid = 0;
+  const add = (cls, c, rating, step) => { keys.get(cls).add(ckey(c)); const a = {id: ++uid, cls, c: canon(c), rating, games: 0, wins: 0, losses: 0, born: step}; pool.get(cls).push(a); return a; };
+  CLASSES.forEach((c, k) => { const rnd = mulberry(SEED * 1000 + k); for (let q = 0; q < 4; q++) { const comp = fill([], c.roster, i => WR(UL[i].id), rnd, 2 + q); if (!keys.get(c).has(ckey(comp))) add(c, comp, R0, 0); } });
+  const champion = c => pool.get(c).reduce((b, a) => a.rating > b.rating ? a : b);
+  const rndAll = mulberry(SEED * 7919);
+  for (let step = 1; step <= STEPS; step++) {
+    let mean = 0, nm = 0;
+    for (const cls of only) {
+      const rnd = mulberry(SEED * 100003 + step * 1009 + CLASSES.indexOf(cls)), mine = pool.get(cls), cand = cls.roster, wr = i => WR(UL[i].id);
+      const pick = () => { const a = mine[Math.floor(rnd() * mine.length)], b = mine[Math.floor(rnd() * mine.length)]; return a.rating > b.rating ? a : b; };
+      const mutate = c => { const a = c.map(x => x.slice()), r = rnd();
+        if (r < 0.35) { for (let k = 0, n = 1 + Math.floor(rnd() * 3); k < n && a.length; k++) { const j = Math.floor(rnd() * a.length), nn = down(a[j][1]); if (nn <= 0) a.splice(j, 1); else a[j][1] = nn; } }
+        else if (r < 0.75 && a.length) { const j = Math.floor(rnd() * a.length), role = UL[a[j][0]].role, alt = cand.filter(i => UL[i].role === role && i !== a[j][0]);
+          if (alt.length) { const i = alt[Math.floor(rnd() * alt.length)], n = a[j][1]; a.splice(j, 1); const e = a.find(x => x[0] === i); if (e) e[1] = Math.max(e[1], n); else a.push([i, n]); } }
+        else if (a.length) a.splice(Math.floor(rnd() * a.length), 1);
+        return fill(trim(canon(a), rnd), cand, wr, rnd, 2); };
+      const cross = (x, y) => { const mx = new Map(x), my = new Map(y), c = []; new Set([...mx.keys(), ...my.keys()]).forEach(i => { const n = rnd() < 0.5 ? mx.get(i) || 0 : my.get(i) || 0; if (n) c.push([i, n]); }); return fill(trim(canon(c), rnd), cand, wr, rnd, 2); };
+      const kids = [], parent = new Map();
+      for (let tries = 0; kids.length < KIDS && tries < KIDS * 4; tries++) { const r = rnd(); const p = pick(), q = pick(); const c = r < 0.5 ? cross(p.c, q.c) : r < 0.85 ? mutate(p.c) : fill([], cand, wr, rnd, 2 + Math.floor(rnd() * 3));
+        const k = ckey(c); if (!c.length || keys.get(cls).has(k)) continue; keys.get(cls).add(k); kids.push(c); parent.set(c, p); }
+      if (!kids.length) continue;
+      // adversaires : le champion de la classe, des champions d'autres classes, quelques membres au hasard d'autres classes
+      const others = CLASSES.filter(c => c !== cls), opp = [champion(cls)];
+      for (const c of others.slice().sort(() => rndAll() - 0.5).slice(0, SAMPLE_CH)) opp.push(champion(c));
+      for (let q = 0; q < SAMPLE_RND; q++) { const m = pool.get(others[Math.floor(rndAll() * others.length)]); opp.push(m[Math.floor(rndAll() * m.length)]); }
+      await setPanel(opp.map(a => a.c));
+      const res = await evalAll(kids, false);
+      kids.forEach((c, q) => {
+        const sc = res[q].map(m => (m + 1) / 2), R = fitRating(opp.map(a => a.rating), sc), a = add(cls, c, R, step);
+        opp.forEach((o, j) => { const win = res[q][j] > 0; a.games++; o.games++; if (win) { a.wins++; o.losses++; } else { a.losses++; o.wins++; } o.rating += KOPP * ((1 - sc[j]) - expected(o.rating, R)); });
+        mean += R; nm++;
+      });
+      // retrait : trop faibles seulement (battues dans ≥ 90 % de leurs parties) ; borne de taille : les plus mal notées ; au moins MINACTIVE armées restent
+      const sorted = pool.get(cls).sort((a, b) => b.rating - a.rating), keep = [];
+      sorted.forEach((a, rank) => { const weak = a.games >= LOSS_MIN_GAMES && a.losses / a.games >= LOSS_MAX; if (rank < MINACTIVE || (!weak && keep.length < MAXACTIVE)) keep.push(a); else retired.get(cls).push({...a, retiredAt: step}); });
+      pool.set(cls, keep);
+    }
+    if (step % 2 === 0 || step === STEPS) { const ch = only.map(c => champion(c).rating).sort((a, b) => b - a); log(`pas ${step}/${STEPS} : note moyenne des candidats ${nm ? (mean / nm).toFixed(0) : "-"}, champions ${ch[0].toFixed(0)} … ${ch[ch.length - 1].toFixed(0)}, ${[...pool.values()].reduce((a, l) => a + l.length, 0)} armées actives`); }
+  }
+  // phase finale : meilleures compositions de chaque classe rejouées avec la stratégie automatique contre les champions de TOUTES les classes
+  const champs = CLASSES.map(c => champion(c)); await setPanel(champs.map(a => a.c));
+  const labels = CLASSES.map(c => ({faction: c.main, race: c.race})), classes = {};
+  for (const cls of only) {
+    const act = pool.get(cls).slice().sort((a, b) => b.rating - a.rating), found = act.map(a => ({c: a.c, m: null, s: a.rating})), top = await finalists(found), byKey = new Map(act.map(a => [ckey(a.c), a]));
+    classes[cls.key] = {faction: cls.main, nom: cls.label, race: cls.race, factions: cls.factions, unites: cls.roster.length,
+      top: top.map(x => { const a = byKey.get(ckey(x.c)); return {c: x.c.map(([i, n]) => [UL[i].id, n]), noteAuto: +x.s.toFixed(4), m: x.m.map(v => +v.toFixed(3)), elo: Math.round(a.rating), parties: a.games, victoires: a.wins}; }),
+      grandesLignes: outline(top), actives: act.length, retirees: retired.get(cls).length,
+      retirees_: retired.get(cls).map(a => ({c: a.c.map(([i, n]) => [UL[i].id, n]), elo: Math.round(a.rating), parties: a.games, victoires: a.wins, ne: a.born, retire: a.retiredAt}))};
+    log(`  ${cls.label} : elo ${Math.round(act[0].rating)}, ${act.length} actives / ${retired.get(cls).length} retirées, ${top[0].c.map(([i, n]) => n + "×" + unitName(UL[i])).join(", ")}`);
+  }
+  const out = path.resolve(__dirname, "..", arg("out", "data/comps_pool.json"));
+  fs.writeFileSync(out, JSON.stringify({version: 3, mode: "pool", budget: BUDGET, pas: STEPS, graine: SEED, paliers: QL, panelFinal: labels, classes}));
+  log("écrit", out); workers.forEach(w => w.terminate());
+}
+
 /* ---------- Boucle principale : meilleure réponse itérée ---------- */
 (async () => {
+  if (arg("mode", "pool") === "pool") return poolMain();
   const onlyArg = arg("only", ""), only = onlyArg ? CLASSES.filter(c => onlyArg.split(",").some(k => c.factions.includes(k) || c.race === k)) : CLASSES, t0 = Date.now(), PANEL = arg("panel", "race");
   const log = (...a) => console.log(`[${((Date.now() - t0) / 1000).toFixed(0).padStart(5)} s]`, ...a);
   const hist = new Map(), last = new Map();                           // classe -> [armée du tour 0, du tour 1, …] (la meilleure de chaque tour) ; note du dernier tour
