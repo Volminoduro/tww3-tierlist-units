@@ -354,8 +354,9 @@ function cardStats(x){
  const u=x.u, dps=x.mel+x.rng, top=ARCHK.slice().sort((a,b)=>x.pct[b]-x.pct[a]).slice(0,2);
  const c=(ic,v,t)=>`<span class="cs1" title="${t}">${si(ic)}${v}</span>`;
  const sc=x.rg?(COSTON?x.score.toFixed(2):kfmt(x.score)):Math.round(x.score*100)+" %", wr=Math.round(((duelOf(u)||{}).wr||0)*100);
+ const ad=(duelOf(u)||{}).adj||0, adjOn=duelMode()==="cost"&&ad>=0.25, adjMark=adjOn?' <i class="adjw">⚠</i>':"", adjTipC=adjOn?` ⚠ ${Math.round(ad*100)} % de ses duels (repère à partir de 25 %) sont ajustés au budget (seigneur ou héros qui ne se multiplie pas, unité plus chère que l\'adversaire…) : voir la fiche`:"";
  const MET=x.rg?(COSTON?"efficacité (puissance ÷ coût), unités à distance":"puissance brute, unités à distance"):"taux de victoire en duels";
- return `<div class="cs sc">${c("target",sc,"Score de classement : "+MET+". Il fixe le tier et l'ordre dans le tier (décroissant)")}${c("attack",wr+" %","Taux de victoire en duels à coût équivalent (indicatif, sert à classer les unités de mêlée)")}</div><div class="cs">${c("hp",kfmt(u.men*u.hp),"PV totaux")}${c("armour",Math.round(u.armour),"Armure")}${c("bolt",kfmt(dps),"Dégâts par seconde estimés (mêlée + tir)")}${c("speed",Math.round(u.speed),"Vitesse")}</div>
+ return `<div class="cs sc">${c("target",sc,"Score de classement : "+MET+". Il fixe le tier et l'ordre dans le tier (décroissant)")}${c("attack",wr+" %"+adjMark,"Taux de victoire en duels à coût équivalent (indicatif, sert à classer les unités de mêlée)"+adjTipC)}</div><div class="cs">${c("hp",kfmt(u.men*u.hp),"PV totaux")}${c("armour",Math.round(u.armour),"Armure")}${c("bolt",kfmt(dps),"Dégâts par seconde estimés (mêlée + tir)")}${c("speed",Math.round(u.speed),"Vitesse")}</div>
   <div class="cu">${top.map(k=>`<span class="cu1" title="${ARCH[k]} : percentile ${x.pct[k]}">${uic(k)}${x.pct[k]}</span>`).join("")}</div>`;
 }
 const fmtv=v=>v>=1000?Math.round(v).toLocaleString("fr-FR"):(Math.round(v*10)/10).toString();
