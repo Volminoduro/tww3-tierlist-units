@@ -24,6 +24,8 @@ const arg = (k, d) => { const i = process.argv.indexOf("--" + k); return i > 0 ?
 const OUT = path.resolve(__dirname, "..", arg("out", "data")), LIMIT = +arg("limit", 0);
 const D = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "data", "units.json"), "utf8"));
 
+const LordMax = require("../lordmax.js");
+for (const u of D.units) LordMax.apply(u);                                                    // seigneurs et héros au niveau PvP (6) : compétences (lordmax.js)
 let units = D.units.filter(u => u.cost > 0 && u.men > 0 && u.hp > 0); // seigneurs et héros INCLUS (voir NOTES)
 if (LIMIT) units = units.slice(0, LIMIT);
 const DC = DuelCalc.make(Sim, units), n = DC.n, ROLES = DC.ROLES;

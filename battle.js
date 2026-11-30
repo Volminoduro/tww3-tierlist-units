@@ -61,6 +61,7 @@ function applyMods() { // calcule e.mods de chaque unité des armées (lus par s
     const act = eff.filter(e => !e.cond).map(e => ({x: e, prof: inProf})), on = eff.filter(e => condOn(e, tags)).map(e => ({x: e, prof: false}));
     const sk = inProf ? (PROFILE.condEff || []).filter(e => condOn(e, tags)).map(e => ({x: e, prof: false})) : [];          // effets conditionnels des compétences du profil
     ARMY[side].forEach(e => { const m = {};
+      if (e.u._lm && lord && e.u.id === lord.unit && !e.u._pm) { e.mods = m; return; }                 // ce seigneur est au niveau PvP : ses compétences (dont celles de départ) sont déjà dans ses stats (lordmax.js)
       for (const {x, prof} of act.concat(on, sk)) { if (!effHits(x, e.u, lord) || (prof && e.u._pm)) continue;
         addEffect(m, x, e.u); }   // stat « en points » mais effet en % : converti (util.js)
       e.mods = m; });

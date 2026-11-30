@@ -239,4 +239,58 @@ def build_effects(T, units, loc, facinfo, loc_fr=None):
                        "t": int(n.get("tier") or 0), "x": int(n.get("indent") or 0), "rp": int(n.get("research_points_required") or 0), "rq": int(n.get("required_parents") or 0), **({"fk": n["faction_key"]} if n.get("faction_key") else {}), "e": effs})
         for x in nl: x["pa"] = [pos[p] for p in tparents.get(x["id"], []) if p in pos]   # id = clé du nœud (sélection mémorisée)
         techs[sk] = {"f": ns.get("faction_key") or "", "c": ns.get("culture") or "", "n": nl}
-    return {"leaders": dict(leaders), "lords": lords, "skills": skills, "skillSets": sets_, "techs": techs, "heroes": {st: h for st, h in heroes.items() if st in skills}}
+    # --- seigneurs et héros au NIVEAU PvP (6) : compétences dépensées automatiquement (même heuristique que profile.js allocate(), mais le bénéficiaire est le personnage seul) ---
+    # Chaque sous-type d'agent (seigneur ou héros) a son arbre (character_skill_node_sets) ; ses unités sont toutes les variantes <clé>_<n> de son unité associée (montures comprises).
+    # Les effets conditionnels sont écartés (comme pour le profil) ; effets d'armée (portée « force ») et de personnage comptent : le personnage fait partie de son armée.
+    # Résultat : lmax[id d'unité] (niveau PvP) = {stat: valeur} au format de profile.js modify() (points pour ma/md/arm/ld/charge ; % pour ws/ms/spd/hp/ammo/range/vig ; pv = 1).
+    LMAX_POINTS = 5                          # PvP ordinaire (bataille personnalisée) : seigneurs et héros au niveau 6, soit 5 points de compétence (indiqué par le propriétaire du site, non lu dans les tables)
+    W_ = {"ma": 1.5, "md": 1.5, "arm": 0.8, "ld": 0.4, "charge": 0.4, "ws": 1, "ms": 1, "spd": 0.3, "hp": 1, "ammo": 0.2, "range": 0.2, "vig": -0.05, "pv": 4}
+    BASE_ = {"ma": 40, "md": 35, "arm": 45, "ld": 65, "charge": 35}
+    uvars = defaultdict(list)
+    for u in units: uvars[re.sub(r"_\d+$", "", u["id"])].append(u)
+    setcache = {}
+    def hits_(d, uid):
+        u_ = d["units"]
+        if u_ is None or u_ == "lord": return True
+        if id(u_) not in setcache: setcache[id(u_)] = (u_, set(u_))
+        return uid in setcache[id(u_)][1]
+    lmax = {}
+    for st, ag in agents.items():
+        un = ag.get("associated_unit_override")
+        if not un or un not in ids or not sub_sets.get(st): continue
+        tree, pos = [], {}
+        for ss in sub_sets[st]:
+            for it in set_items.get(ss, []):
+                n = nodes.get(it)
+                if not n: continue
+                L = {}
+                for lv, rows in by_level.get(n["character_skill_key"], {}).items():
+                    effs = [d for d in (describe(r["effect_key"], r["effect_scope"], r["value"], "") for r in rows) if d and d.get("stat") and not d["cond"]]
+                    if effs: L[int(lv)] = effs
+                if not L: continue
+                pos[it] = len(tree); tree.append({"id": it, "L": L, "p0": int(n.get("points_on_creation") or 0), "rq": int(n.get("required_num_parents") or 0)})
+        if not tree: continue
+        for t in tree: t["pa"] = [pos[p] for p in parents.get(t["id"], []) if p in pos]
+        val = lambda effs: sum(W_[d["stat"]] * (BASE_[d["stat"]] * d["v"] / 100 if d["pct"] and d["stat"] in BASE_ else d["v"]) for d in effs if d["units"] == "lord")   # comme profile.js allocateLv(…, self = true) : seuls les effets propres au personnage comptent dans le choix des compétences
+        lv = [1 if t["p0"] > 0 and 1 in t["L"] else 0 for t in tree]
+        for _ in range(LMAX_POINTS):
+            best, bg = -1, 0
+            for i, t in enumerate(tree):
+                nxt = lv[i] + 1
+                if nxt not in t["L"]: continue
+                if t["rq"] > 0 and sum(1 for j in t["pa"] if lv[j] > 0) < t["rq"]: continue
+                g = val(t["L"][nxt]) - val(t["L"].get(lv[i], []))
+                if g > bg: bg, best = g, i
+            if best < 0: break
+            lv[best] += 1
+        taken = [d for t, l in zip(tree, lv) if l > 0 for d in t["L"][l]]
+        for uv in uvars.get(re.sub(r"_\d+$", "", un), []):
+            m = defaultdict(float)
+            for d in taken:
+                if not hits_(d, uv["id"]): continue
+                base = {"ma": uv["ma"], "md": uv["md"], "arm": uv["armour"], "ld": uv["ld"], "charge": uv["charge"]}.get(d["stat"])
+                m[d["stat"]] += base * d["v"] / 100 if d["pct"] and base is not None else d["v"]
+            m = {k: round(v, 3) for k, v in m.items() if v}
+            if m: lmax[uv["id"]] = m
+
+    return {"leaders": dict(leaders), "lords": lords, "skills": skills, "skillSets": sets_, "techs": techs, "lmax": lmax, "heroes": {st: h for st, h in heroes.items() if st in skills}}
