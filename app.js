@@ -141,11 +141,15 @@ function duelPanel(u){
  if(!d) return `<h4>Résultats de duels</h4><small>Pas de duels précalculés pour cette unité (coût de recrutement nul).</small>`;
  const ranged=d.basis==="dps", lbl=duelMode()==="count"?"en 20 contre 20 (sans tenir compte du coût)":"à coût de recrutement équivalent", wr=Math.round(d.wr*100);
  const rows=Object.keys(d.vs).filter(r=>ranged?d.dps[r]>0:d.vs[r]!=null).map(r=>`<div class="kv"><span>${ranged?"DPS /100 vs ":"Victoires vs "}${rl(r)}</span><b>${ranged?d.dps[r]:Math.round(d.vs[r]*100)+" %"}</b></div>`).join("");
- const top=l=>l.slice(0,3).map(([id,m])=>`${nm(id)} (${m>0?"+":""}${Math.round(m*100)})`).join(", ");
+ /* Duel ajusté au budget (⚠) : [id, marge, % de cette unité, % de l'adversaire] ; 100 = non ajusté */
+ const adjTip=(name,p,u)=>p<100?`${name} réduit à ${p} % ${u&&u.men>6?"de ses modèles":"de ses PV"}`:"";
+ const top=l=>l.slice(0,3).map(([id,m,ps,po])=>{const tip=(ps!=null&&ps<100||po!=null&&po<100)?[adjTip(u.name,ps,u),adjTip(nm(id),po,UNIT_BY_ID[id])].filter(Boolean).join(" ; ")+" pour égaliser le budget":"";
+   return `${nm(id)} (${m>0?"+":""}${Math.round(m*100)})${tip?` <span class="adjw" title="${htmlEsc(tip)}">⚠</span>`:""}`;}).join(", ");
+ const adjN=duelMode()==="cost"&&d.adj>=0.005?`<p class="dn adjn">⚠ ${Math.round(d.adj*100)} % de ces duels ont été ajustés au budget : quand les coûts ne peuvent pas s'égaliser (un seigneur ne se multiplie pas, un monstre coûte plus que lui…), l'unité la plus chère est réduite à la fraction de ses modèles (ou de ses PV, pour un monstre, un char ou un seigneur) que le budget paie. Marqués ⚠ ci-dessus.</p>`:"";
  return `<h4>Résultats de duels</h4><div class="duelhead"><div class="big" style="color:hsl(${wr*1.2},55%,62%)">${wr} %${(()=>{const pd=CMP&&pinnedUnit()?duelOf(pinnedUnit()):null;return pd?ptag(wr,Math.round(pd.wr*100)," pts"):""})()}<small>de victoires ${lbl}</small></div>
   <div class="anti">${si("target")}<span>${d.anti.length?"Domine : "+d.anti.map(([r,p])=>`${rl(r)} (top ${Math.max(1,100-p)} %)`).join(", "):"Aucune typologie dominante"}</span></div></div>
   <details class="more"><summary>Détail par catégorie et adversaires</summary>${rows}
-  <small class="kv2">Bat le mieux : ${top(d.best)}<br>Battue par : ${top(d.worst)}</small></details>
+  <small class="kv2">Bat le mieux : ${top(d.best)}<br>Battue par : ${top(d.worst)}</small>${adjN}</details>
   ${cduelHtml(u)}
   ${DU.caveat.includes(u.id)?`<p class="dn">Seigneur : un seul par armée ; héros légendaire : un seul exemplaire (en « sans coût », 1 contre 1 pour eux) ; sorts, capacités et objets non modélisés, résultats indicatifs.</p>`:""}
   ${ranged?`<p class="dn">Unité à distance : la typologie vient du DPS contre un défenseur moyen de chaque catégorie (${ranged?"efficacité de DPS":"duels"}), pas de duels contre de la mêlée.</p>`:""}`;
@@ -350,8 +354,9 @@ function cardStats(x){
  const u=x.u, dps=x.mel+x.rng, top=ARCHK.slice().sort((a,b)=>x.pct[b]-x.pct[a]).slice(0,2);
  const c=(ic,v,t)=>`<span class="cs1" title="${t}">${si(ic)}${v}</span>`;
  const sc=x.rg?(COSTON?x.score.toFixed(2):kfmt(x.score)):Math.round(x.score*100)+" %", wr=Math.round(((duelOf(u)||{}).wr||0)*100);
+ const ad=(duelOf(u)||{}).adj||0, adjOn=duelMode()==="cost"&&ad>=0.25, adjMark=adjOn?' <i class="adjw">⚠</i>':"", adjTipC=adjOn?` ⚠ ${Math.round(ad*100)} % de ses duels (repère à partir de 25 %) sont ajustés au budget (seigneur ou héros qui ne se multiplie pas, unité plus chère que l\'adversaire…) : voir la fiche`:"";
  const MET=x.rg?(COSTON?"efficacité (puissance ÷ coût), unités à distance":"puissance brute, unités à distance"):"taux de victoire en duels";
- return `<div class="cs sc">${c("target",sc,"Score de classement : "+MET+". Il fixe le tier et l'ordre dans le tier (décroissant)")}${c("attack",wr+" %","Taux de victoire en duels à coût équivalent (indicatif, sert à classer les unités de mêlée)")}</div><div class="cs">${c("hp",kfmt(u.men*u.hp),"PV totaux")}${c("armour",Math.round(u.armour),"Armure")}${c("bolt",kfmt(dps),"Dégâts par seconde estimés (mêlée + tir)")}${c("speed",Math.round(u.speed),"Vitesse")}</div>
+ return `<div class="cs sc">${c("target",sc,"Score de classement : "+MET+". Il fixe le tier et l'ordre dans le tier (décroissant)")}${c("attack",wr+" %"+adjMark,"Taux de victoire en duels à coût équivalent (indicatif, sert à classer les unités de mêlée)"+adjTipC)}</div><div class="cs">${c("hp",kfmt(u.men*u.hp),"PV totaux")}${c("armour",Math.round(u.armour),"Armure")}${c("bolt",kfmt(dps),"Dégâts par seconde estimés (mêlée + tir)")}${c("speed",Math.round(u.speed),"Vitesse")}</div>
   <div class="cu">${top.map(k=>`<span class="cu1" title="${ARCH[k]} : percentile ${x.pct[k]}">${uic(k)}${x.pct[k]}</span>`).join("")}</div>`;
 }
 const fmtv=v=>v>=1000?Math.round(v).toLocaleString("fr-FR"):(Math.round(v*10)/10).toString();

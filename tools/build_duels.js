@@ -112,7 +112,7 @@ const result = {version: 2, budget: DuelCalc.BUDGET, maxArmy: DuelCalc.MAX_ARMY,
   }
   /* Format compact (version 4) : les listes best / worst citent l'unité par son INDEX dans matrix.ids (au lieu de son identifiant) et vs / dps sont des tableaux dans l'ordre de « roles » (≈ 4 Mo de moins à parser) ;
      util.js les redéveloppe au chargement (expandDuels) : les consommateurs voient la même structure qu'avant ([identifiant, marge], {rôle: valeur}). */
-  const idx = new Map(result.matrix.ids.map((id, i) => [id, i])), pack = l => l.map(([id, m]) => [idx.get(id), m]);
+  const idx = new Map(result.matrix.ids.map((id, i) => [id, i])), pack = l => l.map(([id, m, ...r]) => [idx.get(id), m, ...r]);
   const modesC = {}; for (const k of Object.keys(result.modes)) { modesC[k] = {}; for (const id of Object.keys(result.modes[k])) { const e = result.modes[k][id]; modesC[k][id] = {...e, vs: ROLES.map(r => e.vs[r]), dps: ROLES.map(r => e.dps[r]), best: pack(e.best), worst: pack(e.worst)}; } }
   const compact = {...result, version: 4, modes: modesC};
   fs.writeFileSync(path.join(OUT, "duels_fp.json"), JSON.stringify(fpUnits));

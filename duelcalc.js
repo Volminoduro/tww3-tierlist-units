@@ -31,17 +31,24 @@
        Mode « count » : autant d'exemplaires de chaque côté, le maximum commun (20 contre 20 ; 1 contre 1 avec un seigneur ou un héros légendaire).
        Mode « cost » (coût équivalent) : même budget de chaque côté, chacun entre 1 et son maximum d'exemplaires (fractionnaire) ; si c'est impossible : paire ignorée (unités ordinaires) ou 1 contre 1, coûts non alignés (seigneur ou héros légendaire). */
     const capOf = u => u.role === "lord" || u.uniq ? 1 : MAX_ARMY;
-    function duel(a, b, key, ma, mb) {   // ma / mb : modificateurs (mods du simulateur) de chaque camp, facultatifs
+    /* Plan d'un duel : exemplaires de chaque camp et ajustement éventuel au budget. Mode « count » : autant d'exemplaires de chaque côté, le maximum commun (20 contre 20 ; 1 contre 1 avec un seigneur ou un héros légendaire).
+       Mode « cost » : même budget de chaque côté, chaque camp entre 1 et son maximum d'exemplaires ; si les deux budgets ne peuvent pas s'aligner (un seigneur ne se multiplie pas, un monstre coûte plus que lui), le budget retenu est celui
+       du camp le moins cher possible et l'autre camp est AJUSTÉ pour tenir dedans : une unité de plus de 6 modèles est réduite à la fraction de modèles que le budget paie ; une unité de 6 modèles ou moins (monstre, char, seigneur…) garde ses dégâts
+       mais démarre à cette fraction de ses PV (un monstre blessé frappe toujours aussi fort). En dessous de MIN_FRAC (10 %) de l'unité, la paire est ignorée. Retour : null (ignorée) ou {na, nb, ha, hb (facteurs de PV), fa, fb (fraction de l'unité, 1 = non ajusté)}. */
+    const MIN_FRAC = 0.1;
+    function plan(a, b, key) {
       const ca = capOf(a), cb = capOf(b);
-      let na, nb;
-      if (key === "count") na = nb = Math.min(ca, cb);
-      else if (ca === 1 && cb === 1) na = nb = 1;
-      else {
-        const lo = Math.max(a[key], b[key]), hi = Math.min(ca * a[key], cb * b[key]);
-        if (lo > hi) { if (ca === MAX_ARMY && cb === MAX_ARMY) return NaN; na = nb = 1; }   // impossibles à aligner : paire ignorée (unités ordinaires) ; avec un seigneur ou un héros légendaire (maximum d'exemplaires bas), 1 contre 1 plutôt que d'écarter la paire, sinon son taux de victoire ne compterait que les adversaires moins chers
-        else { const budget = Math.max(lo, Math.min(BUDGET, hi)); na = budget / a[key]; nb = budget / b[key]; }
-      }
-      const r = Sim.resolve({A: [{u: a, count: na, mods: ma}], B: [{u: b, count: nb, mods: mb}]}, NO_BONUS, {...OPTS, hold: {A: "auto", B: "auto"}});
+      if (key === "count") { const n = Math.min(ca, cb); return {na: n, nb: n, ha: 1, hb: 1, fa: 1, fb: 1}; }
+      const lo = Math.max(a[key], b[key]), hi = Math.min(ca * a[key], cb * b[key]);
+      const budget = lo <= hi ? Math.max(lo, Math.min(BUDGET, hi)) : hi;
+      const side = u => { const n = budget / u[key]; if (n >= 1) return {n, h: 1, f: 1}; if (n < MIN_FRAC) return null; return u.men > 6 ? {n, h: 1, f: n} : {n: 1, h: n, f: n}; };
+      const A = side(a), B = side(b); if (!A || !B) return null;
+      return {na: A.n, nb: B.n, ha: A.h, hb: B.h, fa: A.f, fb: B.f};
+    }
+    const withHp = (m, h) => h >= 1 ? m : {...(m || {}), hp: ((1 + ((m && m.hp) || 0) / 100) * h - 1) * 100};
+    function duel(a, b, key, ma, mb) {   // ma / mb : modificateurs (mods du simulateur) de chaque camp, facultatifs
+      const p = plan(a, b, key); if (!p) return NaN;
+      const r = Sim.resolve({A: [{u: a, count: p.na, mods: withHp(ma, p.ha)}], B: [{u: b, count: p.nb, mods: withHp(mb, p.hb)}]}, NO_BONUS, {...OPTS, hold: {A: "auto", B: "auto"}});
       return (r.tot.A ? r.sA / r.tot.A : 0) - (r.tot.B ? r.sB / r.tot.B : 0);
     }
     /* Marge du duel a contre b avec les effets conditionnels du profil prof (facultatif) pour chaque camp. */
@@ -68,6 +75,8 @@
     }
 
     /* Agrégats à partir de la matrice des marges M (n × n, M[i*n+j] = marge de i contre j, NaN = paire ignorée). */
+    /* [identifiant, marge] ; si le duel a été ajusté au budget : [identifiant, marge, % de l'unité elle-même, % de l'adversaire] (100 = non ajusté) */
+    function entry(i, j, m, key) { const p = key === "count" ? null : plan(units[i], units[j], key); return p && (p.fa < 1 || p.fb < 1) ? [units[j].id, r3(m), Math.round(p.fa * 100), Math.round(p.fb * 100)] : [units[j].id, r3(m)]; }
     function aggregate(key, M, skipped) {
       const roleIdx = Object.fromEntries(ROLES.map((r, k) => [r, k]));
       const rows = [];
@@ -81,7 +90,8 @@
         opp.sort((x, y) => y[1] - x[1]);
         const dv = {}; ROLES.forEach((r, k) => dv[r] = rn[k] ? rw[k] / rn[k] : null);
         const dps = {}; ROLES.forEach(r => { const v = dpsVs(units[i], REF[r]); dps[r] = (v.mel + v.rng) / (key === "count" ? 100 : units[i][key]) * 100; }); // dégâts/s pour 100 de budget
-        rows.push({i, wr: cnt ? w / cnt : 0, margin: cnt ? sum / cnt : 0, duels: cnt, dv, dps, opp});
+        let adj = 0; if (key !== "count") for (const [j] of opp) { const p = plan(units[i], units[j], key); if (p && (p.fa < 1 || p.fb < 1)) adj++; }
+        rows.push({i, wr: cnt ? w / cnt : 0, margin: cnt ? sum / cnt : 0, duels: cnt, dv, dps, opp, adj: cnt ? adj / cnt : 0});
       }
       // Typologie « anti » : percentiles dans chaque famille (mêlée / distance), sur la base adaptée à la famille
       const fam = units.map(isRanged), pct = {};
@@ -99,13 +109,14 @@
           dps: Object.fromEntries(ROLES.map(r => [r, Math.round(x.dps[r] * 10) / 10])),
           basis: ranged ? "dps" : "duels",
           anti: scores.filter(s => s[1] >= 75).sort((a, b) => b[1] - a[1]).slice(0, 3),
-          best: x.opp.slice(0, 8).map(([j, m]) => [units[j].id, r3(m)]),
-          worst: x.opp.slice(-8).reverse().map(([j, m]) => [units[j].id, r3(m)]),
+          adj: r3(x.adj),                                                           // part des duels où un des deux camps a dû être ajusté au budget
+          best: x.opp.slice(0, 8).map(([j, m]) => entry(x.i, j, m, key)),
+          worst: x.opp.slice(-8).reverse().map(([j, m]) => entry(x.i, j, m, key)),
         };
       }
       return {skipped, units: out};
     }
-    return {n, ROLES, units, duel, duelProf, aggregate, r3};
+    return {n, ROLES, units, duel, duelProf, aggregate, plan, r3};
   }
   root.DuelCalc = {make, condMods, raceTags, CULT_TAGS, BUDGET, MAX_ARMY, OPTS};
   if (typeof module !== "undefined") module.exports = root.DuelCalc;
