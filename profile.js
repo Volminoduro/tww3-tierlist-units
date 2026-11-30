@@ -255,7 +255,38 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
   };
   const spent = () => { const st = PROFILE.st, tree = SK.lords[st] || []; return st ? skSpent(tree, PROFILE.lv || []) : 0; };
 
+  /* ---------- Option « Max » : seigneurs et héros au niveau 50 (compétences au mieux) et TOUTES les technologies, pour toutes les factions à la fois (réglage de la tier list, indépendant des boutons par faction) ----------
+     Une unité prend l'arbre technologique complet (technologies exclusives laissées de côté) et le seigneur (celui choisi pour la faction, au niveau 50) de la faction, parmi celles qui la proposent, dont l'ensemble la renforce le plus (meilleur cas) ;
+     un seigneur ou un héros reçoit en plus ses PROPRES compétences au niveau 50 (au mieux ; toutes les variantes de son unité). Les duels sont rejoués par campduels.js comme pour tout réglage (signature « max »). */
+  let MAXON = false; try { MAXON = !!PREF.get("maxmode", false); } catch (e) { /* mémorisation indisponible */ }
+  const baseId = id => id.replace(/_\d+$/, "");
+  /* Factions retenues par la tier list : « Toutes » = toutes, une race = ses factions, sinon la sélection (le Max ne touche QUE les unités de ces factions) */
+  const maxFacs = () => { const el = document.getElementById("faction"), v = el ? el.value : ALL; if (v === ALL) return new Set(Object.keys(D.facInfo));
+    return new Set(keysOf(v).flatMap(k => k.startsWith(RACE) ? factionsOfRace(k.slice(RACE.length)) : [k]).filter(k => D.facInfo[k])); };
+  const lordByBase = {}; for (const [st, l] of Object.entries(FX.lords)) if (SK.lords[st]) lordByBase[baseId(l.unit)] ??= st;
+  function applyMax() {
+    const fe = new Map(), se = new Map();
+    const facEff = f => { let r = fe.get(f); if (r) return r;
+      const st = lordOf(f), lordE = st ? effOf(st).concat(allocList(st, allocateLv(st, 49, f, false)).flatMap(x => x.effs.map(e => toEff(e)))) : [];
+      const techE = techSets(f).length ? techClosure(f, n => !EXCL.has(n.k)).filter(n => n.e.length).flatMap(n => n.e.map(e => toEff(e, "technologie", techName(n)))) : [];
+      r = lordE.concat(techE).filter(e => !e.cond && e.units !== "lord"); fe.set(f, r); return r; };
+    const selfEff = (st, f) => { let r = se.get(st); if (!r) { r = allocList(st, allocateLv(st, 49, f, true)).flatMap(x => x.effs.map(e => toEff(e))).filter(e => e.units === "lord" && !e.cond); se.set(st, r); } return r; };
+    const sel = maxFacs();
+    Object.assign(PROFILE, {on: false, st: null, lv: [], level: 1, alloc: [], fromSave: false, condEff: [], techList: [], techSig: "max", n: 0, custom: true, viewSig: "max:" + [...sel].sort().join(",")});
+    TECHVIEW.facs = viewFacs(); TECHVIEW.n = 0;
+    for (const u of D.units) {
+      restore(u);
+      const cands = (u.factions || []).filter(f => sel.has(f)); let best = null, bv = 0;
+      if (!cands.length) continue;                                                // hors des factions affichées : stats d'origine
+      for (const f of cands) { const e = facEff(f); if (!e.length) continue; const m = modsFor(u, null, e), v = Object.keys(m).reduce((a, k) => a + (W[k] || 0) * m[k], 0); if (v > bv) { bv = v; best = m; } }
+      const m = best ? {...best} : {}, st = heroOfUnit[u.id] || lordByBase[baseId(u.id)];
+      if (st) { const e = selfEff(st, cands[0] || PROFILE.fac); if (e.length) for (const [k, v] of Object.entries(modsFor(u, {unit: u.id}, e))) m[k] = (m[k] || 0) + v; }
+      if (Object.keys(m).length) { modify(u, m); TECHVIEW.n++; }
+    }
+    PROFILE.n = PROFILE.viewN = TECHVIEW.n;
+  }
   function apply() {
+    if (MAXON) return applyMax();
     const vf = viewFacs(), tEff = new Map(), lEff = new Map(), lords = new Map();
     for (const f of vf) { tEff.set(f, techEffs(f)); const st = lordOf(f); lords.set(f, st ? FX.lords[st] : null); lEff.set(f, lordEffs(f)); }
     // Compatibilité (Combat, duels recalculés, fiche) : PROFILE décrit le seigneur de la 1re faction affichée qui en a un
@@ -459,7 +490,8 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
       if (!hk) { msg("Aucune faction jouée par un joueur dans cette sauvegarde."); return; }
       const f = res.factions[hk], lords = {};
       for (const c of f.chars) if (c.type === "general" && FX.lords[c.st] && !lords[c.st]) lords[c.st] = {rank: c.rank, xp: c.xp, unspent: c.unspent, skills: c.skills};
-      PROFILE.sv = {name: file.name.replace(/\.save$/i, "").replace(/_/g, " "), fac: hk, techs: f.techs, lords}; save();
+      PROFILE.sv = {name: file.name.replace(/\.save$/i, "").replace(/_/g, " "), fac: hk, techs: f.techs, lords};
+      { const sf = Object.keys(D.facInfo).filter(k => k === hk || k.startsWith(hk + "__")).find(k => (FX.leaders[k] || []).includes(best)); if (sf) PROFILE.sv.fac = sf; }   // faction à plusieurs chefs (Sylvanie) : l'entrée du chef de la sauvegarde save();
       const best = Object.keys(lords).sort((a, b) => lords[b].rank - lords[a].rank)[0];
       if (D.facInfo[hk]) { if (best) useSaveLord(best); else { tState(hk).m = "save"; saveTechs(); showFaction(hk); changed(); } }
       drawImport(); drawBar();
@@ -581,13 +613,31 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
     const tip = tdlg.querySelector(".tt-tip"), ctx = tdlg._tip; if (!tip || !ctx) return;
     const n = nd && ctx.byId.get(nd.dataset.tnode); if (!n) { tip.hidden = true; return; }
     tip.innerHTML = tipHTML(n, ctx.st(n), ctx.all, ctx.ids, ctx.sel); tip.hidden = false;
+    markRivals(n);
     const r = nd.getBoundingClientRect(), d = tdlg.getBoundingClientRect(), tw = tip.offsetWidth, th = tip.offsetHeight;
-    let x = r.right - d.left + 12; if (x + tw > d.width - 8) x = r.left - d.left - tw - 12; if (x < 8) x = Math.max(8, Math.min(d.width - tw - 8, r.left - d.left));
-    let y = r.top - d.top - 10; y = Math.max(8, Math.min(d.height - th - 8, y));
-    tip.style.left = x + "px"; tip.style.top = y + "px";
+    /* Emplacement : à droite, à gauche, en dessous ou au-dessus du nœud, celui qui recouvre le moins les nœuds exclusifs (barrés) et le nœud lui-même ; toujours dans la fenêtre */
+    const keep = [r, ...[...tdlg.querySelectorAll(".tt-n.rival")].map(e => e.getBoundingClientRect())];
+    const clampX = x => Math.max(8, Math.min(d.width - tw - 8, x)), clampY = y => Math.max(8, Math.min(d.height - th - 8, y));
+    const cand = [[r.right - d.left + 12, r.top - d.top - 10], [r.left - d.left - tw - 12, r.top - d.top - 10], [r.left - d.left, r.bottom - d.top + 12], [r.left - d.left, r.top - d.top - th - 12]].map(([x, y]) => [clampX(x), clampY(y)]);
+    const ov = ([x, y]) => keep.reduce((a, k) => { const w = Math.min(x + tw, k.right - d.left) - Math.max(x, k.left - d.left), h = Math.min(y + th, k.bottom - d.top) - Math.max(y, k.top - d.top); return a + (w > 0 && h > 0 ? w * h : 0); }, 0);
+    let best = cand[0], bo = ov(best); for (const c of cand.slice(1)) { const o = ov(c); if (o < bo) { best = c; bo = o; } }
+    tip.style.left = best[0] + "px"; tip.style.top = best[1] + "px";
+  }
+  /* Technologies exclusives : au survol, les autres options du groupe sont barrées */
+  function markRivals(n) {
+    tdlg.querySelectorAll(".tt-n.rival").forEach(e => e.classList.remove("rival"));
+    if (!n) return; const rk = new Set(exclOf(n)); if (!rk.size) return;
+    const byId = tdlg._tip && tdlg._tip.byId; if (!byId) return;
+    tdlg.querySelectorAll("[data-tnode]").forEach(e => { const m = byId.get(e.dataset.tnode); if (m && rk.has(m.k)) e.classList.add("rival"); });
   }
   tdlg.addEventListener("mouseover", e => { const nd = e.target.closest("[data-tnode]"); if (nd) showTip(nd); });
-  tdlg.addEventListener("mouseout", e => { if (e.target.closest("[data-tnode]") && !(e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest("[data-tnode]"))) { const t = tdlg.querySelector(".tt-tip"); if (t) t.hidden = true; } });
+  tdlg.addEventListener("mouseout", e => { if (e.target.closest("[data-tnode]") && !(e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest("[data-tnode]"))) { const t = tdlg.querySelector(".tt-tip"); if (t) t.hidden = true; markRivals(null); } });
+  /* Compétences exclusives (arbre des seigneurs et héros) : au survol, celles qui se verrouillent mutuellement sont barrées */
+  sdlg.addEventListener("mouseover", e => { const nd = e.target.closest("[data-sk]"); sdlg.querySelectorAll(".sk-n.rival").forEach(x => x.classList.remove("rival")); if (!nd) return;
+    const c = skCur(); if (!c || !c.st) return; const tree = SK.lords[c.st], i = +nd.dataset.sk, rv = new Set((tree[i].lk || []).map(x => x[0]));
+    tree.forEach((t, j) => { if ((t.lk || []).some(x => x[0] === i)) rv.add(j); });
+    rv.forEach(j => { const el = sdlg.querySelector(`[data-sk="${j}"]`); if (el && j !== i) el.classList.add("rival"); }); });
+  sdlg.addEventListener("mouseleave", () => sdlg.querySelectorAll(".sk-n.rival").forEach(x => x.classList.remove("rival")));
   tdlg.addEventListener("focusin", e => { const nd = e.target.closest("[data-tnode]"); if (nd) showTip(nd); });
   tdlg.addEventListener("input", e => { if ("techtier" in e.target.dataset) tdlg.querySelector("[data-ttxt]").textContent = e.target.value; });
   tdlg.addEventListener("change", e => {
@@ -605,9 +655,11 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
       const st = lordOf(one), s = lState(one), nh = heroesOf(one).filter(h => HEROST[h] && heroLv(h).some((l, i) => l > (SK.lords[h][i].p0 > 0 ? 1 : 0))).length;
       txt = `<b>Seigneur</b> : ${st ? `${esc(lordLabel(st))}, niv. ${s.lv}${s.m === "custom" ? " (points à la main)" : ""}` : "aucun"} · <b>Technologies</b> : ${techSummary(one)}${nh ? ` · <b>Héros réglés</b> : ${nh}` : ""}${TECHVIEW.n ? ` · ${TECHVIEW.n} unité${TECHVIEW.n > 1 ? "s" : ""} modifiée${TECHVIEW.n > 1 ? "s" : ""}` : ""}.`;
     } else txt = `${vf.length} factions affichées, chacune avec son seigneur et ses technologies${TECHVIEW.n ? ` · ${TECHVIEW.n} unités modifiées` : ""}.`;
-    const f = one || "";
-    document.querySelectorAll(".techbox").forEach(b => { b.innerHTML = `<div class="tbb"><button type="button" data-skopen="lord:${esc(f)}" ${one ? "" : "disabled"}>Seigneur…</button><button type="button" data-skopen="hero:${esc(f)}" ${one ? "" : "disabled"}>Héros…</button><button type="button" data-techopen="${esc(f)}" ${f && D.facInfo[f] && !techSets(f).length ? `disabled title="Pas d'arbre technologique pour cette faction"` : ""}><img src="${TUI_IMG}skins/default/icon_tech.png" alt="">Technologies…</button></div><small>${txt}</small><small class="duelst">${esc(PROFILE.duelSt || "")}</small>`; });
+    const f = one || "", mx = MAXON ? " disabled" : "";
+    if (MAXON) txt = `<b>Max</b> : pour les factions affichées, seigneurs et héros au niveau 50 (compétences au mieux) et toutes les technologies${TECHVIEW.n ? ` · ${TECHVIEW.n} unités modifiées` : ""}. Le seigneur choisi pour la faction (bouton « Seigneur… ») est pris au niveau 50 ; héros et technologies sont suspendus.`;
+    document.querySelectorAll(".techbox").forEach(b => { b.innerHTML = `<label class="chk maxsw" title="Seigneurs et héros au niveau 50 avec leurs compétences au mieux, et toutes les technologies de la faction qui renforce le plus chaque unité (meilleur cas), pour toutes les factions"><input type="checkbox" data-maxmode ${MAXON ? "checked" : ""}> Max : niveau 50 et toutes les technologies</label><div class="tbb"><button type="button" data-skopen="lord:${esc(f)}" ${one ? "" : "disabled"}${MAXON ? ' title="Max actif : le seigneur choisi ici est pris au niveau 50, compétences au mieux"' : ""}>Seigneur…</button><button type="button" data-skopen="hero:${esc(f)}" ${one && !MAXON ? "" : "disabled"}>Héros…</button><button type="button" data-techopen="${esc(f)}" ${MAXON || (f && D.facInfo[f] && !techSets(f).length) ? `disabled title="${MAXON ? "Option Max active : décoche-la pour régler une faction" : "Pas d'arbre technologique pour cette faction"}"` : ""}><img src="${TUI_IMG}skins/default/icon_tech.png" alt="">Technologies…</button></div><small>${txt}</small><small class="duelst">${esc(PROFILE.duelSt || "")}</small>`; });
   }  // « Unités par faction » recopie son choix dans #faction (événement change) : une seule écoute suffit pour les deux onglets
+  document.addEventListener("change", e => { if ("maxmode" in e.target.dataset) { MAXON = e.target.checked; try { PREF.set("maxmode", MAXON); } catch (x) { /* ignoré */ } apply(); drawTechBtn(); drawBar(); if (typeof CampDuels !== "undefined") CampDuels.schedule(); document.dispatchEvent(new Event("rorchange")); } });
   document.addEventListener("change", e => { if (e.target.id === "faction") { apply(); drawTechBtn(); drawBar(); if (typeof CampDuels !== "undefined") CampDuels.schedule(); } }, true);
   apply(); drawBar();
   // profile.js est chargé AVANT app.js / browse.js : boutons et 1er calcul une fois tous les scripts exécutés (sélecteurs construits, faction mémorisée restaurée)

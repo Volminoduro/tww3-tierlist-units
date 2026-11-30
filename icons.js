@@ -171,7 +171,7 @@ function crest(key, cls = "", labelOverride = "") {
   const mk = key + "|" + cls + "|" + labelOverride, hit = _crestMemo.get(mk); if (hit !== undefined) return hit;
   const name = (labelOverride || D.factions[key] || key).replace(/^(the|les?|la) /i, ""), ini = key === ALL ? "✦" : name.split(/[\s'’-]+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join("");
   const svg = `<svg viewBox="0 0 48 56" aria-hidden="true"><path d="M24 3 43 9v20c0 12-8 20-19 24C13 49 5 41 5 29V9z"/><text x="24" y="35">${ini}</text></svg>`;   // style du tracé et du texte : style.css (.crest path / .crest text)
-  const img = FLAG_SET.has(key) ? `<img src="img/factions/${key}.png" alt="" loading="lazy" onerror="this.remove()">` : "";
+  const fk = FAC_FLAG[key] || key, img = FLAG_SET.has(fk) ? `<img src="img/factions/${fk}.png" alt="" loading="lazy" onerror="this.remove()">` : "";
   const out = `<span class="crest ${cls}">${svg}${img}</span>`; _crestMemo.set(mk, out); return out;
 }
 function factionBanner(key, n) {

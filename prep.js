@@ -11,6 +11,19 @@ if (window.LANG === "en") {
   for (const u of D.units) if (NF.units && NF.units[u.id]) { u.nameEn = u.name; u.name = NF.units[u.id]; }
   for (const k of Object.keys(NF.factions || {})) if (D.factions[k]) D.factions[k] = NF.factions[k];
 }
+/* Factions à plusieurs chefs de départ (Sylvanie : Isabella ou Vlad von Carstein, aux effets de faction différents) : UNE ENTRÉE PAR CHEF, chacune avec ses propres réglages (seigneur, héros, technologies).
+   La 1re garde la clé du jeu ; les autres prennent la clé « <faction>__<chef> » (même emblème : FAC_FLAG) et les mêmes unités. Un chef qui n'est pas celui de l'entrée reste un seigneur ou un héros qu'on peut choisir dans ses réglages. */
+const FAC_FLAG = {};
+(() => {
+  const FXL = (window.TWW3_EFFECTS || {}).leaders || {}, FXD = (window.TWW3_EFFECTS || {}).lords || {}, byId = Object.fromEntries(D.units.map(u => [u.id, u]));
+  for (const f of Object.keys(FXL)) {
+    const ls = FXL[f]; if (!D.facInfo[f] || ls.length < 2) continue;
+    const nm = st => (byId[(FXD[st] || {}).unit] || {}).name || st, base = D.factions[f];
+    ls.slice(1).forEach((st, i) => { const f2 = f + "__" + st; D.facInfo[f2] = {...D.facInfo[f], sort: D.facInfo[f].sort + 0.01 * (i + 1)}; D.factions[f2] = base + " — " + nm(st); FXL[f2] = [st]; FAC_FLAG[f2] = f;
+      for (const u of D.units) if ((u.facs || []).includes(f)) u.facs.push(f2); });
+    D.factions[f] = base + " — " + nm(ls[0]); FXL[f] = [ls[0]];
+  }
+})();
 const ALL = "__all__";  // entrée « Toutes les factions » des sélecteurs
 const RACE = "race:";   // entrée « race entière » : "race:<clé de culture>"
 D.factions[ALL] = "Toutes les factions";
