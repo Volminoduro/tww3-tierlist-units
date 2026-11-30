@@ -1,5 +1,11 @@
 # TODO
 
+## Apprentissage des compositions par race (en cours, `tools/build_comps.js`)
+
+**Fait (version 1)** : meilleure réponse itérée sans parts imposées par catégorie (panel = meilleures armées des 2 derniers tours de chaque race, départ = tirage pondéré par les duels), quantités par paliers (1, 2, 3, 4, 6, 8, 12, 16, 20), plus de plafond par unité (sauf bataillon de renom : 1), sortie JSON (matrice « contre X » et grandes lignes : présence, nombre moyen, part du coût par rôle). 3 tours × 25 races ≈ 9 min sur 4 cœurs. Pas encore branché sur l'onglet.
+**Constats du premier essai** : (1) les notes baissent à chaque tour (le panel durcit) : ne se comparent qu'à l'intérieur d'un tour ; (2) dérive vers les artefacts du simulateur (Empire : 66 % du coût en chars au tour 3, Norsca 84 → 96 pendant que Tomb Kings tombe à −74) ; (3) une race n'est pas une armée : l'union des unités d'une race mélange des unités propres à une seule faction (Dwarfs avec Slayer Pirates, etc.) -> chercher par faction (ou classe de rosters identiques) ; (4) les noms de sortie sont en anglais (names_fr.js non chargé).
+**Suite** : recherche par faction, mesure de stabilité entre graines, objectif moyenne / pire cas, branchement sur l'onglet Compositions.
+
 ## Passe autonome : optimisation, mutualisation, graphismes (faite)
 
 **Fait** (mesures en Chromium headless / Node, 4 cœurs ; détail dans README « Performances et code partagé ») :
