@@ -12,7 +12,7 @@
    Sortie (JSON) : pour chaque classe, les meilleures compositions finales (stratégie automatique des deux camps), les marges contre chaque race du panel (la matrice « contre X »), et les
    GRANDES LIGNES (présence et nombre moyen de chaque unité, part du coût par rôle, avec dispersion) sur les meilleures compositions.
    Mode (--mode) : « pool » (défaut, battle royale continu avec notes Elo, voir poolMain) ou « rounds » (meilleure réponse par tours, ci-dessus).
-   Usage : node tools/build_comps.js [--mode pool|rounds] [--steps 40] [--state data/comps_state.json] [--newseeds 2] [--reset] [--retired (garde la liste des armées retirées : très volumineux)] [--kids 16] [--budget 10000] [--rounds 3] [--history 2] [--panel race|class] [--only faction_ou_race,…] [--pop 20] [--gens 25] [--top 12] [--seed 1] [--out data/comps_samples.json] [--threads N] */
+   Usage : node tools/build_comps.js [--mode pool|rounds] [--steps 40] [--state data/comps_state.json] [--newseeds 2] [--reset] [--commit : commit local des deux fichiers de résultat] [--retired (garde la liste des armées retirées : très volumineux)] [--kids 16] [--budget 10000] [--rounds 3] [--history 2] [--panel race|class] [--only faction_ou_race,…] [--pop 20] [--gens 25] [--top 12] [--seed 1] [--out data/comps_samples.json] [--threads N] */
 const fs = require("fs"), path = require("path"), os = require("os");
 const {Worker, isMainThread, parentPort, workerData} = require("worker_threads");
 const Sim = require("../sim.js");
@@ -253,9 +253,17 @@ async function poolMain() {
     log(`  ${cls.label} : elo ${Math.round(act[0].rating)}, ${act.length} actives / ${retired.get(cls).length} retirées, ${top[0].c.map(([i, n]) => n + "×" + unitName(UL[i])).join(", ")}`);
   }
   const out = path.resolve(__dirname, "..", arg("out", "data/comps_pool.json"));
-  fs.writeFileSync(out, JSON.stringify({version: 3, mode: "pool", budget: BUDGET, pas: STEPS, graine: SEED, paliers: QL, panelFinal: labels, classes}));
+  /* Un run partiel (--only) ne doit pas effacer les autres classes : on fusionne avec le résultat précédent s'il vient du même modèle (empreinte) */
+  let prev = null; try { prev = JSON.parse(fs.readFileSync(out, "utf8")); } catch (e) { prev = null; }
+  const keepOld = prev && prev.fp === FP && prev.classes ? prev.classes : {};
+  fs.writeFileSync(out, JSON.stringify({version: 3, mode: "pool", fp: FP, budget: BUDGET, pas: baseStep + STEPS, graine: SEED, paliers: QL, panelFinal: labels, classes: {...keepOld, ...classes}}));
   const state = {version: 1, fp: FP, pas: baseStep + STEPS, budget: BUDGET, classes: Object.fromEntries(CLASSES.map(c => [c.key, pool.get(c).map(a => ({c: a.c.map(([i, n]) => [UL[i].id, n]), rating: Math.round(a.rating * 10) / 10, games: a.games, wins: a.wins, losses: a.losses, born: a.born}))]))};
   fs.writeFileSync(STATE, JSON.stringify(state)); log("écrit", out, "et l'état", STATE); workers.forEach(w => w.terminate());
+  if (process.argv.includes("--commit")) {   // les résultats vivent dans le dépôt : commit local (le push reste à faire à la main)
+    const {execFileSync} = require("child_process"), root = path.resolve(__dirname, ".."), git = (...a) => execFileSync("git", ["-C", root, ...a], {encoding: "utf8"});
+    try { git("add", "--", out, STATE); git("commit", "-m", `Compositions : ${STEPS} pas de plus (${baseStep + STEPS} au total), ${only.length} classe(s) de factions\n\nRésultat : ${path.relative(root, out)} ; état : ${path.relative(root, STATE)}`, "--", out, STATE); log("commit fait (à pousser)"); }
+    catch (e) { log("commit impossible :", String(e.stderr || e.message).split("\n")[0]); }
+  }
 }
 
 /* ---------- Boucle principale : meilleure réponse itérée ---------- */
