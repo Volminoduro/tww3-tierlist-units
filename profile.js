@@ -581,13 +581,31 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
     const tip = tdlg.querySelector(".tt-tip"), ctx = tdlg._tip; if (!tip || !ctx) return;
     const n = nd && ctx.byId.get(nd.dataset.tnode); if (!n) { tip.hidden = true; return; }
     tip.innerHTML = tipHTML(n, ctx.st(n), ctx.all, ctx.ids, ctx.sel); tip.hidden = false;
+    markRivals(n);
     const r = nd.getBoundingClientRect(), d = tdlg.getBoundingClientRect(), tw = tip.offsetWidth, th = tip.offsetHeight;
-    let x = r.right - d.left + 12; if (x + tw > d.width - 8) x = r.left - d.left - tw - 12; if (x < 8) x = Math.max(8, Math.min(d.width - tw - 8, r.left - d.left));
-    let y = r.top - d.top - 10; y = Math.max(8, Math.min(d.height - th - 8, y));
-    tip.style.left = x + "px"; tip.style.top = y + "px";
+    /* Emplacement : à droite, à gauche, en dessous ou au-dessus du nœud, celui qui recouvre le moins les nœuds exclusifs (barrés) et le nœud lui-même ; toujours dans la fenêtre */
+    const keep = [r, ...[...tdlg.querySelectorAll(".tt-n.rival")].map(e => e.getBoundingClientRect())];
+    const clampX = x => Math.max(8, Math.min(d.width - tw - 8, x)), clampY = y => Math.max(8, Math.min(d.height - th - 8, y));
+    const cand = [[r.right - d.left + 12, r.top - d.top - 10], [r.left - d.left - tw - 12, r.top - d.top - 10], [r.left - d.left, r.bottom - d.top + 12], [r.left - d.left, r.top - d.top - th - 12]].map(([x, y]) => [clampX(x), clampY(y)]);
+    const ov = ([x, y]) => keep.reduce((a, k) => { const w = Math.min(x + tw, k.right - d.left) - Math.max(x, k.left - d.left), h = Math.min(y + th, k.bottom - d.top) - Math.max(y, k.top - d.top); return a + (w > 0 && h > 0 ? w * h : 0); }, 0);
+    let best = cand[0], bo = ov(best); for (const c of cand.slice(1)) { const o = ov(c); if (o < bo) { best = c; bo = o; } }
+    tip.style.left = best[0] + "px"; tip.style.top = best[1] + "px";
+  }
+  /* Technologies exclusives : au survol, les autres options du groupe sont barrées */
+  function markRivals(n) {
+    tdlg.querySelectorAll(".tt-n.rival").forEach(e => e.classList.remove("rival"));
+    if (!n) return; const rk = new Set(exclOf(n)); if (!rk.size) return;
+    const byId = tdlg._tip && tdlg._tip.byId; if (!byId) return;
+    tdlg.querySelectorAll("[data-tnode]").forEach(e => { const m = byId.get(e.dataset.tnode); if (m && rk.has(m.k)) e.classList.add("rival"); });
   }
   tdlg.addEventListener("mouseover", e => { const nd = e.target.closest("[data-tnode]"); if (nd) showTip(nd); });
-  tdlg.addEventListener("mouseout", e => { if (e.target.closest("[data-tnode]") && !(e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest("[data-tnode]"))) { const t = tdlg.querySelector(".tt-tip"); if (t) t.hidden = true; } });
+  tdlg.addEventListener("mouseout", e => { if (e.target.closest("[data-tnode]") && !(e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest("[data-tnode]"))) { const t = tdlg.querySelector(".tt-tip"); if (t) t.hidden = true; markRivals(null); } });
+  /* Compétences exclusives (arbre des seigneurs et héros) : au survol, celles qui se verrouillent mutuellement sont barrées */
+  sdlg.addEventListener("mouseover", e => { const nd = e.target.closest("[data-sk]"); sdlg.querySelectorAll(".sk-n.rival").forEach(x => x.classList.remove("rival")); if (!nd) return;
+    const c = skCur(); if (!c || !c.st) return; const tree = SK.lords[c.st], i = +nd.dataset.sk, rv = new Set((tree[i].lk || []).map(x => x[0]));
+    tree.forEach((t, j) => { if ((t.lk || []).some(x => x[0] === i)) rv.add(j); });
+    rv.forEach(j => { const el = sdlg.querySelector(`[data-sk="${j}"]`); if (el && j !== i) el.classList.add("rival"); }); });
+  sdlg.addEventListener("mouseleave", () => sdlg.querySelectorAll(".sk-n.rival").forEach(x => x.classList.remove("rival")));
   tdlg.addEventListener("focusin", e => { const nd = e.target.closest("[data-tnode]"); if (nd) showTip(nd); });
   tdlg.addEventListener("input", e => { if ("techtier" in e.target.dataset) tdlg.querySelector("[data-ttxt]").textContent = e.target.value; });
   tdlg.addEventListener("change", e => {

@@ -558,3 +558,8 @@ aside details.adv[open]>summary{border-bottom:1px solid var(--gold3)}aside detai
 .cp-panel{color:var(--m);font-size:13px}.cp-panel summary{cursor:pointer;color:#d9c48f}.cp-panel ul{list-style:none;padding:0;margin:8px 0;display:grid;gap:5px}.cp-panel li{display:flex;align-items:flex-start;gap:6px;line-height:1.4}.cp-panel li .crest.xs{width:16px;height:19px;flex:none}.cp-panel li b{color:#e9dcc0;white-space:nowrap}
 .cp-u b .rormark{display:inline-flex;vertical-align:-3px;margin:0 3px 0 0}.cp-u b .rormark svg,.cp-u b .rormark img{width:14px;height:14px}
 .cp-ck{cursor:pointer}.cp-ck input{accent-color:var(--gold)}
+
+/* Options exclusives : au survol d'une technologie / compétence, les autres options du groupe sont barrées */
+#techdlg .tt-n.rival{filter:grayscale(1) brightness(.6)}#techdlg .tt-n.rival .tt-nm{text-decoration:line-through;text-decoration-thickness:2px;text-decoration-color:#e0503e}
+#techdlg .tt-n.rival::after,#skilldlg .sk-n.rival::after{content:"";position:absolute;inset:6px 4px;pointer-events:none;background:linear-gradient(to top right,transparent calc(50% - 1.5px),#e0503e calc(50% - 1.5px),#e0503e calc(50% + 1.5px),transparent calc(50% + 1.5px));filter:drop-shadow(0 0 3px #000)}
+#skilldlg .sk-n.rival{filter:grayscale(1) brightness(.65)}#skilldlg .sk-n.rival b{text-decoration:line-through;text-decoration-thickness:2px;text-decoration-color:#e0503e}
