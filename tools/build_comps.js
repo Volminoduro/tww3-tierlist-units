@@ -12,7 +12,7 @@
    Sortie (JSON) : pour chaque classe, les meilleures compositions finales (stratégie automatique des deux camps), les marges contre chaque race du panel (la matrice « contre X »), et les
    GRANDES LIGNES (présence et nombre moyen de chaque unité, part du coût par rôle, avec dispersion) sur les meilleures compositions.
    Mode (--mode) : « pool » (défaut, battle royale continu avec notes Elo, voir poolMain) ou « rounds » (meilleure réponse par tours, ci-dessus).
-   Usage : node tools/build_comps.js [--mode pool|rounds] [--steps 40] [--retired (garde la liste des armées retirées : très volumineux)] [--kids 16] [--budget 10000] [--rounds 3] [--history 2] [--panel race|class] [--only faction_ou_race,…] [--pop 20] [--gens 25] [--top 12] [--seed 1] [--out data/comps_samples.json] [--threads N] */
+   Usage : node tools/build_comps.js [--mode pool|rounds] [--steps 40] [--state data/comps_state.json] [--newseeds 2] [--reset] [--retired (garde la liste des armées retirées : très volumineux)] [--kids 16] [--budget 10000] [--rounds 3] [--history 2] [--panel race|class] [--only faction_ou_race,…] [--pop 20] [--gens 25] [--top 12] [--seed 1] [--out data/comps_samples.json] [--threads N] */
 const fs = require("fs"), path = require("path"), os = require("os");
 const {Worker, isMainThread, parentPort, workerData} = require("worker_threads");
 const Sim = require("../sim.js");
@@ -168,10 +168,46 @@ async function poolMain() {
   const pool = new Map(CLASSES.map(c => [c, []])), keys = new Map(CLASSES.map(c => [c, new Set()])), retired = new Map(CLASSES.map(c => [c, []]));
   let uid = 0;
   const add = (cls, c, rating, step) => { keys.get(cls).add(ckey(c)); const a = {id: ++uid, cls, c: canon(c), rating, games: 0, wins: 0, losses: 0, born: step}; pool.get(cls).push(a); return a; };
-  CLASSES.forEach((c, k) => { const rnd = mulberry(SEED * 1000 + k); for (let q = 0; q < 4; q++) { const comp = fill([], c.roster, i => WR(UL[i].id), rnd, 2 + q); if (!keys.get(c).has(ckey(comp))) add(c, comp, R0, 0); } });
+  /* ÉTAT PERSISTANT : les armées actives (et leurs notes) sont gardées d'un run à l'autre (--state, data/comps_state.json). Un nouveau run repart de l'état précédent : les meilleures armées sont conservées et
+     ré-affrontent les nouveaux candidats ; seules des armées neuves (--newseeds par classe, tirées avec une graine propre au run) sont ajoutées. Si le MODÈLE a changé (sim.js, duelcalc.js, données, budget :
+     empreinte fp), on garde les compositions (si elles sont encore valables) mais plus les notes : tout est recalibré. --reset ignore l'état. */
+  const crypto = require("crypto"), STATE = path.resolve(__dirname, "..", arg("state", "data/comps_state.json")), NEWSEEDS = +arg("newseeds", 2);
+  const FP = crypto.createHash("sha1").update(["sim.js", "duelcalc.js", "data/units.json"].map(f => fs.readFileSync(path.join(__dirname, "..", f))).join("\0") + JSON.stringify([BUDGET, QL, MAXN])).digest("hex").slice(0, 16);
+  let saved = null; if (!process.argv.includes("--reset")) { try { saved = JSON.parse(fs.readFileSync(STATE, "utf8")); } catch (e) { saved = null; } }
+  const sameModel = !!saved && saved.fp === FP, baseStep = saved ? saved.pas || 0 : 0, idIdx = new Map(UL.map((u, i) => [u.id, i]));
+  let restored = 0, dropped = 0;
+  CLASSES.forEach((c, k) => {
+    const ro = new Set(c.roster), mine = saved && saved.classes && saved.classes[c.key] || [];
+    const rnd = mulberry(SEED * 1000 + k + baseStep * 65537);
+    for (const a of mine) { let comp = a.c.map(([id, n]) => [idIdx.get(id), n]);
+      if (comp.some(([i, n]) => i === undefined || !ro.has(i) || !(n >= 1))) { dropped++; continue; }                         // unité disparue ou hors roster : abandonnée
+      if (countOf(comp) > MAXN || costOf(comp) > BUDGET) comp = trim(comp, rnd);                                              // budget plus bas : réparée (retire des exemplaires) plutôt qu'abandonnée
+      if (!comp.length || keys.get(c).has(ckey(comp))) { dropped++; continue; }
+      const x = add(c, comp, sameModel ? a.rating : R0, a.born || 0); if (sameModel) { x.games = a.games; x.wins = a.wins; x.losses = a.losses; } restored++; }
+    const fresh = mine.length ? NEWSEEDS : 4;
+    for (let q = 0, tries = 0; q < fresh && tries < 20; tries++) { const comp = fill([], c.roster, i => WR(UL[i].id), rnd, 2 + (q + tries) % 4); if (!keys.get(c).has(ckey(comp))) { add(c, comp, R0, baseStep); q++; } }
+  });
+  log(saved ? `état repris : ${restored} armées (${dropped} abandonnées), modèle ${sameModel ? "inchangé" : "CHANGÉ : notes recalculées"}, ${baseStep} pas déjà joués` : "pas d'état : départ à neuf");
   const champion = c => pool.get(c).reduce((b, a) => a.rating > b.rating ? a : b);
-  const rndAll = mulberry(SEED * 7919);
-  for (let step = 1; step <= STEPS; step++) {
+  const rndAll = mulberry(SEED * 7919 + baseStep);
+  const sampleOpp = cls => { const others = CLASSES.filter(c => c !== cls), opp = [champion(cls)];
+    for (const c of others.slice().sort(() => rndAll() - 0.5).slice(0, SAMPLE_CH)) opp.push(champion(c));
+    for (let q = 0; q < SAMPLE_RND; q++) { const m = pool.get(others[Math.floor(rndAll() * others.length)]); opp.push(m[Math.floor(rndAll() * m.length)]); }
+    return opp; };
+  const recenter = () => { const all = [...pool.values()].flat(); if (!all.length) return; const d = R0 - all.reduce((a, x) => a + x.rating, 0) / all.length; all.forEach(x => { x.rating += d; }); };   // les notes n'ont de sens que par différence : on recale la moyenne (pas d'inflation)
+  /* Calibrage : armées sans partie (neuves, ou toutes si le modèle a changé) jouées contre un échantillon du pool ; plusieurs passes si tout est à refaire (les notes des adversaires se précisent) */
+  const calibrate = async passes => {
+    for (let p = 0; p < passes; p++) for (const cls of CLASSES) {
+      const todo = pool.get(cls).filter(a => !sameModel || a.games === 0); if (!todo.length) continue;
+      const opp = sampleOpp(cls).filter(o => !todo.includes(o)); if (!opp.length) continue;
+      await setPanel(opp.map(a => a.c)); const res = await evalAll(todo.map(a => a.c), false);
+      todo.forEach((a, q) => { const sc = res[q].map(m => (m + 1) / 2); a.rating = fitRating(opp.map(o => o.rating), sc);
+        if (p === 0) { a.games = 0; a.wins = 0; a.losses = 0; } res[q].forEach(m => { a.games++; m > 0 ? a.wins++ : a.losses++; }); });
+    }
+    recenter(); };
+  const need = [...pool.values()].flat().some(a => a.games === 0);
+  if (need) { await calibrate(sameModel ? 1 : 3); log("calibrage fait"); }
+  for (let step = baseStep + 1; step <= baseStep + STEPS; step++) {
     let mean = 0, nm = 0;
     for (const cls of only) {
       const rnd = mulberry(SEED * 100003 + step * 1009 + CLASSES.indexOf(cls)), mine = pool.get(cls), cand = cls.roster, wr = i => WR(UL[i].id);
@@ -188,9 +224,7 @@ async function poolMain() {
         const k = ckey(c); if (!c.length || keys.get(cls).has(k)) continue; keys.get(cls).add(k); kids.push(c); parent.set(c, p); }
       if (!kids.length) continue;
       // adversaires : le champion de la classe, des champions d'autres classes, quelques membres au hasard d'autres classes
-      const others = CLASSES.filter(c => c !== cls), opp = [champion(cls)];
-      for (const c of others.slice().sort(() => rndAll() - 0.5).slice(0, SAMPLE_CH)) opp.push(champion(c));
-      for (let q = 0; q < SAMPLE_RND; q++) { const m = pool.get(others[Math.floor(rndAll() * others.length)]); opp.push(m[Math.floor(rndAll() * m.length)]); }
+      const opp = sampleOpp(cls);
       await setPanel(opp.map(a => a.c));
       const res = await evalAll(kids, false);
       kids.forEach((c, q) => {
@@ -203,7 +237,8 @@ async function poolMain() {
       sorted.forEach((a, rank) => { const weak = a.games >= LOSS_MIN_GAMES && a.losses / a.games >= LOSS_MAX; if (rank < MINACTIVE || (!weak && keep.length < MAXACTIVE)) keep.push(a); else retired.get(cls).push({...a, retiredAt: step}); });
       pool.set(cls, keep);
     }
-    if (step % 2 === 0 || step === STEPS) { const ch = only.map(c => champion(c).rating).sort((a, b) => b - a); log(`pas ${step}/${STEPS} : note moyenne des candidats ${nm ? (mean / nm).toFixed(0) : "-"}, champions ${ch[0].toFixed(0)} … ${ch[ch.length - 1].toFixed(0)}, ${[...pool.values()].reduce((a, l) => a + l.length, 0)} armées actives`); }
+    recenter();
+    if ((step - baseStep) % 2 === 0 || step === baseStep + STEPS) { const ch = only.map(c => champion(c).rating).sort((a, b) => b - a); log(`pas ${step - baseStep}/${STEPS} : note moyenne des candidats ${nm ? (mean / nm).toFixed(0) : "-"}, champions ${ch[0].toFixed(0)} … ${ch[ch.length - 1].toFixed(0)}, ${[...pool.values()].reduce((a, l) => a + l.length, 0)} armées actives`); }
   }
   // phase finale : meilleures compositions de chaque classe rejouées avec la stratégie automatique contre les champions de TOUTES les classes
   const champs = CLASSES.map(c => champion(c)); await setPanel(champs.map(a => a.c));
@@ -218,7 +253,8 @@ async function poolMain() {
   }
   const out = path.resolve(__dirname, "..", arg("out", "data/comps_pool.json"));
   fs.writeFileSync(out, JSON.stringify({version: 3, mode: "pool", budget: BUDGET, pas: STEPS, graine: SEED, paliers: QL, panelFinal: labels, classes}));
-  log("écrit", out); workers.forEach(w => w.terminate());
+  const state = {version: 1, fp: FP, pas: baseStep + STEPS, budget: BUDGET, classes: Object.fromEntries(CLASSES.map(c => [c.key, pool.get(c).map(a => ({c: a.c.map(([i, n]) => [UL[i].id, n]), rating: Math.round(a.rating * 10) / 10, games: a.games, wins: a.wins, losses: a.losses, born: a.born}))]))};
+  fs.writeFileSync(STATE, JSON.stringify(state)); log("écrit", out, "et l'état", STATE); workers.forEach(w => w.terminate());
 }
 
 /* ---------- Boucle principale : meilleure réponse itérée ---------- */
