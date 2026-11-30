@@ -12,7 +12,7 @@
    Sortie (JSON) : pour chaque classe, les meilleures compositions finales (stratégie automatique des deux camps), les marges contre chaque race du panel (la matrice « contre X »), et les
    GRANDES LIGNES (présence et nombre moyen de chaque unité, part du coût par rôle, avec dispersion) sur les meilleures compositions.
    Mode (--mode) : « pool » (défaut, battle royale continu avec notes Elo, voir poolMain) ou « rounds » (meilleure réponse par tours, ci-dessus).
-   Usage : node tools/build_comps.js [--mode pool|rounds] [--steps 40] [--kids 16] [--budget 10000] [--rounds 3] [--history 2] [--panel race|class] [--only faction_ou_race,…] [--pop 20] [--gens 25] [--top 12] [--seed 1] [--out data/comps_samples.json] [--threads N] */
+   Usage : node tools/build_comps.js [--mode pool|rounds] [--steps 40] [--retired (garde la liste des armées retirées : très volumineux)] [--kids 16] [--budget 10000] [--rounds 3] [--history 2] [--panel race|class] [--only faction_ou_race,…] [--pop 20] [--gens 25] [--top 12] [--seed 1] [--out data/comps_samples.json] [--threads N] */
 const fs = require("fs"), path = require("path"), os = require("os");
 const {Worker, isMainThread, parentPort, workerData} = require("worker_threads");
 const Sim = require("../sim.js");
@@ -30,7 +30,7 @@ const D = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "data", "units.j
 const UL = D.units.filter(u => u.role !== "lord" && u.role !== "hero" && u.cost > 0 && u.men > 0 && u.hp > 0);   // unités de l'armée (indices stables)
 const RACES = D.cultureOrder.filter(c => UL.some(u => u.races.has(c)));
 const NF = (() => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, "..", "data", "names_fr.js"), "utf8").replace(/^window\.TWW3_NAMES_FR=/, "").replace(/;\s*$/, "")); } catch (e) { return {}; } })();
-const unitName = u => (NF.units && NF.units[u.id]) || u.name, facName = f => (NF.factions && NF.factions[f]) || D.factions[f] || f;
+const unitName = u => (NF.units && NF.units[u.id]) || u.name, facName = f => { const t = (NF.factions && NF.factions[f]) || D.factions[f] || f; return /\{\{/.test(t) ? f.replace(/^wh\d?_(main|dlc\d+)_[a-z]{3}_/, "").replace(/_/g, " ") : t; };   // clé de traduction non résolue : repli sur la clé de la faction
 /* Classes de rosters : factions dont la liste d'unités (hors seigneurs et héros) est strictement la même ; au moins 8 unités */
 const CLASSES = (() => { const by = new Map();
   for (const f of Object.keys(D.facInfo)) { const r = UL.map((u, i) => u.factions.includes(f) ? i : -1).filter(i => i >= 0); if (r.length < 8) continue; const k = r.join(","); if (!by.has(k)) by.set(k, {roster: r, factions: []}); by.get(k).factions.push(f); }
@@ -213,7 +213,7 @@ async function poolMain() {
     classes[cls.key] = {faction: cls.main, nom: cls.label, race: cls.race, factions: cls.factions, unites: cls.roster.length,
       top: top.map(x => { const a = byKey.get(ckey(x.c)); return {c: x.c.map(([i, n]) => [UL[i].id, n]), noteAuto: +x.s.toFixed(4), m: x.m.map(v => +v.toFixed(3)), elo: Math.round(a.rating), parties: a.games, victoires: a.wins}; }),
       grandesLignes: outline(top), actives: act.length, retirees: retired.get(cls).length,
-      retirees_: retired.get(cls).map(a => ({c: a.c.map(([i, n]) => [UL[i].id, n]), elo: Math.round(a.rating), parties: a.games, victoires: a.wins, ne: a.born, retire: a.retiredAt}))};
+      retireesListe: !process.argv.includes("--retired") ? undefined : retired.get(cls).map(a => ({c: a.c.map(([i, n]) => [UL[i].id, n]), elo: Math.round(a.rating), parties: a.games, victoires: a.wins, ne: a.born, retire: a.retiredAt}))};
     log(`  ${cls.label} : elo ${Math.round(act[0].rating)}, ${act.length} actives / ${retired.get(cls).length} retirées, ${top[0].c.map(([i, n]) => n + "×" + unitName(UL[i])).join(", ")}`);
   }
   const out = path.resolve(__dirname, "..", arg("out", "data/comps_pool.json"));
