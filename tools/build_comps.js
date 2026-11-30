@@ -12,7 +12,7 @@
    Sortie (JSON) : pour chaque classe, les meilleures compositions finales (stratégie automatique des deux camps), les marges contre chaque race du panel (la matrice « contre X »), et les
    GRANDES LIGNES (présence et nombre moyen de chaque unité, part du coût par rôle, avec dispersion) sur les meilleures compositions.
    Mode (--mode) : « pool » (défaut, battle royale continu avec notes Elo, voir poolMain) ou « rounds » (meilleure réponse par tours, ci-dessus).
-   Usage : node tools/build_comps.js [--mode pool|rounds] [--steps 40] [--state data/comps_state.json] [--newseeds 2] [--reset] [--commit : commit local des deux fichiers de résultat] [--retired (garde la liste des armées retirées : très volumineux)] [--kids 16] [--budget 10000] [--rounds 3] [--history 2] [--panel race|class] [--only faction_ou_race,…] [--pop 20] [--gens 25] [--top 12] [--seed 1] [--out data/comps_samples.json] [--threads N] */
+   Usage : node tools/build_comps.js [--mode pool|rounds] [--steps 40] [--state data/comps_state.json] [--newseeds 2] [--import fichier_ou_dossier] [--export fichier] [--contribute : ouvre une PR avec vos nouvelles armées] [--reset] [--commit : commit local des deux fichiers de résultat] [--retired (garde la liste des armées retirées : très volumineux)] [--kids 16] [--budget 10000] [--rounds 3] [--history 2] [--panel race|class] [--only faction_ou_race,…] [--pop 20] [--gens 25] [--top 12] [--seed 1] [--out data/comps_samples.json] [--threads N] */
 const fs = require("fs"), path = require("path"), os = require("os");
 const {Worker, isMainThread, parentPort, workerData} = require("worker_threads");
 const Sim = require("../sim.js");
@@ -163,12 +163,32 @@ function fitRating(ros, sc) {                                              // no
   for (let i = 0; i < 40; i++) { const mid = (lo + hi) / 2; ros.reduce((a, ro) => a + expected(mid, ro), 0) < target ? lo = mid : hi = mid; }
   return (lo + hi) / 2;
 }
+/* Ouvre une pull request avec le fichier de contribution (contrib/…json) via l'API REST de GitHub (`gh api`) : aucune modification de l'arbre de travail local. Il faut gh connecté et le droit
+   d'écrire dans le dépôt ; sinon on explique quoi faire à la main. Le workflow .github/workflows/merge-contribs.yml fusionne les contributions quand la PR est acceptée. */
+async function openPR(body, n, log) {
+  const {execFileSync} = require("child_process"), gh = (...a) => execFileSync("gh", ["api", ...a], {encoding: "utf8", stdio: ["pipe", "pipe", "pipe"]});
+  const rid = Date.now().toString(36) + Math.random().toString(36).slice(2, 6), file = `contrib/${new Date().toISOString().slice(0, 10)}-${rid}.json`;
+  try {
+    const url = execFileSync("git", ["-C", path.resolve(__dirname, ".."), "remote", "get-url", "origin"], {encoding: "utf8"}).trim(), m = /github\.com[:/]([^/]+\/[^/.]+)/.exec(url); if (!m) throw new Error("dépôt GitHub introuvable");
+    const repo = m[1], base = JSON.parse(gh(`repos/${repo}/git/ref/heads/main`)).object.sha, branch = `contrib/${rid}`;
+    gh("-X", "POST", `repos/${repo}/git/refs`, "-f", `ref=refs/heads/${branch}`, "-f", `sha=${base}`);
+    execFileSync("gh", ["api", "-X", "PUT", `repos/${repo}/contents/${file}`, "--input", "-"], {input: JSON.stringify({message: `Contribution de compositions (${n} armées)`, content: Buffer.from(body).toString("base64"), branch}), encoding: "utf8", stdio: ["pipe", "pipe", "pipe"]});   // corps par l'entrée standard : un gros fichier dépasserait la taille d'un argument
+    const pr = JSON.parse(gh("-X", "POST", `repos/${repo}/pulls`, "-f", `title=Contribution de compositions (${n} armées)`, "-f", `head=${branch}`, "-f", "base=main",
+      "-f", `body=Armées trouvées par tools/build_comps.js, compositions seulement (les notes sont rejouées à la fusion). Fichier : ${file}.`));
+    log("pull request ouverte :", pr.html_url);
+  } catch (e) { log("PR impossible (" + String(e.stderr || e.message).split("\n")[0] + ") ; utilisez --export contribution.json et envoyez le fichier (dans contrib/) par pull request"); }
+}
 async function poolMain() {
   const onlyArg = arg("only", ""), only = onlyArg ? CLASSES.filter(c => onlyArg.split(",").some(k => c.factions.includes(k) || c.race === k)) : CLASSES, STEPS = +arg("steps", 40), KIDS = +arg("kids", 16);
   const t0 = Date.now(), log = (...a) => console.log(`[${((Date.now() - t0) / 1000).toFixed(0).padStart(5)} s]`, ...a);
   const pool = new Map(CLASSES.map(c => [c, []])), keys = new Map(CLASSES.map(c => [c, new Set()])), retired = new Map(CLASSES.map(c => [c, []]));
   let uid = 0;
   const add = (cls, c, rating, step) => { keys.get(cls).add(ckey(c)); const a = {id: ++uid, cls, c: canon(c), rating, games: 0, wins: 0, losses: 0, born: step}; pool.get(cls).push(a); return a; };
+  /* REGISTRE DES PARTIES PAR PAIRE : le simulateur est déterministe, une paire d'armées n'a donc qu'UN résultat ; on le garde (score de l'armée au plus petit id, dans [0, 1]).
+     Il sert à l'AJUSTEMENT GLOBAL des notes (Bradley-Terry, comme les classements de moteurs d'échecs : toutes les parties d'un coup, moyenne fixée à 1 500 ; pas d'inflation) et il est
+     conservé dans l'état (armées actives seulement, au plus PMAX paires par armée) : il garde les notes comparables d'un run, d'une contribution à l'autre. */
+  const pairs = new Map(), PMAX = 60;
+  const record = (a, b, scoreA) => { const [x, y, sx] = a.id < b.id ? [a, b, scoreA] : [b, a, 1 - scoreA]; pairs.set(x.id + "|" + y.id, sx); };
   /* ÉTAT PERSISTANT : les armées actives (et leurs notes) sont gardées d'un run à l'autre (--state, data/comps_state.json). Un nouveau run repart de l'état précédent : les meilleures armées sont conservées et
      ré-affrontent les nouveaux candidats ; seules des armées neuves (--newseeds par classe, tirées avec une graine propre au run) sont ajoutées. Si le MODÈLE a changé (sim.js, duelcalc.js, données, budget :
      empreinte fp), on garde les compositions (si elles sont encore valables) mais plus les notes : tout est recalibré. --reset ignore l'état. */
@@ -176,18 +196,26 @@ async function poolMain() {
   const FP = crypto.createHash("sha1").update(["sim.js", "duelcalc.js", "data/units.json"].map(f => fs.readFileSync(path.join(__dirname, "..", f))).join("\0") + JSON.stringify([BUDGET, QL, MAXN])).digest("hex").slice(0, 16);
   let saved = null; if (!process.argv.includes("--reset")) { try { saved = JSON.parse(fs.readFileSync(STATE, "utf8")); } catch (e) { saved = null; } }
   const sameModel = !!saved && saved.fp === FP, baseStep = saved ? saved.pas || 0 : 0, idIdx = new Map(UL.map((u, i) => [u.id, i]));
-  let restored = 0, dropped = 0;
-  CLASSES.forEach((c, k) => {
-    const ro = new Set(c.roster), mine = saved && saved.classes && saved.classes[c.key] || [];
-    const rnd = mulberry(SEED * 1000 + k + baseStep * 65537);
-    for (const a of mine) { let comp = a.c.map(([id, n]) => [idIdx.get(id), n]);
-      if (comp.some(([i, n]) => i === undefined || !ro.has(i) || !(n >= 1))) { dropped++; continue; }                         // unité disparue ou hors roster : abandonnée
-      if (countOf(comp) > MAXN || costOf(comp) > BUDGET) comp = trim(comp, rnd);                                              // budget plus bas : réparée (retire des exemplaires) plutôt qu'abandonnée
-      if (!comp.length || keys.get(c).has(ckey(comp))) { dropped++; continue; }
-      const x = add(c, comp, sameModel ? a.rating : R0, a.born || 0); if (sameModel) { x.games = a.games; x.wins = a.wins; x.losses = a.losses; } restored++; }
-    const fresh = mine.length ? NEWSEEDS : 4;
-    for (let q = 0, tries = 0; q < fresh && tries < 20; tries++) { const comp = fill([], c.roster, i => WR(UL[i].id), rnd, 2 + (q + tries) % 4); if (!keys.get(c).has(ckey(comp))) { add(c, comp, R0, baseStep); q++; } }
-  });
+  let restored = 0, dropped = 0, imported = 0;
+  const savedList = !saved ? [] : saved.armies ? saved.armies : Object.entries(saved.classes || {}).flatMap(([k, l]) => l.map(x => ({...x, cls: k})));   // v2 : liste à plat ; v1 : par classe
+  const byIdx = new Map(), byCls = new Map(CLASSES.map(c => [c.key, c])), rndOf = new Map(CLASSES.map((c, k) => [c, mulberry(SEED * 1000 + k + baseStep * 65537)]));
+  /* Valide une composition venue de l'extérieur (état ancien ou contribution) : unités connues et dans le roster de la classe, quantités entières, budget réparé ; renvoie null si inutilisable */
+  const accept = (c, comp0) => { const ro = new Set(c.roster); if (!Array.isArray(comp0) || comp0.length < 1 || comp0.length > 40) return null;
+    let comp = []; for (const e of comp0) { if (!Array.isArray(e) || !idIdx.has(e[0]) || !Number.isInteger(e[1]) || e[1] < 1 || e[1] > MAXN || !ro.has(idIdx.get(e[0]))) return null; comp.push([idIdx.get(e[0]), e[1]]); }
+    if (countOf(comp) > MAXN || costOf(comp) > BUDGET) comp = trim(comp, rndOf.get(c));                                       // budget plus bas : réparée plutôt qu'abandonnée
+    return comp.length && !keys.get(c).has(ckey(comp)) ? comp : null; };
+  savedList.forEach((a, i) => { const c = byCls.get(a.cls); const comp = c && accept(c, a.c); if (!comp) { dropped++; return; }
+    const x = add(c, comp, sameModel ? a.rating : R0, a.born || 0); if (sameModel) { x.games = a.games; x.wins = a.wins; x.losses = a.losses; } byIdx.set(i, x); restored++; });
+  if (sameModel && saved.pairs) for (const [i, j, s] of saved.pairs) { const x = byIdx.get(i), y = byIdx.get(j); if (x && y) record(x, y, s); }
+  /* Contributions (--import fichier_ou_dossier,…) : compositions seulement (les notes d'autrui ne comptent pas : tout est rejoué ici) ; validées une à une */
+  const importArg = arg("import", "");
+  if (importArg) { const files = importArg.split(",").flatMap(p => { const q = path.resolve(p); return fs.existsSync(q) && fs.statSync(q).isDirectory() ? fs.readdirSync(q).filter(f => f.endsWith(".json")).map(f => path.join(q, f)) : [q]; });
+    for (const f of files) { let o; try { o = JSON.parse(fs.readFileSync(f, "utf8")); } catch (e) { console.log("contribution illisible :", f); continue; }
+      for (const [k, l] of Object.entries(o.classes || {})) { const c = byCls.get(k); if (!c || !Array.isArray(l)) continue;
+        for (const x of l.slice(0, 200)) { const comp = accept(c, x && x.c); if (comp) { add(c, comp, R0, baseStep); imported++; } } } }
+    console.log(`${imported} armées importées de ${files.length} fichier(s)`); }
+  CLASSES.forEach(c => { const rnd = rndOf.get(c), fresh = pool.get(c).length ? NEWSEEDS : 4;
+    for (let q = 0, tries = 0; q < fresh && tries < 20; tries++) { const comp = fill([], c.roster, i => WR(UL[i].id), rnd, 2 + (q + tries) % 4); if (!keys.get(c).has(ckey(comp))) { add(c, comp, R0, baseStep); q++; } } });
   log(saved ? `état repris : ${restored} armées (${dropped} abandonnées), modèle ${sameModel ? "inchangé" : "CHANGÉ : notes recalculées"}, ${baseStep} pas déjà joués` : "pas d'état : départ à neuf");
   const champion = c => pool.get(c).reduce((b, a) => a.rating > b.rating ? a : b);
   const rndAll = mulberry(SEED * 7919 + baseStep);
@@ -196,6 +224,20 @@ async function poolMain() {
     for (let q = 0; q < SAMPLE_RND; q++) { const m = pool.get(others[Math.floor(rndAll() * others.length)]); opp.push(m[Math.floor(rndAll() * m.length)]); }
     return opp; };
   const recenter = () => { const all = [...pool.values()].flat(); if (!all.length) return; const d = R0 - all.reduce((a, x) => a + x.rating, 0) / all.length; all.forEach(x => { x.rating += d; }); };   // les notes n'ont de sens que par différence : on recale la moyenne (pas d'inflation)
+  const activeIds = () => new Set([...pool.values()].flat().map(a => a.id));
+  const prunePairs = () => { const ok = activeIds(); for (const k of pairs.keys()) { const [x, y] = k.split("|"); if (!ok.has(+x) || !ok.has(+y)) pairs.delete(k); } };
+  /* Ajustement GLOBAL (Bradley-Terry) : toutes les parties du registre d'un coup, itérations de Newton à pas amorti ; 2 parties virtuelles nulles contre 1 500 par armée (garde les notes finies pour une
+     armée invaincue) ; moyenne ramenée à 1 500. Remplace les notes « au fil de l'eau » (qui dérivaient) par celles que l'ensemble des parties justifie. */
+  const globalFit = () => {
+    const all = [...pool.values()].flat(), ix = new Map(all.map((a, i) => [a.id, i])), n = all.length, L = Math.log(10) / ELO, r = Float64Array.from(all, a => a.rating), P = [];
+    for (const [k, sc] of pairs) { const [x, y] = k.split("|"); if (ix.has(+x) && ix.has(+y)) P.push([ix.get(+x), ix.get(+y), sc]); }
+    const has = new Uint8Array(n); for (const [a, b] of P) { has[a] = 1; has[b] = 1; }   // une armée sans aucune partie enregistrée (état ancien) garde sa note : rien ne la justifie ni ne la contredit
+    for (let it = 0; it < 300; it++) { const num = new Float64Array(n), den = new Float64Array(n).fill(1e-9); let move = 0;
+      for (let i = 0; i < n; i++) { const p = expected(r[i], R0); num[i] += 2 * (0.5 - p); den[i] += 2 * p * (1 - p) * L; }
+      for (const [a, b, sc] of P) { const pa = expected(r[a], r[b]), w = pa * (1 - pa) * L; num[a] += sc - pa; den[a] += w; num[b] += pa - sc; den[b] += w; }
+      for (let i = 0; i < n; i++) { if (!has[i]) continue; const d = Math.max(-50, Math.min(50, num[i] / den[i])); r[i] += d; move = Math.max(move, Math.abs(d)); }
+      if (move < 0.01) break; }
+    all.forEach((a, i) => { a.rating = r[i]; }); recenter(); return P.length; };
   /* Calibrage : armées sans partie (neuves, ou toutes si le modèle a changé) jouées contre un échantillon du pool ; plusieurs passes si tout est à refaire (les notes des adversaires se précisent) */
   const calibrate = async passes => {
     for (let p = 0; p < passes; p++) for (const cls of CLASSES) {
@@ -203,7 +245,7 @@ async function poolMain() {
       const opp = sampleOpp(cls).filter(o => !todo.includes(o)); if (!opp.length) continue;
       await setPanel(opp.map(a => a.c)); const res = await evalAll(todo.map(a => a.c), false);
       todo.forEach((a, q) => { const sc = res[q].map(m => (m + 1) / 2); a.rating = fitRating(opp.map(o => o.rating), sc);
-        if (p === 0) { a.games = 0; a.wins = 0; a.losses = 0; } res[q].forEach(m => { a.games++; m > 0 ? a.wins++ : a.losses++; }); });
+        if (p === 0) { a.games = 0; a.wins = 0; a.losses = 0; } res[q].forEach((m, j) => { a.games++; m > 0 ? a.wins++ : a.losses++; record(a, opp[j], sc[j]); }); });
     }
     recenter(); };
   const need = [...pool.values()].flat().some(a => a.games === 0);
@@ -230,7 +272,7 @@ async function poolMain() {
       const res = await evalAll(kids, false);
       kids.forEach((c, q) => {
         const sc = res[q].map(m => (m + 1) / 2), R = fitRating(opp.map(a => a.rating), sc), a = add(cls, c, R, step);
-        opp.forEach((o, j) => { const win = res[q][j] > 0; a.games++; o.games++; if (win) { a.wins++; o.losses++; } else { a.losses++; o.wins++; } o.rating += KOPP * ((1 - sc[j]) - expected(o.rating, R)); });
+        opp.forEach((o, j) => { record(a, o, sc[j]); const win = res[q][j] > 0; a.games++; o.games++; if (win) { a.wins++; o.losses++; } else { a.losses++; o.wins++; } o.rating += KOPP * ((1 - sc[j]) - expected(o.rating, R)); });
         mean += R; nm++;
       });
       // retrait : trop faibles seulement (battues dans ≥ 90 % de leurs parties) ; borne de taille : les plus mal notées ; au moins MINACTIVE armées restent
@@ -238,9 +280,10 @@ async function poolMain() {
       sorted.forEach((a, rank) => { const weak = a.games >= LOSS_MIN_GAMES && a.losses / a.games >= LOSS_MAX; if (rank < MINACTIVE || (!weak && keep.length < MAXACTIVE)) keep.push(a); else retired.get(cls).push({...a, retiredAt: step}); });
       pool.set(cls, keep);
     }
-    recenter();
+    recenter(); if ((step - baseStep) % 5 === 0) prunePairs();
     if ((step - baseStep) % 2 === 0 || step === baseStep + STEPS) { const ch = only.map(c => champion(c).rating).sort((a, b) => b - a); log(`pas ${step - baseStep}/${STEPS} : note moyenne des candidats ${nm ? (mean / nm).toFixed(0) : "-"}, champions ${ch[0].toFixed(0)} … ${ch[ch.length - 1].toFixed(0)}, ${[...pool.values()].reduce((a, l) => a + l.length, 0)} armées actives`); }
   }
+  prunePairs(); const nPairs = globalFit(); log(`ajustement global des notes sur ${nPairs} parties (paires d'armées actives)`);
   // phase finale : meilleures compositions de chaque classe rejouées avec la stratégie automatique contre les champions de TOUTES les classes
   const champs = CLASSES.map(c => champion(c)); await setPanel(champs.map(a => a.c));
   const labels = CLASSES.map(c => ({faction: c.main, race: c.race})), classes = {};
@@ -257,8 +300,20 @@ async function poolMain() {
   let prev = null; try { prev = JSON.parse(fs.readFileSync(out, "utf8")); } catch (e) { prev = null; }
   const keepOld = prev && prev.fp === FP && prev.classes ? prev.classes : {};
   fs.writeFileSync(out, JSON.stringify({version: 3, mode: "pool", fp: FP, budget: BUDGET, pas: baseStep + STEPS, graine: SEED, paliers: QL, panelFinal: labels, classes: {...keepOld, ...classes}}));
-  const state = {version: 1, fp: FP, pas: baseStep + STEPS, budget: BUDGET, classes: Object.fromEntries(CLASSES.map(c => [c.key, pool.get(c).map(a => ({c: a.c.map(([i, n]) => [UL[i].id, n]), rating: Math.round(a.rating * 10) / 10, games: a.games, wins: a.wins, losses: a.losses, born: a.born}))]))};
+  const flat = [...pool.values()].flat(), idxOf = new Map(flat.map((a, i) => [a.id, i])), cnt = new Map(), pl = [];
+  for (const [k, sc] of [...pairs].reverse()) { const [x, y] = k.split("|").map(Number); if (!idxOf.has(x) || !idxOf.has(y) || (cnt.get(x) || 0) >= PMAX || (cnt.get(y) || 0) >= PMAX) continue; cnt.set(x, (cnt.get(x) || 0) + 1); cnt.set(y, (cnt.get(y) || 0) + 1); pl.push([idxOf.get(x), idxOf.get(y), Math.round(sc * 1000) / 1000]); }
+  const state = {version: 2, fp: FP, pas: baseStep + STEPS, budget: BUDGET,
+    armies: flat.map(a => ({cls: a.cls.key, c: a.c.map(([i, n]) => [UL[i].id, n]), rating: Math.round(a.rating * 10) / 10, games: a.games, wins: a.wins, losses: a.losses, born: a.born})), pairs: pl};
   fs.writeFileSync(STATE, JSON.stringify(state)); log("écrit", out, "et l'état", STATE); workers.forEach(w => w.terminate());
+  /* Contribution : les armées NEUVES de ce run (nées après l'état de départ) les mieux notées de chaque classe, compositions seulement (les notes sont rejouées par qui les reçoit) */
+  const exportFile = arg("export", ""), contribute = process.argv.includes("--contribute");
+  if (exportFile || contribute) {
+    const cl = {}, topN = +arg("contrib-top", 12); for (const c of CLASSES) { const l = pool.get(c).filter(a => a.born > baseStep).sort((a, b) => b.rating - a.rating).slice(0, topN); if (l.length) cl[c.key] = l.map(a => ({c: a.c.map(([i, n]) => [UL[i].id, n])})); }
+    const nC = Object.values(cl).reduce((a, l) => a + l.length, 0), body = JSON.stringify({version: 1, budget: BUDGET, pas: baseStep + STEPS, classes: cl});
+    if (!nC) log("aucune armée neuve à exporter");
+    else if (exportFile) { fs.writeFileSync(path.resolve(exportFile), body); log(`contribution écrite : ${exportFile} (${nC} armées)`); }
+    if (contribute && nC) await openPR(body, nC, log);
+  }
   if (process.argv.includes("--commit")) {   // les résultats vivent dans le dépôt : commit local (le push reste à faire à la main)
     const {execFileSync} = require("child_process"), root = path.resolve(__dirname, ".."), git = (...a) => execFileSync("git", ["-C", root, ...a], {encoding: "utf8"});
     try { git("add", "--", out, STATE); git("commit", "-m", `Compositions : ${STEPS} pas de plus (${baseStep + STEPS} au total), ${only.length} classe(s) de factions\n\nRésultat : ${path.relative(root, out)} ; état : ${path.relative(root, STATE)}`, "--", out, STATE); log("commit fait (à pousser)"); }
