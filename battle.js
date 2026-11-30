@@ -169,7 +169,7 @@ function draw(side) {
   const nU = a.reduce((s,e) => s+e.count, 0), up = a.reduce((s,e) => s+upk(side,e)*e.count, 0), c = a.reduce((s,e) => s+e.u.upkeep*e.count, 0);
   $$(".tot", el).innerHTML = `<b>${nU}</b> unité(s)/${MAX_ARMY}${nU>=MAX_ARMY?' <span style="color:#ff9272">limite atteinte</span>':""} · coût de recrutement <b class="up">${fmt(up)} or</b> · entretien (info) <b>${fmt(c)}</b>`;
   $$(".list", el).querySelectorAll("input").forEach(i => i.onchange = () => { const e = ARMY[side][+i.dataset.i]; e.count = clamp(Math.floor(+i.value) || 1, 1, MAX_ARMY - (countOf(side) - e.count)); draw(side); });
-  updateSum(side, nU, up);
+  updateSum(side, nU, up); { const br = document.querySelector("#bstick .bres"); if (br) br.classList.add("stale"); }   // armée modifiée depuis la dernière simulation : verdict grisé
   renderLordList(side); if (ROSTER[side]) ROSTER[side].mark();
   const {f, b} = frontBack(side), h = $(`#pr${side}h`); if (h) h.textContent = `Écran : ${f} unité(s) de ligne pour ${b} de tir/artillerie`;
   $$(".list", el).querySelectorAll(".x").forEach(b => b.onclick = () => { ARMY[side].splice(+b.dataset.i, 1); draw(side); });
@@ -209,39 +209,43 @@ $("#sim").onclick = () => {
    ${bc.html}
    <table><tr><th>Camp</th><th>Unité</th><th>Hommes</th><th>PV restants</th><th>État</th><th>Coût</th></tr>${rows}</table></div>`;
   bc.init($("#result .bchart"));
+  /* Verdict dans la barre ancrée (cliquable) et défilement jusqu'au résultat : on lance depuis le haut et on arrive sur le détail */
+  const bres = document.querySelector("#bstick .bres");
+  if (bres) { bres.hidden = false; bres.className = `bres ${win || ""}`; bres.innerHTML = `<b>${win ? `Victoire de l'armée ${win}` : "Match nul"}</b><span>après ${r.time} s · A ${fmt(r.sA)} / ${fmt(r.tot.A)} or · B ${fmt(r.sB)} / ${fmt(r.tot.B)} or</span><em>voir le détail ↓</em>`; }
+  { const bar = document.getElementById("bstick"); if (bar) document.documentElement.style.setProperty("--bh", bar.offsetHeight + "px"); }   // la barre vient de grandir (verdict) : marge à jour AVANT de défiler
+  $("#result").scrollIntoView({behavior: "smooth", block: "start"});
 };
-/* Frise du combat : coût survivant de chaque armée seconde par seconde (courbes A bleu / B orange), puis décomposition PAR UNITÉ de chaque armée (aires empilées). Le curseur (souris ou doigt) lit la seconde
-   survolée sur les trois graphiques : coût et part restante de chaque unité, hommes encore debout, unités détruites ou en déroute. Valeurs reconstruites depuis les PV de chaque unité à chaque seconde (S[].hist)
-   et la seconde de sortie du combat (S[].outT) : leur somme redonne exactement la courbe de coût survivant du simulateur. */
+/* Frise du combat : coût survivant de chaque armée seconde par seconde (courbes A bleu / B orange). Le curseur (souris ou doigt) lit la seconde survolée : coût de chaque armée et, pour la courbe LA PLUS PROCHE
+   du pointeur, la composition de l'armée à cet instant (coût et part restante de chaque unité, hommes debout, unités détruites ou en déroute). Valeurs reconstruites depuis les PV de chaque unité à chaque
+   seconde (S[].hist) et la seconde de sortie du combat (S[].outT) : leur somme redonne exactement la courbe de coût survivant du simulateur. */
 function battleChart(r) {
-  const T = Math.max(1, r.time), W = 1000, H = 150, my = Math.max(r.tot.A, r.tot.B) || 1;
-  const col = (s, i) => s === "A" ? `hsl(${200 + (i * 37) % 70},72%,${46 + (i % 3) * 8}%)` : `hsl(${(i * 29) % 52},80%,${52 + (i % 3) * 7}%)`;
+  const T = Math.max(1, r.time), W = 1000, H = 260, my = Math.max(r.tot.A, r.tot.B) || 1;
   const poolAt = (x, t) => t <= 0 ? x.pool0 : x.hist[Math.min(t - 1, x.hist.length - 1)];
   const alive = (x, t) => !(x.outT >= 0 && t > x.outT);
   const val = (x, t) => alive(x, t) ? x.up * poolAt(x, t) / x.pool0 : 0;
   const tot = {A: [], B: []}; for (const s of ["A", "B"]) for (let t = 0; t <= T; t++) tot[s].push(r.S[s].reduce((a, x) => a + val(x, t), 0));
-  const X = t => (t / T * W).toFixed(1), Y = v => (H - 4 - v / my * (H - 8)).toFixed(1), step = Math.max(1, Math.ceil(T / 300));
+  const X = t => (t / T * W).toFixed(1), Y = v => (H - 6 - v / my * (H - 12)).toFixed(1), step = Math.max(1, Math.ceil(T / 400));
   const ts = []; for (let t = 0; t <= T; t += step) ts.push(t); if (ts[ts.length - 1] !== T) ts.push(T);
-  const lines = ["A", "B"].map(s => `<polyline class="bl ${s}" fill="none" stroke="${s === "A" ? "#6aa9ff" : "#ff8a6a"}" stroke-width="2" vector-effect="non-scaling-stroke" points="${ts.map(t => `${X(t)},${Y(tot[s][t])}`).join(" ")}"/>`).join("");
-  const stack = s => { const us = r.S[s], cum = ts.map(() => 0); return us.map((x, i) => { const lo = cum.slice(); ts.forEach((t, k) => { cum[k] += val(x, t); });
-      const top = ts.map((t, k) => `${X(t)},${Y(cum[k])}`), bot = ts.map((t, k) => `${X(t)},${Y(lo[k])}`).reverse();
-      return `<polygon points="${top.concat(bot).join(" ")}" fill="${col(s, i)}" stroke="#0008" stroke-width=".6" vector-effect="non-scaling-stroke"/>`; }).join(""); };
+  const COL = {A: "#6aa9ff", B: "#ff8a6a"};
+  const lines = ["A", "B"].map(s => `<polyline class="bl ${s}" fill="none" stroke="${COL[s]}" stroke-width="2.5" vector-effect="non-scaling-stroke" points="${ts.map(t => `${X(t)},${Y(tot[s][t])}`).join(" ")}"/>`).join("");
   const tick = T <= 40 ? 5 : T <= 90 ? 10 : T <= 200 ? 20 : T <= 450 ? 50 : 100, ticks = []; for (let t = 0; t <= T; t += tick) ticks.push(t);
-  const panel = (p, title, body) => `<div class="bpanel" data-p="${p}"><b class="bt">${title}</b><span class="by">${fmt(my)} or</span><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${ticks.map(t => `<line x1="${X(t)}" x2="${X(t)}" y1="0" y2="${H}" class="bg"/>`).join("")}${body}</svg></div>`;
-  const leg = s => `<div class="bleg ${s}"><b>Armée ${s}</b>${r.S[s].map((x, i) => `<span><i style="background:${col(s, i)}"></i>${htmlEsc(x.u.name)}${x.cnt > 1 ? ` ×${Math.round(x.cnt * 100) / 100}` : ""}</span>`).join("")}</div>`;
-  const html = `<div class="bchart" tabindex="0" aria-label="Frise du combat : survolez ou déplacez le curseur pour lire chaque seconde"><div class="bpanels">${panel("tot", "Coût survivant · armée A (bleu) et armée B (orange)", lines)}${panel("A", "Armée A : coût survivant par unité", stack("A"))}${panel("B", "Armée B : coût survivant par unité", stack("B"))}
-    <div class="bcur"></div><div class="btip"></div></div><div class="bax">${ticks.map(t => `<span style="left:${t / T * 100}%">${t} s</span>`).join("")}</div>${leg("A")}${leg("B")}<small class="bhint">Survolez la frise (ou touchez-la) pour lire la seconde : coût restant, part de chaque unité et hommes debout.</small></div>`;
+  const html = `<div class="bchart" tabindex="0" aria-label="Frise du combat : survolez ou déplacez le curseur pour lire chaque seconde"><div class="bpanels"><div class="bpanel" data-p="tot"><b class="bt">Coût survivant · armée A (bleu) et armée B (orange)</b><span class="by">${fmt(my)} or</span>
+    <svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${ticks.map(t => `<line x1="${X(t)}" x2="${X(t)}" y1="0" y2="${H}" class="bg"/>`).join("")}${lines}</svg><i class="bdot A"></i><i class="bdot B"></i></div>
+    <div class="bcur"></div><div class="btip"></div></div><div class="bax">${ticks.map(t => `<span style="left:${t / T * 100}%">${t} s</span>`).join("")}</div><small class="bhint">Survolez une courbe (ou touchez-la) : la composition de l'armée la plus proche du pointeur s'affiche pour la seconde lue.</small></div>`;
   const init = root => {
-    if (!root) return; const area = root.querySelector(".bpanels"), cur = root.querySelector(".bcur"), tip = root.querySelector(".btip");
-    const sideRows = (s, t) => r.S[s].map((x, i) => { const v = val(x, t), f = alive(x, t) ? poolAt(x, t) / x.pool0 : 0, men = x.cnt * x.u.men * f, state = alive(x, t) ? "" : x.routed ? " · en déroute" : " · détruite";
-      return {v, html: `<div class="br"><i style="background:${col(s, i)}"></i><span>${htmlEsc(x.u.name)}${state}</span><b>${fmt(v)} or</b><em>${Math.round(f * 100)} % · ${fmt(men)} h.</em></div>`}; }).sort((a, b) => b.v - a.v).map(o => o.html).join("");
-    const show = e => { const rc = area.getBoundingClientRect(), f = Math.min(1, Math.max(0, (e.clientX - rc.left) / rc.width)), t = Math.round(f * T), p = (e.target.closest && e.target.closest(".bpanel") || {dataset: {p: "tot"}}).dataset.p;
+    if (!root) return; const area = root.querySelector(".bpanels"), cur = root.querySelector(".bcur"), tip = root.querySelector(".btip"), dots = {A: root.querySelector(".bdot.A"), B: root.querySelector(".bdot.B")};
+    const compo = (s, t) => r.S[s].map(x => { const v = val(x, t), f = alive(x, t) ? poolAt(x, t) / x.pool0 : 0, men = x.cnt * x.u.men * f, state = alive(x, t) ? "" : x.routed ? " · en déroute" : " · détruite";
+      return {v, html: `<div class="br"><span>${htmlEsc(x.u.name)}${x.cnt > 1 ? ` ×${Math.round(x.cnt * 100) / 100}` : ""}${state}</span><b>${fmt(v)} or</b><em>${Math.round(f * 100)} % · ${fmt(men)} h.</em></div>`}; }).sort((a, b) => b.v - a.v).map(o => o.html).join("");
+    const show = e => { const rc = area.getBoundingClientRect(), f = Math.min(1, Math.max(0, (e.clientX - rc.left) / rc.width)), t = Math.round(f * T), yPx = e.clientY - rc.top;
+      const py = s => (+Y(tot[s][t]) / H) * rc.height, near = Math.abs(py("A") - yPx) <= Math.abs(py("B") - yPx) ? "A" : "B";   // courbe la plus proche du pointeur
       const head = `<div class="bh">${t} s${t < r.T0 ? " · approche" : ""}</div>`;
-      const body = p === "tot" ? ["A", "B"].map(s => `<div class="br tt ${s}"><span>Armée ${s}</span><b>${fmt(tot[s][t])} / ${fmt(r.tot[s])} or</b><em>${Math.round(tot[s][t] / (r.tot[s] || 1) * 100)} % · ${r.S[s].filter(x => alive(x, t)).length} / ${r.S[s].length} unités</em></div>`).join("")
-        : `<div class="br tt ${p}"><span>Armée ${p}</span><b>${fmt(tot[p][t])} / ${fmt(r.tot[p])} or</b><em>${Math.round(tot[p][t] / (r.tot[p] || 1) * 100)} %</em></div>` + sideRows(p, t);
-      tip.innerHTML = head + body; cur.style.left = f * 100 + "%"; cur.style.display = tip.style.display = "block";
-      const tw = tip.offsetWidth; tip.style.left = (f > 0.55 ? Math.max(4, f * rc.width - tw - 12) : Math.min(rc.width - tw - 4, f * rc.width + 12)) + "px"; tip.style.top = Math.max(0, Math.min(e.clientY - rc.top - 10, rc.height - tip.offsetHeight)) + "px"; };
-    area.addEventListener("pointermove", show); area.addEventListener("pointerdown", show); area.addEventListener("pointerleave", () => { cur.style.display = tip.style.display = "none"; });
+      const line = s => `<div class="br tt ${s}${s === near ? " near" : ""}"><span>Armée ${s}</span><b>${fmt(tot[s][t])} / ${fmt(r.tot[s])} or</b><em>${Math.round(tot[s][t] / (r.tot[s] || 1) * 100)} % · ${r.S[s].filter(x => alive(x, t)).length} / ${r.S[s].length} unités</em></div>`;
+      tip.innerHTML = head + line("A") + line("B") + `<div class="bsub ${near}">Composition de l'armée ${near}</div>` + compo(near, t);
+      for (const s of ["A", "B"]) { dots[s].style.left = f * 100 + "%"; dots[s].style.top = py(s) + "px"; dots[s].style.display = "block"; dots[s].classList.toggle("near", s === near); }
+      cur.style.left = f * 100 + "%"; cur.style.display = tip.style.display = "block";
+      const tw = tip.offsetWidth; tip.style.left = (f > 0.55 ? Math.max(4, f * rc.width - tw - 14) : Math.min(rc.width - tw - 4, f * rc.width + 14)) + "px"; tip.style.top = Math.max(0, Math.min(yPx - 10, rc.height - tip.offsetHeight)) + "px"; };
+    const hide = () => { cur.style.display = tip.style.display = "none"; dots.A.style.display = dots.B.style.display = "none"; };
+    area.addEventListener("pointermove", show); area.addEventListener("pointerdown", show); area.addEventListener("pointerleave", hide);
   };
   return {html, init};
 }
@@ -249,9 +253,11 @@ function battleChart(r) {
    Sur un écran étroit, seule une barre compacte (récapitulatifs + ▶ Simuler) reste ancrée ; les réglages restent sous les armées. */
 (() => {
   const tab = document.getElementById("tab-battle"), params = document.getElementById("bparams"), result = document.getElementById("result"), bar = document.createElement("div");
-  bar.id = "bstick"; bar.innerHTML = `<div class="bsum" data-side="A"></div><div class="bmid"><button type="button" class="bsim" title="Lancer la simulation">▶ Simuler</button></div><div class="bsum" data-side="B"></div>`;
+  bar.id = "bstick"; bar.innerHTML = `<div class="bsum" data-side="A"></div><div class="bmid"><button type="button" class="bsim" title="Lancer la simulation">▶ Simuler</button></div><div class="bsum" data-side="B"></div><button type="button" class="bres" hidden title="Aller au résultat détaillé"></button>`;
   tab.insertBefore(bar, document.getElementById("armies"));
   bar.querySelector(".bsim").onclick = () => document.getElementById("sim").click();
+  bar.querySelector(".bres").onclick = () => result.scrollIntoView({behavior: "smooth", block: "start"});
+  new ResizeObserver(() => document.documentElement.style.setProperty("--bh", bar.offsetHeight + "px")).observe(bar);   // hauteur de la barre : marge de défilement du résultat
   const mid = bar.querySelector(".bmid"), mq = matchMedia("(min-width: 1280px)");
   const place = () => { if (mq.matches) mid.appendChild(params); else tab.insertBefore(params, result); };
   mq.addEventListener("change", place); place();
