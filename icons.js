@@ -1,5 +1,5 @@
 "use strict";
-/* Emblèmes de rôle (SVG originaux) + portraits optionnels extraits du jeu (img/units/<id>.png, listés dans data/icons.js). */
+/* Emblèmes de rôle (SVG originaux) + portraits optionnels extraits du jeu (img/units/<id>.webp, repli .png, listés dans data/icons.js). */
 const ROLE_ICON = {
   inf_melee: '<path d="M24 5 38 10v13c0 9-6 16-14 20C16 39 10 32 10 23V10z"/><path d="M24 13v22M18 20h12"/>',
   inf_ranged: '<path d="M17 7c19 8 19 26 0 34M17 7v34"/><path d="M8 24h31M39 24l-6-4v8z"/>',
@@ -60,8 +60,8 @@ function iconId(u) {
 let _ICON_BY_NAME = null;
 function portrait(u, cls = "") {
   const svg = `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ROLE_ICON[u.role] || ROLE_ICON._}</svg>`;
-  const ic = iconId(u), img = ic ? `<img src="img/units/${ic}.png" alt="" loading="lazy" onload="if(this.naturalWidth/this.naturalHeight>.8)this.classList.add('sq')" onerror="this.remove()">` : "";
-  return `<span class="pt ${cls}${u.ror ? " ror" : ""}"${ic ? ` style="--pi:url('img/units/${ic}.png')"` : ""}>${svg}${img}</span>`;
+  const ic = iconId(u), img = ic ? `<img src="img/units/${ic}.webp" alt="" loading="lazy" onload="if(this.naturalWidth/this.naturalHeight>.8)this.classList.add('sq')" onerror="if(this.src.endsWith('.webp'))this.src=this.src.slice(0,-5)+'.png';else this.remove()">` : "";
+  return `<span class="pt ${cls}${u.ror ? " ror" : ""}"${ic ? ` style="--pi:url('img/units/${ic}.webp')"` : ""}>${svg}${img}</span>`;
 }
 
 /* Images du jeu associées aux unités et aux races par tools/copy_icons.py (data/icons.js). Chaque image est retirée si elle manque. */
