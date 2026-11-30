@@ -130,10 +130,11 @@ async function search(cls, rnd) {
 
 /* Meilleures compositions DIFFÉRENTES (au moins 4 exemplaires d'écart), rejouées avec la stratégie automatique des deux camps */
 const dist = (x, y) => { const m = new Map(x); let d = 0; y.forEach(([i, n]) => { d += Math.abs((m.get(i) || 0) - n); m.delete(i); }); m.forEach(n => { d += n; }); return d; };
-async function finalists(found) {
+async function finalists(found, byFound = false) {   // byFound : on garde l'ordre de « found » (mode pool : par note Elo) ; la stratégie automatique ne sert alors qu'à calculer les marges « contre X »
   const keep = []; for (const x of found) { if (keep.length >= TOP * 2) break; if (keep.every(y => dist(x.c, y.c) >= 4)) keep.push(x); }
   const fin = await evalAll(keep.map(x => x.c), true);
-  return keep.map((x, q) => ({c: x.c, m: fin[q], s: fin[q].reduce((a, b) => a + b, 0) / fin[q].length})).sort((a, b) => b.s - a.s).slice(0, TOP);
+  const out = keep.map((x, q) => ({c: x.c, m: fin[q], s: fin[q].reduce((a, b) => a + b, 0) / fin[q].length, r: x.s}));
+  return (byFound ? out.sort((a, b) => b.r - a.r) : out.sort((a, b) => b.s - a.s)).slice(0, TOP);
 }
 
 /* Grandes lignes : présence, nombre moyen et part du coût par rôle sur les meilleures compositions */
@@ -244,7 +245,7 @@ async function poolMain() {
   const champs = CLASSES.map(c => champion(c)); await setPanel(champs.map(a => a.c));
   const labels = CLASSES.map(c => ({faction: c.main, race: c.race})), classes = {};
   for (const cls of only) {
-    const act = pool.get(cls).slice().sort((a, b) => b.rating - a.rating), found = act.map(a => ({c: a.c, m: null, s: a.rating})), top = await finalists(found), byKey = new Map(act.map(a => [ckey(a.c), a]));
+    const act = pool.get(cls).slice().sort((a, b) => b.rating - a.rating), found = act.map(a => ({c: a.c, m: null, s: a.rating})), top = await finalists(found, true), byKey = new Map(act.map(a => [ckey(a.c), a]));
     classes[cls.key] = {faction: cls.main, nom: cls.label, race: cls.race, factions: cls.factions, unites: cls.roster.length,
       top: top.map(x => { const a = byKey.get(ckey(x.c)); return {c: x.c.map(([i, n]) => [UL[i].id, n]), noteAuto: +x.s.toFixed(4), m: x.m.map(v => +v.toFixed(3)), elo: Math.round(a.rating), parties: a.games, victoires: a.wins}; }),
       grandesLignes: outline(top), actives: act.length, retirees: retired.get(cls).length,
