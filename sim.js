@@ -127,14 +127,11 @@ function simulate(ARMY, BON, opts) {
             cav: /^cav/.test(u.cls || ""), lg: isLarge(u), inf: isInf(u), isBk: isBack(u), fim: (u.at || []).includes("fatigue_immune") || !!m.pv || !!u.pvx, fUA: (u.at || []).includes("unyielding_assault"), fMFM: (u.at || []).includes("mounted_fire_move"),
             fCD: (u.at || []).includes("charge_defense"), fCDL: (u.at || []).includes("charge_defense_vs_large"), fOG: (u.at || []).includes("ogre_charge"), fOGU: (u.at || []).includes("ogre_charge_upgraded"), fCR: (u.at || []).includes("charge_reflection"),
             fGC: (u.at || []).includes("glorious_charge"), fFear: (u.at || []).includes("causes_fear"), fTerr: (u.at || []).includes("causes_terror"), fFree: (u.at || []).includes("immune_to_psychology") || (u.at || []).includes("unbreakable"), fUnb: (u.at || []).includes("unbreakable"),
-            sI: side === "A" ? 0 : 1, outT: -1, accRel: (u.acc > 0 ? u.acc : 10) / 10, accK: 0, din: 0, min: 0, ein: 0, rin: 0, mHas: false, cf: 1, raw: 0, pdyn: true, pext: null, psig: -1, rsc: null};
+            sI: side === "A" ? 0 : 1, outT: -1, din: 0, min: 0, ein: 0, rin: 0, mHas: false, cf: 1, raw: 0, pdyn: true, pext: null, psig: -1, rsc: null};
   });
   const S = {A: mk("A"), B: mk("B")}, G = {dead: {A: 0, B: 0}};
   const ALL = S.A.concat(S.B);
   for (const x of ALL) x.b = {ma: x.ma, md: x.md, ld: x.ld, charge: x.charge, arm: x.arm, spd: x.spd, range: x.range};
-  /* Précision des tirs PAR UNITÉ : opts.acc est la part des tirs qui touchent pour une unité de précision de référence (champ « accuracy » des unités du jeu, 10 par défaut pour 94 % des unités) ; une unité plus précise
-     (33 : archers elfes, éclaireurs, 200 : Luminark) touche proportionnellement plus, plafonné à 100 % (hypothèse : la table du jeu ne donne pas la formule ; ni précision 0 ni absente ne pénalise). */
-  for (const x of ALL) x.accK = Math.min(1, opts.acc * x.accRel);
   if (SIM.PAS) { passiveLists(S); for (const x of ALL) if (x.pl.length) { applyPassives(x, false, G); x.M = x.ld; if (!x.pdyn) x.psig = pSig(x, false); } }   // passifs permanents : appliqués dès le départ (vitesse et portée comprises)
   const spd = s => { let w=0, t=0; S[s].forEach(x => { w += x.cnt*x.u.men; t += x.cnt*x.u.men*x.spd; }); return w ? t/w*SIM.SPEED_SCALE : 0; };
   /* Charge (règles du jeu, voir TODO.md point 5) : seul le camp qui AVANCE charge ; un camp « tient sa position » (opts.hold.A / .B, ou opts.staticB pour B) ne reçoit pas de bonus de charge et
@@ -242,7 +239,7 @@ function simulate(ARMY, BON, opts) {
           }
           if (r && a.ammo > 0) { // distance : portée atteinte quand dist − closing·t ≤ portée
             const inRange = opts.dist - closing*t <= a.range;
-            if (inRange || inC) dps += n * (r.share ?? 1) * r.shots * ((r.dmg*a.rdm*a.prd)*(1 - d.arm/200) + r.ap*a.rdm*a.prap) * a.accK * a.pacc * rf / (Math.max(1, r.reload) / ((a.fm || FONE).rl * a.prl)) * resMul(d, r, true);
+            if (inRange || inC) dps += n * (r.share ?? 1) * r.shots * ((r.dmg*a.rdm*a.prd)*(1 - d.arm/200) + r.ap*a.rdm*a.prap) * ACC * a.pacc * rf / (Math.max(1, r.reload) / ((a.fm || FONE).rl * a.prl)) * resMul(d, r, true);
           }
           if (dps - dpsM) d.din += (dps - dpsM) * w;                                                      // tir : pas limité par le front
           { const shM = frontAlive ? (d.isBk ? 1 - protF : 1) * d.pool / d.hp / Wm : w;
