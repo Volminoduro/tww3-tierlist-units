@@ -85,3 +85,16 @@ def apply(units, pas):
         u.pop("pas", None)
         if pas.get(u["id"]): u["pas"] = pas[u["id"]]
     return n
+
+
+def uniq_ids(T):
+    """Héros LÉGENDAIRES et autres personnages à un seul exemplaire : sous-types d'agent limités à 1 dans la campagne (agent_subtypes.cap = 1 : Felix, Gotrek, Dieter Helsnicht…). Retourne l'ensemble des
+    identifiants de base d'unité (sans suffixe _<n> ni _boss) ; apply_uniq les pose sur les unités (champ `uniq`, lu par duelcalc.js)."""
+    import re
+    return {re.sub(r"_\d+(_boss)?$", "", r.get("associated_unit_override") or "") for r in T.get("agent_subtypes", []) if r.get("cap") == "1" and r.get("associated_unit_override")}
+
+def apply_uniq(units, uq):
+    import re
+    for u in units:
+        u.pop("uniq", None)
+        if re.sub(r"_\d+(_boss)?$", "", u["id"]) in uq: u["uniq"] = True
