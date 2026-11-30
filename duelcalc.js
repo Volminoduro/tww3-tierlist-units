@@ -27,20 +27,19 @@
   function make(Sim, units) {
     const n = units.length, ROLES = [...new Set(units.map(u => u.role))].sort();
     /* ---------- Duels ---------- */
-    /* Seigneurs et héros sont UNIQUES (un seul seigneur par armée, un seul héros de chaque type) : jamais plusieurs exemplaires. Mode « count » : autant d'exemplaires de chaque côté, 20 contre 20 sauf si l'un des deux est unique (1 contre 1).
-       Mode « cost » (coût équivalent) : le camp unique est à 1 exemplaire (son coût fixe le budget), l'autre en prend autant que nécessaire (fractionnaire ; paire ignorée si plus de MAX_ARMY) ; deux uniques : 1 contre 1, coûts non alignés. */
-    const uniq = u => u.role === "lord" || u.role === "hero";
+    /* Nombre maximal d'exemplaires dans une armée : un seul seigneur (le général), 4 héros au plus (plusieurs du même type permis : chaque héros est une instance du type), MAX_ARMY pour le reste.
+       Mode « count » : autant d'exemplaires de chaque côté, le maximum commun (20 contre 20 ; 4 contre 4 avec un héros ; 1 contre 1 avec un seigneur).
+       Mode « cost » (coût équivalent) : même budget de chaque côté, chacun entre 1 et son maximum d'exemplaires (fractionnaire) ; si c'est impossible : paire ignorée (unités ordinaires) ou 1 contre 1, coûts non alignés (seigneur ou héros). */
+    const capOf = u => u.role === "lord" ? 1 : u.role === "hero" ? 4 : MAX_ARMY;
     function duel(a, b, key, ma, mb) {   // ma / mb : modificateurs (mods du simulateur) de chaque camp, facultatifs
-      const ua = uniq(a), ub = uniq(b);
+      const ca = capOf(a), cb = capOf(b);
       let na, nb;
-      if (key === "count") na = nb = (ua || ub) ? 1 : MAX_ARMY;   // sans coût : MAX_ARMY exemplaires de chaque côté (20 contre 20)
-      else if (ua && ub) na = nb = 1;
-      else if (ua) { na = 1; nb = a[key] / b[key]; if (nb > MAX_ARMY) return NaN; }
-      else if (ub) { nb = 1; na = b[key] / a[key]; if (na > MAX_ARMY) return NaN; }
+      if (key === "count") na = nb = Math.min(ca, cb);
+      else if (ca === 1 && cb === 1) na = nb = 1;
       else {
-        const lo = Math.max(a[key], b[key]), hi = MAX_ARMY * Math.min(a[key], b[key]);
-        if (lo > hi) return NaN; // budgets impossibles à aligner avec ≤ 20 exemplaires du moins cher
-        const budget = Math.max(lo, Math.min(BUDGET, hi)); na = budget / a[key]; nb = budget / b[key];
+        const lo = Math.max(a[key], b[key]), hi = Math.min(ca * a[key], cb * b[key]);
+        if (lo > hi) { if (ca === MAX_ARMY && cb === MAX_ARMY) return NaN; na = nb = 1; }   // impossibles à aligner : paire ignorée (unités ordinaires) ; avec un seigneur ou un héros (maximum d'exemplaires bas), 1 contre 1 plutôt que d'écarter la paire, sinon son taux de victoire ne compterait que les adversaires moins chers
+        else { const budget = Math.max(lo, Math.min(BUDGET, hi)); na = budget / a[key]; nb = budget / b[key]; }
       }
       const r = Sim.resolve({A: [{u: a, count: na, mods: ma}], B: [{u: b, count: nb, mods: mb}]}, NO_BONUS, {...OPTS, hold: {A: "auto", B: "auto"}});
       return (r.tot.A ? r.sA / r.tot.A : 0) - (r.tot.B ? r.sB / r.tot.B : 0);
