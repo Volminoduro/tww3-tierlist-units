@@ -27,15 +27,22 @@
   function make(Sim, units) {
     const n = units.length, ROLES = [...new Set(units.map(u => u.role))].sort();
     /* ---------- Duels ---------- */
+    /* Seigneurs et héros sont UNIQUES (un seul seigneur par armée, un seul héros de chaque type) : jamais plusieurs exemplaires. Mode « count » : autant d'exemplaires de chaque côté, 20 contre 20 sauf si l'un des deux est unique (1 contre 1).
+       Mode « cost » (coût équivalent) : le camp unique est à 1 exemplaire (son coût fixe le budget), l'autre en prend autant que nécessaire (fractionnaire ; paire ignorée si plus de MAX_ARMY) ; deux uniques : 1 contre 1, coûts non alignés. */
+    const uniq = u => u.role === "lord" || u.role === "hero";
     function duel(a, b, key, ma, mb) {   // ma / mb : modificateurs (mods du simulateur) de chaque camp, facultatifs
-      if (key === "count") {   // sans coût : MAX_ARMY exemplaires de chaque côté (20 contre 20)
-        const r = Sim.resolve({A: [{u: a, count: MAX_ARMY, mods: ma}], B: [{u: b, count: MAX_ARMY, mods: mb}]}, NO_BONUS, {...OPTS, hold: {A: "auto", B: "auto"}});
-        return (r.tot.A ? r.sA / r.tot.A : 0) - (r.tot.B ? r.sB / r.tot.B : 0);
+      const ua = uniq(a), ub = uniq(b);
+      let na, nb;
+      if (key === "count") na = nb = (ua || ub) ? 1 : MAX_ARMY;   // sans coût : MAX_ARMY exemplaires de chaque côté (20 contre 20)
+      else if (ua && ub) na = nb = 1;
+      else if (ua) { na = 1; nb = a[key] / b[key]; if (nb > MAX_ARMY) return NaN; }
+      else if (ub) { nb = 1; na = b[key] / a[key]; if (na > MAX_ARMY) return NaN; }
+      else {
+        const lo = Math.max(a[key], b[key]), hi = MAX_ARMY * Math.min(a[key], b[key]);
+        if (lo > hi) return NaN; // budgets impossibles à aligner avec ≤ 20 exemplaires du moins cher
+        const budget = Math.max(lo, Math.min(BUDGET, hi)); na = budget / a[key]; nb = budget / b[key];
       }
-      const lo = Math.max(a[key], b[key]), hi = MAX_ARMY * Math.min(a[key], b[key]);
-      if (lo > hi) return NaN; // budgets impossibles à aligner avec ≤ 20 exemplaires du moins cher
-      const budget = Math.max(lo, Math.min(BUDGET, hi));
-      const r = Sim.resolve({A: [{u: a, count: budget / a[key], mods: ma}], B: [{u: b, count: budget / b[key], mods: mb}]}, NO_BONUS, {...OPTS, hold: {A: "auto", B: "auto"}});
+      const r = Sim.resolve({A: [{u: a, count: na, mods: ma}], B: [{u: b, count: nb, mods: mb}]}, NO_BONUS, {...OPTS, hold: {A: "auto", B: "auto"}});
       return (r.tot.A ? r.sA / r.tot.A : 0) - (r.tot.B ? r.sB / r.tot.B : 0);
     }
     /* Marge du duel a contre b avec les effets conditionnels du profil prof (facultatif) pour chaque camp. */
