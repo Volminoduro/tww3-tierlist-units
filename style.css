@@ -579,3 +579,6 @@ aside details.adv[open]>summary{border-bottom:1px solid var(--gold3)}aside detai
 .cp-how{max-width:none}
 #cplord{max-width:290px}.cp-bl input[type=range]{width:150px}.cp-bl output{min-width:120px}
 .cp-elo{padding:2px 8px;border-radius:3px;background:#ffffff10;color:var(--gold2);font:700 12px var(--serif);line-height:1;padding-top:4px}.cp-weak small{color:var(--m)}
+/* Classement Elo fusionné dans l'onglet Compositions */
+#cpmeta{padding:0;margin-top:30px;border-top:1px solid #c9a45a44;padding-top:14px}.cp-h{margin:0 0 8px;font:700 18px var(--serif);letter-spacing:.08em;color:var(--gold2)}
+.mtable tr.mmine td{background:#8f1d1433;color:#f1e2b8;border-top:1px solid var(--gold);border-bottom:1px solid var(--gold)}

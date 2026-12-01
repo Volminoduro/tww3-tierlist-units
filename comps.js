@@ -26,7 +26,7 @@
       <label class="cp-l"><span>Seigneur</span><select id="cplord"><option value="none">Sans seigneur</option><option value="max">Niveau 50, au mieux (sans technologies)</option><option value="mine">Mes réglages (seigneur, niveau, technologies)</option></select></label>
       <label class="cp-l cp-ck" title="Un héros occupe une des 20 places et son coût est payé sur le budget (plusieurs du même type permis, tous avec la configuration du type ; un héros légendaire n'existe qu'en un exemplaire)"><input type="checkbox" id="cphero"><span>Héros</span></label>
       <button type="button" id="cpgo" class="cp-go">Chercher les meilleures compositions</button><span id="cpst" class="cp-st"></span></div>
-    <p class="cp-how">Recherche guidée (algorithme évolutionnaire) parmi les unités de la faction (héros compris si la case est cochée). <b>Adversaires</b> : le champion de chaque faction du classement Elo de l'onglet « Duels d'armées » (cadre PvP à 12 000 or, ou illimité si « Sans budget »), avec son seigneur. Chaque composition est jouée en <b>bataille complète</b> (même simulateur que « Combat d'armées ») contre tous ces champions ; la note est la marge moyenne (part du coût encore en vie, la sienne moins celle de l'adversaire) et « ≈ Elo » situe l'armée dans ce classement. <b>Avec seigneur</b> : il occupe une des 20 places, son coût entre dans le budget, il combat et ses compétences s'appliquent à ses unités. Le simulateur n'a ni flanquement, ni ciblage, ni terrain : c'est un classement indicatif, à tester en jeu.</p>
+    <p class="cp-how">Recherche guidée (algorithme évolutionnaire) parmi les unités de la faction (héros compris si la case est cochée). <b>Adversaires</b> : le champion de chaque faction du classement Elo (section « Classement Elo des factions » plus bas ; cadre PvP à 12 000 or, ou illimité si « Sans budget »), avec son seigneur. Chaque composition est jouée en <b>bataille complète</b> (même simulateur que « Combat d'armées ») contre tous ces champions ; la note est la marge moyenne (part du coût encore en vie, la sienne moins celle de l'adversaire) et « ≈ Elo » situe l'armée dans ce classement. <b>Avec seigneur</b> : il occupe une des 20 places, son coût entre dans le budget, il combat et ses compétences s'appliquent à ses unités. Le simulateur n'a ni flanquement, ni ciblage, ni terrain : c'est un classement indicatif, à tester en jeu.</p>
     <div id="cpres"></div>`;
   $c("#tab-method").before(tab);
   const nb = document.createElement("button"); nb.dataset.tab = "comps"; nb.textContent = "Compositions";
@@ -52,7 +52,7 @@
 
   /* Relance automatique : à chaque changement de réglage, résultat mémorisé s'il existe, sinon recherche (après une courte pause, pour enchaîner plusieurs changements) */
   let autoT = 0;
-  const auto = () => { clearTimeout(autoT); show(); if (tab.hidden) return; const s = PREF.get("cp:" + key(), null); if (s && s.ver === VER) return;
+  const auto = () => { clearTimeout(autoT); show(); document.dispatchEvent(new Event("cpsync")); if (tab.hidden) return; const s = PREF.get("cp:" + key(), null); if (s && s.ver === VER) return;
     stEl.textContent = "Recherche dans un instant…"; autoT = setTimeout(() => { if (!tab.hidden && !ctl) search(); }, 600); };
 
   /* ---------- Données ---------- */
@@ -118,7 +118,7 @@
     return {W: wp.W, workers: wp.workers, evalAll};
   }
 
-  /* Classement Elo des armées (onglet « Duels d'armées ») : un champion par classe de factions, du meilleur au moins bon */
+  /* Classement Elo des armées (section « Classement Elo des factions ») : un champion par classe de factions, du meilleur au moins bon */
   const POOLS = {};
   async function loadPool(B) { const k = B ? "pvp" : "illimite";
     if (!POOLS[k]) { try { const r = await fetch(k === "pvp" ? "data/comps_pool.json" : "data/comps_pool_illimite.json", {cache: "no-cache"}); if (!r.ok) throw new Error(r.status); const o = await r.json();
@@ -146,7 +146,7 @@
     if (!candL.length) { stEl.textContent = "Aucune unité disponible avec tes filtres."; return; }
     const lordA = withLord ? add(own.lord, 0) : -1, lordCost = withLord ? own.lord.cost : 0;
     const Bc = B ? Math.max(0, B - lordCost) : 0;                                   // budget des unités (le seigneur est payé d'abord)
-    /* Adversaires : le champion (meilleure armée) de chaque classe de factions du classement Elo de l'onglet « Duels d'armées » (data/comps_pool*.json), avec les effets non conditionnels de son seigneur,
+    /* Adversaires : le champion (meilleure armée) de chaque classe de factions du classement Elo des factions (data/comps_pool*.json), avec les effets non conditionnels de son seigneur,
        comme dans le calcul de ce classement. Cadre de budget : 12 000 (PvP) ou illimité si « Sans budget ». */
     stEl.textContent = "Chargement du classement Elo…"; const my0 = ctl = {cancelled: false, workers: []};
     const opps = await loadPool(B); if (ctl !== my0) return; if (!opps) { ctl = null; stEl.textContent = "Classement Elo indisponible (data/comps_pool*.json)."; return; }
@@ -232,20 +232,22 @@
       const st = STYLES.find(s => s[0] === x.st);
       const worst = x.m.map((v, j) => [v, j]).filter(([v]) => v < 0.1).sort((p, q) => p[0] - q[0]).slice(0, 3);
       const weak = worst.length ? `<p class="cp-weak"><b>Point faible :</b> ${worst.map(([v, j]) => { const t = typeOf(panel && panel[j]); return `${crest(cults[j].f, "xs", name(cults[j]))} ${E(name(cults[j]))} <small>Elo ${cults[j].elo}</small>${t ? ` (armée à dominante ${t})` : ""} <i>${fmt(v)}</i>`; }).join(" · ")}</p>` : `<p class="cp-weak"><b>Point faible :</b> aucun, elle l'emporte contre tous les champions.</p>`;
-      return `<article class="cp-card st-${x.st}"><header><b class="cp-rank">${r + 1}</b><span class="cp-style ${x.st}">${st ? st[1] : ""}</span><span class="cp-score" title="Marge moyenne contre les ${cults.length} champions du classement Elo (sur 100)">Note ${fmt(x.s)}</span><span class="cp-elo" title="Position estimée dans le classement Elo de l'onglet Duels d'armées (moyenne du pool = 1 500)">≈ Elo ${eloOf(x.m, cults)}</span>
+      return `<article class="cp-card st-${x.st}"><header><b class="cp-rank">${r + 1}</b><span class="cp-style ${x.st}">${st ? st[1] : ""}</span><span class="cp-score" title="Marge moyenne contre les ${cults.length} champions du classement Elo (sur 100)">Note ${fmt(x.s)}</span><span class="cp-elo" title="Position estimée dans le classement Elo des factions (moyenne du pool = 1 500)">≈ Elo ${eloOf(x.m, cults)}</span>
         <span class="cp-meta">${wins} victoire${wins > 1 ? "s" : ""} sur ${cults.length} · ${n} unité${n > 1 ? "s" : ""} · ${cost.toLocaleString("fr-FR")} or${B ? ` sur ${B.toLocaleString("fr-FR")}` : ""}</span></header>
         <div class="cp-units">${lrow}${rows}</div><div class="cp-vsl"><small>Contre :</small>${vs}</div>${weak}</article>`;
     }).join("") || (final ? `<p class="cp-empty">Aucune composition trouvée.</p>` : "");
   }
+  const facLabel = () => { const fk = facEl.value; return fk === ALL || isMulti(fk) ? "" : isRace(fk) ? D.cultures[fk.slice(RACE.length)] : D.factions[fk]; };
   /* Résultat mémorisé pour les réglages actuels (s'il a été calculé avec les mêmes données et le même simulateur) */
   function show() {
     if (ctl) return;
     const s = PREF.get("cp:" + key(), null), fk = facEl.value;
-    if (!s || s.ver !== VER) { resEl.innerHTML = `<p class="cp-empty">Lance la recherche pour ${E(fk === ALL || isMulti(fk) ? "une faction" : isRace(fk) ? D.cultures[fk.slice(RACE.length)] : D.factions[fk])} (de 10 à 60 s selon le processeur).</p>`;
+    if (!s || s.ver !== VER) { if (window.EloView) window.EloView.mine(null); resEl.innerHTML = `<p class="cp-empty">Lance la recherche pour ${E(fk === ALL || isMulti(fk) ? "une faction" : isRace(fk) ? D.cultures[fk.slice(RACE.length)] : D.factions[fk])} (de 10 à 60 s selon le processeur).</p>`;
       stEl.textContent = s ? "Les données ont changé depuis le dernier calcul : à relancer." : ""; goEl.textContent = "Chercher les meilleures compositions"; return; }
     const byId = new Map(D.units.map(u => [u.id, u])), ids = [...new Set(s.res.flatMap(x => x.c.map(([id]) => id)))].filter(id => byId.has(id)), re = new Map(ids.map((id, k) => [id, k]));
     const U = ids.map(id => byId.get(id)), res = s.res.filter(x => x.c.every(([id]) => re.has(id))).map(x => ({...x, c: x.c.map(([id, n]) => [re.get(id), n])}));
     const lu = s.lord && byId.get(s.lord.id), panelU = (s.panel || []).map(a => a.filter(([id]) => byId.has(id)).map(([id, n]) => [byId.get(id), n]));
+    if (window.EloView) window.EloView.mine(res[0] ? {elo: eloOf(res[0].m, s.cults), name: facLabel()} : null);
     draw(res, U, panelU, s.cults, bget(), true, lu ? {u: lu, lv: s.lord.lv} : null);
     if (s.nolord) resEl.insertAdjacentHTML("afterbegin", `<p class="cp-empty">Pas de seigneur connu pour cette faction : compositions sans seigneur.</p>`);
     if (s.panel) resEl.insertAdjacentHTML("beforeend", `<details class="cp-panel"><summary>Les ${s.cults.length} champions du classement Elo servant d'adversaires</summary><ul>${s.cults.map((c, j) => { const a = (s.panel[j] || []).filter(([id]) => byId.has(id));
@@ -253,5 +255,5 @@
     stEl.textContent = `Calcul mémorisé : ${s.n} compositions jouées en ${s.secs} s.`; goEl.textContent = "Relancer la recherche";
   }
   goEl.onclick = () => { if (ctl) { stop(); stEl.textContent = "Recherche arrêtée."; show(); } else search(); };
-  if (PREF.get("tab", "tier") === "comps") nb.click();
+  if (["comps", "meta"].includes(PREF.get("tab", "tier"))) nb.click();   // « meta » : ancien onglet « Duels d'armées », fusionné ici
 })();
