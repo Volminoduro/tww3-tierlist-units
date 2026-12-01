@@ -570,3 +570,11 @@ aside details.adv[open]>summary{border-bottom:1px solid var(--gold3)}aside detai
 #detail .adjn{margin-top:6px}
 
 #detail .lmtag{display:inline-block;margin:2px 0 0 4px;padding:0 6px;font-size:10px;border:1px solid var(--gold3);color:var(--gold2);background:#2c2209;border-radius:2px}
+
+/* Compositions : curseur de budget, centrage, icônes entières, point faible */
+.cp-bl input[type=range]{width:200px;accent-color:var(--gold)}.cp-bl output{min-width:150px;color:#f1e2b8;font:700 13px var(--serif);text-transform:none;letter-spacing:0}
+.cp-weak{margin:6px 0 0;font-size:12px;color:var(--m);display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px}.cp-weak b{color:#e9a99d}.cp-weak i{font-style:normal;color:#f0b3a8}.cp-weak .crest.xs{width:16px;height:19px;vertical-align:middle}
+.cp-card header{align-items:center}.cp-rank,.cp-style,.cp-score{line-height:1}.cp-rank{padding-top:3px;box-sizing:border-box}.cp-style{padding:5px 8px 3px}.cp-score{padding:6px 10px 4px}
+.cp-u .pt{width:44px;height:44px}.cp-u .pt img{object-fit:contain;object-position:50% 50%}.cp-units{grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:2px 6px}
+.cp-how{max-width:none}
+#cplord{max-width:290px}.cp-bl input[type=range]{width:150px}.cp-bl output{min-width:120px}

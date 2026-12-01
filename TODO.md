@@ -185,3 +185,8 @@ Chantiers décidés, pas encore commencés. Les notes ci-dessous viennent de l'e
 ## Hors périmètre (décidé)
 - **Bonus de campagne qui ne touchent pas les unités** (bâtiments, ressources propres aux factions, rituels, économie) : ils relèveraient d'une extension « tier list des campagnes », pas de ce site.
 - **Contexte de bataille** (embuscade, terrain, météo, siège, nuit) : trop conditionnel pour une tier list qui se veut « à plat » ; les effets conditionnels restent limités à la race de l'adversaire.
+
+## Retours Compositions (passe 1 faite, suite à traiter)
+
+**Fait** : héros légendaire et sa monture = un seul personnage (comps.js, duelcalc.js) ; relance automatique à chaque changement (résultat mémorisé sinon recherche après 0,6 s) ; « point faible » par composition (3 pires adversaires, avec le type dominant de l'armée de référence) ; en-tête de carte recentré ; budget en curseur (dernier cran : sans budget) ; icônes entières.
+**À traiter** : (1) remplacer les armées de référence (« 4 unités de chaque type à 35 % ») par des adversaires tirés du classement Elo de l'onglet Duels d'armées, puis fusionner les deux onglets (l'un fournit les données de l'autre) ; (2) réglage global du site (technologies du seigneur, compétences) partagé par tous les onglets, repris depuis la sélection de la tier list ; (3) réduire encore l'espace perdu dans la mise en page.
