@@ -240,15 +240,18 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
      Renvoie {st, name, level, sig, lord : copie de l'unité du seigneur avec ses propres effets (ou null), copy(u, force) : copie de u avec les effets d'armée
      (u de la faction, ou force = true pour toute une race)}. Effets conditionnels (race adverse, terrain…) non appliqués, comme dans la tier list. */
   window.ArmyFX = (f, mode, lvl) => {
+    if (mode === "site") mode = MAXON ? "maxtech" : "mine";                                         // « réglages du site » : l'option Max si elle est cochée, sinon les réglages de la faction (seigneur, niveau, technologies)
+    const top = mode === "max" || mode === "maxtech";
     const st = !f || mode === "none" ? null : mode === "start" ? autoLord(f) : lordOf(f);
-    const level = !st ? 0 : mode === "mine" ? lState(f).lv : mode === "max" ? 50 : (lvl || 1);
+    const level = !st ? 0 : mode === "mine" ? lState(f).lv : top ? 50 : (lvl || 1);
     const lv = !st ? [] : mode === "mine" ? lordLv(f) : allocateLv(st, level - 1, f, false);
-    const tech = mode === "mine" && f ? techEffs(f) : [];
+    const tech = mode === "mine" && f ? techEffs(f)
+      : mode === "maxtech" && f && techSets(f).length ? techClosure(f, n => !EXCL.has(n.k)).filter(n => n.e.length).flatMap(n => n.e.map(e => toEff(e, "technologie", techName(n)))) : [];   // maxtech : toute l'arbre (exclusives laissées de côté), comme l'option Max
     const eff = (st ? effOf(st).concat(allocList(st, lv).flatMap(x => x.effs.map(e => toEff(e)))) : []).concat(tech).filter(e => !e.cond);
     const L = st ? FX.lords[st] : null;
     /* Héros : leurs compétences ne modifient que leurs propres stats ; niveau 50 au mieux (« max »), au niveau lvl au mieux (« start » : armées de référence),
        réglages du héros (« mine »), sinon aucune */
-    const hPts = mode === "max" ? 49 : mode === "start" ? Math.max(0, (lvl || 1) - 1) : 0;
+    const hPts = top ? 49 : mode === "start" ? Math.max(0, (lvl || 1) - 1) : 0;
     const HE = {}, heroE = st => HE[st] ??= hPts ? allocList(st, allocateLv(st, hPts, f, true)).flatMap(x => x.effs.map(e => toEff(e))).filter(e => e.units === "lord" && !e.cond)
       : mode === "mine" && HEROST[st] ? heroEffs(st).filter(e => !e.cond) : [];
     const copy = (u, force) => { const c = {...u, melee: {...u.melee}, ranged: u.ranged ? {...u.ranged} : null}; restore(c);
@@ -258,7 +261,7 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
       if (Object.keys(m).length) modify(c, m);
       return c; };
     const lu = L && UN[L.unit];
-    return {st, level, name: st ? lordLabel(st) : "", lord: lu ? copy(lu, true) : null, copy, sig: (st ? st + ":" + level + ":" + lv.join("") + ":" + tech.length : "-") + (mode === "mine" ? "|" + Object.keys(HEROST).map(h => h + heroLv(h).join("")).join(",") : "")};
+    return {st, level, name: st ? lordLabel(st) : "", lord: lu ? copy(lu, true) : null, copy, sig: (st ? st + ":" + level + ":" + lv.join("") + ":" + tech.length + ":" + tech.reduce((h, e) => (h * 31 + String(e.stat + e.v).split("").reduce((a, c) => (a * 31 + c.charCodeAt(0)) | 0, 7)) | 0, 0) : "-") + "/" + mode + (mode === "mine" ? "|" + Object.keys(HEROST).map(h => h + heroLv(h).join("")).join(",") : "")};
   };
   const spent = () => { const st = PROFILE.st, tree = SK.lords[st] || []; return st ? skSpent(tree, PROFILE.lv || []) : 0; };
 
@@ -666,7 +669,9 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
     const f = one || "", mx = MAXON ? " disabled" : "";
     if (MAXON) txt = `<b>Max</b> : pour les factions affichées, seigneurs et héros au niveau 50 (compétences au mieux) et toutes les technologies${TECHVIEW.n ? ` · ${TECHVIEW.n} unités modifiées` : ""}. Le seigneur choisi pour la faction (bouton « Seigneur… ») est pris au niveau 50 ; héros et technologies sont suspendus.`;
     document.querySelectorAll(".techbox").forEach(b => { b.innerHTML = `<label class="chk maxsw" title="Seigneurs et héros au niveau 50 avec leurs compétences au mieux, et toutes les technologies de la faction qui renforce le plus chaque unité (meilleur cas), pour toutes les factions"><input type="checkbox" data-maxmode ${MAXON ? "checked" : ""}> Max : niveau 50 et toutes les technologies</label><div class="tbb"><button type="button" data-skopen="lord:${esc(f)}" ${one ? "" : "disabled"}${MAXON ? ' title="Max actif : le seigneur choisi ici est pris au niveau 50, compétences au mieux"' : ""}>Seigneur…</button><button type="button" data-skopen="hero:${esc(f)}" ${one && !MAXON ? "" : "disabled"}>Héros…</button><button type="button" data-techopen="${esc(f)}" ${MAXON || (f && D.facInfo[f] && !techSets(f).length) ? `disabled title="${MAXON ? "Option Max active : décoche-la pour régler une faction" : "Pas d'arbre technologique pour cette faction"}"` : ""}><img src="${TUI_IMG}skins/default/icon_tech.png" alt="">Technologies…</button></div><small>${txt}</small><small class="duelst">${esc(PROFILE.duelSt || "")}</small>`; });
-  }  // « Unités par faction » recopie son choix dans #faction (événement change) : une seule écoute suffit pour les deux onglets
+  }
+  window.SiteBox = drawTechBtn;   // utilisé par comps.js (même encadré dans l'onglet Compositions)
+  // « Unités par faction » recopie son choix dans #faction (événement change) : une seule écoute suffit pour les deux onglets
   document.addEventListener("change", e => { if ("maxmode" in e.target.dataset) { MAXON = e.target.checked; try { PREF.set("maxmode", MAXON); } catch (x) { /* ignoré */ } apply(); drawTechBtn(); drawBar(); if (typeof CampDuels !== "undefined") CampDuels.schedule(); document.dispatchEvent(new Event("rorchange")); } });
   document.addEventListener("change", e => { if (e.target.id === "faction") { apply(); drawTechBtn(); drawBar(); if (typeof CampDuels !== "undefined") CampDuels.schedule(); } }, true);
   apply(); drawBar();
