@@ -194,8 +194,9 @@ function simulate(ARMY, BON, opts) {
      (grands modèles : tout le périmètre). Un régiment attaquant occupe sa propre largeur (hommes de front × 2·rw ; la largeur tient tant qu'il reste assez de survivants, les rangs arrière comblent les trous).
      Il va à la PREMIÈRE cible, dans l'ordre des couches, où il rentre ENTIER (parmi celles d'une couche, la plus libre). S'il ne rentre entier nulle part, il prend la première couche qui a un peu de place, la cible la
      plus libre, et n'y frappe qu'avec la fraction de son front qui rentre ; sans aucune place il attend. Les régiments les plus larges choisissent en premier. Refait chaque seconde. */
-  const ordAtt = {A: null, B: null}; let asg = new Float64Array(64), rem = new Float64Array(32), lay = new Uint8Array(32);
+  const ordAtt = {A: null, B: null}, asgM = {A: new Float64Array(64), B: new Float64Array(64)}, asgF = {A: new Float64Array(64), B: new Float64Array(64)}, LAYON = {A: false, B: false}; let rem = new Float64Array(32), lay = new Uint8Array(32);
   const frontW = (u, men) => u.men <= 6 ? men * 2 * (u.rw || 0.65) : Math.min(u.men / (u.rd > 0 ? u.rd : SIM.RANK_DEFAULT), men) * 2 * (u.rw || 0.65);   // largeur occupée par `men` hommes de l'unité u
+  const frontN = (u, men) => u.men <= 6 ? men : Math.min(u.men / (u.rd > 0 ? u.rd : SIM.RANK_DEFAULT), men);                                              // hommes du premier rang
   for (const s of SIDES) ordAtt[s] = S[s].map((x, i) => i).sort((i, j) => frontW(S[s][j].u, S[s][j].u.men) - frontW(S[s][i].u, S[s][i].u.men) || i - j);
   const contactLen = d => {                   // longueur de contact disponible autour d'une cible
     const Nd = d.pool / d.hp, u = d.u;
@@ -203,8 +204,12 @@ function simulate(ARMY, BON, opts) {
     const units = Math.max(1, d.cnt), wm = Math.min(u.men / (u.rd > 0 ? u.rd : SIM.RANK_DEFAULT), Nd / units), ranks = Nd / units / Math.max(wm, 1e-9), rw2 = 2 * (u.rw || 0.65);
     return units * wm * rw2 + 2 * ranks * rw2;
   };
+  /* Ensuite, seul le PREMIER RANG au contact se bat : hommes engagés d'un régiment = hommes de son front qui rentrent dans la longueur de contact (asgM) ; les autres rangs ne frappent pas. Les hommes d'une unité de tir
+     qui ne sont pas au contact (ni comme attaquants, ni sur la longueur attaquée de l'unité) continuent de tirer : voir `layerShoot`. */
   const layerAssign = (me, tg) => {
-    const att = S[me], nT = tg.length, nA = att.length; if (asg.length < nA * nT) asg = new Float64Array(nA * nT * 2); asg.fill(0, 0, nA * nT);
+    const att = S[me], nT = tg.length, nA = att.length, AM = asgM[me], AF = asgF[me];
+    if (AM.length < nA * nT) { asgM[me] = new Float64Array(nA * nT * 2); asgF[me] = new Float64Array(nA * nT * 2); }
+    const M = asgM[me], F = asgF[me]; M.fill(0, 0, nA * nT); F.fill(0, 0, nA * nT);
     if (rem.length < nT) { rem = new Float64Array(nT * 2); lay = new Uint8Array(nT * 2); }
     for (let j = 0; j < nT; j++) { const d = tg[j], r = d.u.role; rem[j] = contactLen(d); lay[j] = r === "artillery" ? 2 : r === "inf_ranged" || r === "cav_ranged" ? 1 : 0; }
     for (const ai of ordAtt[me]) { const a = att[ai]; if (a.out || a.flee || !(a.pool > 0)) continue;
@@ -213,8 +218,11 @@ function simulate(ARMY, BON, opts) {
         for (let l = 0; l < 3 && bj < 0; l++) { let br = -1; for (let j = 0; j < nT; j++) if (lay[j] === l && rem[j] >= sz - 1e-9 && rem[j] > br) { br = rem[j]; bj = j; } }   // rentre entier
         if (bj < 0) for (let l = 0; l < 3 && bj < 0; l++) { let br = 1e-9; for (let j = 0; j < nT; j++) if (lay[j] === l && rem[j] > br) { br = rem[j]; bj = j; } }   // sinon : la place restante, en partie
         if (bj < 0) break;
-        const eff = Math.min(1, rem[bj] / sz); rem[bj] = Math.max(0, rem[bj] - sz); asg[ai * nT + bj] += f / k * eff; } }
+        const eff = Math.min(1, rem[bj] / sz), used = eff * sz, mm = frontN(a.u, f * men) * eff; rem[bj] = Math.max(0, rem[bj] - sz);
+        M[ai * nT + bj] += mm; F[ai * nT + bj] += f / k * eff; a.am += mm; tg[bj].cl += used; } }
   };
+  const layerShoot = a => { const n = a.pool / a.hp; if (!(n > 0)) return 0; if (a.u.men <= 6) return a.am > 0 || a.cl > 0 ? 0 : 1;
+    return clamp(1 - Math.max(a.am, a.cl / (2 * (a.u.rw || 0.65))) / n, 0, 1); };   // hommes hors contact : ils tirent à plein régime
   let t = 0;
   for (; t < tmax; t++) {
     if (t % 5 === 0) timeline.push([t, surv("A"), surv("B")]);
@@ -230,7 +238,9 @@ function simulate(ARMY, BON, opts) {
     }
     if (SIM.PAS) for (const x of ALL) if (x.pl.length && !x.out) {                         // passifs dynamiques (intensité, santé, conditions) ; les statiques ne sont recalculés que si leur signature change
       if (x.pdyn) applyPassives(x, inC, G); else { const sg = pSig(x, inC); if (sg !== x.psig) { applyPassives(x, inC, G); x.psig = sg; } } }
-    for (const x of ALL) { x.din = 0; x.min = 0; x.ein = 0; x.rin = 0; x.mHas = false; x.cf = 1; x.raw = rawF(x, t); }
+    for (const x of ALL) { x.din = 0; x.min = 0; x.ein = 0; x.rin = 0; x.mHas = false; x.cf = 1; x.raw = rawF(x, t); x.cl = 0; x.am = 0; }
+    LAYON.A = inC && (BON.B.prot || 0) > 0; LAYON.B = inC && (BON.A.prot || 0) > 0;                       // priorité de cible : affectation des deux camps avant tout calcul de dégâts
+    if (LAYON.A || LAYON.B) for (const me of SIDES) if (LAYON[me]) { const tgp = tgBuf[me === "A" ? "B" : "A"]; tgp.length = 0; for (const x of S[me === "A" ? "B" : "A"]) if (!x.out && !x.flee) tgp.push(x); if (tgp.length) layerAssign(me, tgp); }
     let nc = 0;
     const T0f = T0, ENG = SIM.ENGAGE, RANK2 = SIM.RANK2, RDEF = SIM.RANK_DEFAULT, REFL = SIM.REFLECT, CDMG = SIM.CHARGE_DMG, ACC = opts.acc;
     for (const me of ["A","B"]) {
@@ -240,13 +250,13 @@ function simulate(ARMY, BON, opts) {
       // Protection de l'arrière : tant qu'une unité de ligne du camp attaqué est debout, la mêlée adverse n'atteint les tireurs/artillerie qu'à (1 − protection)
       const protF = (BON[foe].prot || 0) / 100; let frontAlive = false; if (protF > 0) for (const x of tg) if (!x.isBk) { frontAlive = true; break; }
       let Wm = W; if (frontAlive) { Wm = 0; for (const x of tg) Wm += (x.isBk ? 1 - protF : 1) * x.pool / x.hp; }
-      const LAYER = inC && protF > 0, nT = tg.length; if (LAYER) layerAssign(me, tg);
+      const LAYER = LAYON[me], nT = tg.length, AM = asgM[me], AF = asgF[me];
       let ai = -1;
       for (const a of S[me]) {
         ai++; if (a.out || a.flee) continue;
         const n = a.pool / a.hp, u = a.u;
         const kitingNow = kiteT && kiteT.side === me && t >= kiteT.Tg && t < T0;
-        const rf = inC ? meleeShoot(a) : (kitingNow && !a.fMFM ? kiteT.duty : 1);     // part du temps / des modèles qui tirent
+        const rf = inC ? (LAYON[me === "A" ? "B" : "A"] ? layerShoot(a) : meleeShoot(a)) : (kitingNow && !a.fMFM ? kiteT.duty : 1);     // part du temps / des modèles qui tirent
         const m = u.melee, eng = n * (u.men <= 6 ? 1 : ENG);
         const sh = u.men > 6 ? Math.min(1, (1 + RANK2) / (Math.max(1, u.rd || RDEF) * ENG)) : 1;   // part des modèles engagés qui chargent de plein fouet : seuls le 1er rang et une part du 2e (RANK2) heurtent à pleine vitesse
         const r = u.ranged, aHold = hold[a.side];
@@ -256,13 +266,13 @@ function simulate(ARMY, BON, opts) {
           if (inC) { // mêlée
             const fa = a.fm || FONE, fd = d.fm || FONE;
             let fr = a.raw; if (fr > 0 && hold[d.side] && (d.fCD || (d.fCDL && a.lg))) fr *= a.fOGU ? 0.75 : a.fOG ? 0.5 : 0;
-            const f = fr * sh, ma = a.ma * fa.ma + f * a.charge * fa.ch, hit = clamp(35 + ma - d.md * fd.md, 8, 90) / 100;
+            const eP = LAYER ? AM[ai * nT + dj] : eng, f = fr * (LAYER ? 1 : sh), ma = a.ma * fa.ma + f * a.charge * fa.ch, hit = clamp(35 + ma - d.md * fd.md, 8, 90) / 100;
             let dm = m.dmg, ap = m.ap, bonus = d.lg ? m.bvl : d.inf ? m.bvi : 0;
             if (bonus && dm + ap > 0) { const s = dm + ap; dm += bonus*dm/s; ap += bonus*ap/s; }
             const cm = 1 + f * a.charge * fa.ch / CDMG;
-            dpsM = eng * hit * ((dm*cm*a.mdm*a.pdm) * (1 - d.arm * fd.arm/200) + ap*fa.ap*cm*a.mdm*a.pap) / Math.max(1, m.interval) * resMul(d, m, false) * (aHold && a.fCR && d.raw >= SIM.REFLECT_MIN ? REFL : 1);
+            dpsM = eP * hit * ((dm*cm*a.mdm*a.pdm) * (1 - d.arm * fd.arm/200) + ap*fa.ap*cm*a.mdm*a.pap) / Math.max(1, m.interval) * resMul(d, m, false) * (aHold && a.fCR && d.raw >= SIM.REFLECT_MIN ? REFL : 1);
             dps += dpsM;
-            const wm = LAYER ? asg[ai * nT + dj] : frontAlive ? (d.isBk ? 1 - protF : 1) * d.pool / d.hp / Wm : w;                       // part de la mêlée dirigée vers d
+            const wm = LAYER ? AF[ai * nT + dj] : frontAlive ? (d.isBk ? 1 - protF : 1) * d.pool / d.hp / Wm : w;                       // part de la mêlée dirigée vers d
             if (!impDone) { const Ee = Math.min(eng * wm * sh, contactCap(d, eng * wm * sh, u.rw || 0)), im = impactDmg(a, d, Ee); if (im > 0) d.din += im; }   // impact de la charge (une fois)
             d.ein += eng * wm;                                                                              // attaquants qui cherchent à engager d
             d.rin += eng * wm * (u.rw || 0);                                                                // … et leur demi-largeur cumulée (pour la taille moyenne des attaquants)
@@ -272,7 +282,7 @@ function simulate(ARMY, BON, opts) {
             if (inRange || inC) dps += n * (r.share ?? 1) * r.shots * ((r.dmg*a.rdm*a.prd)*(1 - d.arm/200) + r.ap*a.rdm*a.prap) * ACC * a.pacc * rf / (Math.max(1, r.reload) / ((a.fm || FONE).rl * a.prl)) * resMul(d, r, true);
           }
           if (dps - dpsM) d.din += (dps - dpsM) * w;                                                      // tir : pas limité par le front
-          { const shM = LAYER ? asg[ai * nT + dj] : frontAlive ? (d.isBk ? 1 - protF : 1) * d.pool / d.hp / Wm : w;
+          { const shM = LAYER ? 1 : frontAlive ? (d.isBk ? 1 - protF : 1) * d.pool / d.hp / Wm : w;
             if (dpsM * shM > 0) { const c = cpool[nc] || (cpool[nc] = {a: null, d: null, v: 0, m: false}); nc++; c.a = a; c.d = d; c.v = dpsM * shM; c.m = true; }   // contributions : créditent la jauge « kills_made » après plafond du front et PV restants
             if (dps - dpsM > 0) { const c = cpool[nc] || (cpool[nc] = {a: null, d: null, v: 0, m: false}); nc++; c.a = a; c.d = d; c.v = (dps - dpsM) * w; c.m = false; }
             if (dpsM) { d.min += dpsM * shM; d.mHas = true;                                                 // mêlée : limitée par le front, voir plus bas
