@@ -17,7 +17,7 @@ const fs = require("fs"), path = require("path"), os = require("os");
 const {Worker, isMainThread, parentPort, workerData} = require("worker_threads");
 const Sim = require("../sim.js");
 const arg = (k, d) => { const i = process.argv.indexOf("--" + k); return i > 0 ? process.argv[i + 1] : d; };
-/* Cadres de budget : « pvp » (défaut, PVP_BUDGET : budget d'une bataille multijoueur, à confirmer par le propriétaire du site) et « illimite » (seules les 20 unités limitent l'armée). Un nombre est aussi accepté.
+/* Cadres de budget : « pvp » (défaut, PVP_BUDGET : budget d'une bataille multijoueur, 12 000 confirmé par le propriétaire du site) et « illimite » (seules les 20 unités limitent l'armée). Un nombre est aussi accepté.
    Chaque cadre a ses fichiers : pvp = data/comps_pool.json + comps_state.json ; illimité = …_illimite.json ; autre budget = …_<n>.json (--out / --state restent prioritaires). */
 const PVP_BUDGET = 12000, BARG = String(arg("budget", "pvp")).toLowerCase(), UNLIM = ["illimite", "illimité", "inf", "0"].includes(BARG);
 const BUDGET = UNLIM ? Infinity : BARG === "pvp" ? PVP_BUDGET : +BARG, BSUF = UNLIM ? "_illimite" : BARG === "pvp" ? "" : "_" + BUDGET;
