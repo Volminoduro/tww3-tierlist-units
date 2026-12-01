@@ -30,7 +30,8 @@
     /* Nombre maximal d'exemplaires dans une armée : un seul seigneur (le général) et un seul héros légendaire (u.uniq : un exemplaire dans toute la campagne) ; MAX_ARMY (20) pour le reste, héros ordinaires compris (chaque héros est une instance de son type).
        Mode « count » : autant d'exemplaires de chaque côté, le maximum commun (20 contre 20 ; 1 contre 1 avec un seigneur ou un héros légendaire).
        Mode « cost » (coût équivalent) : même budget de chaque côté, chacun entre 1 et son maximum d'exemplaires (fractionnaire) ; si c'est impossible : paire ignorée (unités ordinaires) ou 1 contre 1, coûts non alignés (seigneur ou héros légendaire). */
-    const capOf = u => u.role === "lord" || u.uniq ? 1 : MAX_ARMY;
+    const chn = u => u.name.replace(/\s*\(.*\)\s*$/, ""), UQ = new Set(units.filter(u => u.uniq).map(chn));   // la variante montée d'un héros légendaire l'est aussi
+    const capOf = u => u.role === "lord" || u.uniq || UQ.has(chn(u)) ? 1 : MAX_ARMY;
     /* Plan d'un duel : exemplaires de chaque camp et ajustement éventuel au budget. Mode « count » : autant d'exemplaires de chaque côté, le maximum commun (20 contre 20 ; 1 contre 1 avec un seigneur ou un héros légendaire).
        Mode « cost » : même budget de chaque côté, chaque camp entre 1 et son maximum d'exemplaires ; si les deux budgets ne peuvent pas s'aligner (un seigneur ne se multiplie pas, un monstre coûte plus que lui), le budget retenu est celui
        du camp le moins cher possible et l'autre camp est AJUSTÉ pour tenir dedans : une unité de plus de 6 modèles est réduite à la fraction de modèles que le budget paie ; une unité de 6 modèles ou moins (monstre, char, seigneur…) garde ses dégâts
