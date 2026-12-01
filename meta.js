@@ -6,14 +6,17 @@
 (() => {
   const $m = s => document.querySelector(s), E = htmlEsc;
   const tab = document.createElement("section"); tab.id = "tab-meta"; tab.className = "mtab"; tab.hidden = true;
-  tab.innerHTML = `<div class="mhead"><p class="mnote">Compositions d'armée trouvées par apprentissage (recherche évolutionnaire, notes de type Elo, plusieurs centaines de pas) : chaque faction a ses meilleures armées, jouées en bataille complète contre le champion de toutes les autres factions. Les armées respectent le budget et les 20 unités maximum, sans seigneur ni héros. Même simulateur que « Combat d'armées » : <b>ses limites s'appliquent</b> (pas de flanquement, de ciblage ni de terrain, précision des tirs supposée) ; ce sont des armées que le modèle juge fortes, pas des conseils de jeu.</p><div class="mstat" id="mstat"></div></div><div id="mbody"><p class="cp-empty">Chargement des données…</p></div>`;
+  tab.innerHTML = `<div class="mhead"><p class="mnote">Compositions d'armée trouvées par apprentissage (recherche évolutionnaire, notes de type Elo, plusieurs centaines de pas) : chaque faction a ses meilleures armées, jouées en bataille complète contre le champion de toutes les autres factions. Les armées respectent le cadre de budget choisi ci-dessous et les 20 unités maximum, sans seigneur ni héros. Même simulateur que « Combat d'armées » : <b>ses limites s'appliquent</b> (pas de flanquement, de ciblage ni de terrain, précision des tirs supposée) ; ce sont des armées que le modèle juge fortes, pas des conseils de jeu.</p><div class="mmode" id="mmode" role="group" aria-label="Cadre de budget"><button type="button" data-b="pvp" title="Budget d'une bataille multijoueur">PvP</button><button type="button" data-b="illimite" title="Aucun budget : seules les 20 unités limitent l'armée">Budget illimité</button></div><div class="mstat" id="mstat"></div></div><div id="mbody"><p class="cp-empty">Chargement des données…</p></div>`;
   $m("#tab-method").before(tab);
   const nb = document.createElement("button"); nb.dataset.tab = "meta"; nb.textContent = "Duels d'armées";
   $m('#nav [data-tab="method"]').before(nb);
-  let DATA = null, SEL = null, loading = false;
+  let DATA = null, SEL = null, loading = false, BUD = PREF.get("metabud", "pvp") === "illimite" ? "illimite" : "pvp";
+  const CACHE = {};   // données déjà chargées, par cadre de budget
+  const FILE = {pvp: "data/comps_pool.json", illimite: "data/comps_pool_illimite.json"};
   nb.onclick = () => { PREF.set("tab", "meta"); document.querySelectorAll("#nav button").forEach(x => x.classList.toggle("on", x === nb));
     document.querySelectorAll("[id^=tab-]").forEach(e => e.hidden = e.id !== "tab-meta"); $m("#detail").hidden = true; load(); };
 
+  $m("#mmode").onclick = e => { const b = e.target.closest("button[data-b]"); if (!b || b.dataset.b === BUD) return; BUD = b.dataset.b; PREF.set("metabud", BUD); SEL = null; load(); };
   const pct = v => Math.round(v * 100);
   const clean = t => !t || /\{\{/.test(t) ? null : t;   // clé de traduction non résolue : repli sur la clé de la faction
   const facName = c => (clean(D.factions[c.faction]) || clean(c.nom) || c.faction.replace(/^wh\d?_(main|dlc\d+|pro\d+)_[a-z]{3}_/, "").replace(/_/g, " ")).replace(/ \(\+\d+\)$/, "") + (c.factions.length > 1 ? ` (+${c.factions.length - 1})` : "");
@@ -25,17 +28,19 @@
   const chips = gl => Object.entries(gl.partCoutParRole).slice(0, 4).map(([r, v]) => `<span class="mchip" title="Part du coût en ${E(ROLES[r] || r)} : ${pct(v.min)} à ${pct(v.max)} %">${E(ROLES[r] || r)} ${pct(v.moy)} %</span>`).join("");
 
   function load() {
-    if (DATA || loading) { if (DATA) draw(); return; } loading = true;
-    fetch("data/comps_pool.json", {cache: "no-cache"}).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
-      .then(o => { DATA = o; DATA.list = Object.values(o.classes).filter(c => c.top && c.top.length).sort((a, b) => b.top[0].elo - a.top[0].elo); DATA.idx = new Map(o.panelFinal.map((p, i) => [p.faction, i])); draw(); })
-      .catch(e => { $m("#mbody").innerHTML = `<p class="cp-empty">Données indisponibles (${E(String(e.message || e))}). Elles sont produites par <code>node tools/build_comps.js</code>.</p>`; })
-      .finally(() => { loading = false; });
+    $m("#mmode").querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.b === BUD));
+    if (CACHE[BUD]) { DATA = CACHE[BUD]; draw(); return; } if (loading) return; loading = true; const bud = BUD; DATA = null;
+    $m("#mbody").innerHTML = '<p class="cp-empty">Chargement des données…</p>';
+    fetch(FILE[bud], {cache: "no-cache"}).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(o => { o.list = Object.values(o.classes).filter(c => c.top && c.top.length).sort((a, b) => b.top[0].elo - a.top[0].elo); o.idx = new Map(o.panelFinal.map((p, i) => [p.faction, i])); CACHE[bud] = o; })
+      .catch(e => { if (bud === BUD) $m("#mbody").innerHTML = `<p class="cp-empty">Données indisponibles pour ce cadre de budget (${E(String(e.message || e))}). Elles sont produites par <code>node tools/build_comps.js --budget ${bud}</code>.</p>`; })
+      .finally(() => { loading = false; if (CACHE[BUD]) { DATA = CACHE[BUD]; draw(); } });
   }
   const winShare = c => { const m = c.top[0].m.filter((v, i) => DATA.panelFinal[i].faction !== c.faction); return m.filter(v => v > 0).length / Math.max(1, m.length); };
 
   function draw() {
     const L = DATA.list; if (!SEL || !L.some(c => c.faction === SEL)) SEL = L[0].faction;
-    $m("#mstat").innerHTML = `<span><b>${L.length}</b> factions (classes d'unités identiques)</span><span><b>${DATA.pas}</b> pas d'apprentissage</span><span>budget <b>${fmt(DATA.budget)}</b> or</span><span><b>${L.reduce((a, c) => a + (c.actives || 0), 0)}</b> armées actives</span>`;
+    $m("#mstat").innerHTML = `<span><b>${L.length}</b> factions (classes d'unités identiques)</span><span><b>${DATA.pas}</b> pas d'apprentissage</span><span>budget <b>${DATA.budget ? fmt(DATA.budget) + " or" : "illimité"}</b></span><span><b>${L.reduce((a, c) => a + (c.actives || 0), 0)}</b> armées actives</span>`;
     const maxElo = L[0].top[0].elo, minElo = L[L.length - 1].top[0].elo;
     $m("#mbody").innerHTML = `<div class="mgrid"><div class="mrank"><h3>Classement des factions</h3><p class="mhint">Elo de la meilleure armée de chaque faction (moyenne du pool = 1 500). Cliquez une faction.</p>
       <table class="mtable"><tr><th>#</th><th>Faction</th><th>Elo</th><th title="Part des autres factions dont le champion est battu par la meilleure armée">Bat</th><th>Armée type</th></tr>${L.map((c, i) => { const gl = c.grandesLignes;
