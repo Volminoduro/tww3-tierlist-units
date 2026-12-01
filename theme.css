@@ -176,3 +176,11 @@ button,nav button,.cp-go{transition:filter .12s,color .12s,background-color .12s
 @media (max-width:560px){.mmat{grid-template-columns:90px repeat(var(--n),12px)}.mpres{grid-template-columns:1fr}}
 .mtab{padding:0 16px}.mtable td{text-align:left}.mtable td:nth-child(1){color:var(--m);width:26px}
 .mtab .mmode{display:inline-flex;margin:8px 0 4px;border:1px solid var(--gold3);border-radius:6px;overflow:hidden}.mtab .mmode button{background:#120d08;color:var(--m);border:0;border-radius:0;padding:6px 14px;font:inherit;font-size:13px;cursor:pointer}.mtab .mmode button+button{border-left:1px solid var(--gold3)}.mtab .mmode button.on{background:var(--gold3);color:#fff}
+
+/* Classement Elo : icône d'unité entière (60×130 comme dans le jeu), nom et coût par-dessus avec un contour noir toujours lisible */
+.mtab .rt{flex:0 0 72px;width:72px;position:relative}
+.mtab .rt .rpic{height:auto;aspect-ratio:60/130}.mtab .rt .rpic .pt img{object-fit:cover;object-position:50% 50%}
+.mtab .rt .rcap{position:absolute;left:0;right:0;bottom:0;z-index:3;min-height:0;padding:22px 2px 3px;background:linear-gradient(#0000,#000a 55%,#000c);border:0}
+.mtab .rt .rcap em,.mtab .rt .rcap i{paint-order:stroke fill;-webkit-text-stroke:3px #000;text-shadow:0 0 3px #000,0 1px 2px #000}
+.mtab .rt .rcap em{color:#fff;font-weight:700}.mtab .rt .rcap i{color:#f1d98a}
+.mtab .rt .rn{top:3px;bottom:auto;right:3px}
