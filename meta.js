@@ -6,7 +6,7 @@
 (() => {
   const $m = s => document.querySelector(s), E = htmlEsc;
   const tab = document.createElement("section"); tab.id = "tab-meta"; tab.className = "mtab"; tab.hidden = true;
-  tab.innerHTML = `<div class="mhead"><p class="mnote">Compositions d'armée trouvées par apprentissage (recherche évolutionnaire, notes de type Elo, plusieurs centaines de pas) : chaque faction a ses meilleures armées, jouées en bataille complète contre le champion de toutes les autres factions. Les armées respectent le cadre de budget choisi ci-dessous et les 20 unités maximum, sans seigneur ni héros. Même simulateur que « Combat d'armées » : <b>ses limites s'appliquent</b> (pas de flanquement, de ciblage ni de terrain, précision des tirs supposée) ; ce sont des armées que le modèle juge fortes, pas des conseils de jeu.</p><div class="mmode" id="mmode" role="group" aria-label="Cadre de budget"><button type="button" data-b="pvp" title="Budget d'une bataille multijoueur">PvP</button><button type="button" data-b="illimite" title="Aucun budget : seules les 20 unités limitent l'armée">Budget illimité</button></div><div class="mstat" id="mstat"></div></div><div id="mbody"><p class="cp-empty">Chargement des données…</p></div>`;
+  tab.innerHTML = `<div class="mhead"><p class="mnote">Compositions d'armée trouvées par apprentissage (recherche évolutionnaire, notes de type Elo, plusieurs centaines de pas) : chaque faction a ses meilleures armées, jouées en bataille complète contre le champion de toutes les autres factions. Les armées respectent le cadre de budget choisi ci-dessous et les 20 unités maximum, avec leur seigneur (un seul, ses effets d'armée non conditionnels s'appliquent) et leurs héros (légendaires : un exemplaire), sans compétences ni niveau PvP. Même simulateur que « Combat d'armées » : <b>ses limites s'appliquent</b> (pas de flanquement, de ciblage ni de terrain, précision des tirs supposée) ; ce sont des armées que le modèle juge fortes, pas des conseils de jeu.</p><div class="mmode" id="mmode" role="group" aria-label="Cadre de budget"><button type="button" data-b="pvp" title="Budget d'une bataille multijoueur">PvP</button><button type="button" data-b="illimite" title="Aucun budget : seules les 20 unités limitent l'armée">Budget illimité</button></div><div class="mstat" id="mstat"></div></div><div id="mbody"><p class="cp-empty">Chargement des données…</p></div>`;
   $m("#tab-method").before(tab);
   const nb = document.createElement("button"); nb.dataset.tab = "meta"; nb.textContent = "Duels d'armées";
   $m('#nav [data-tab="method"]').before(nb);
@@ -72,7 +72,8 @@
   /* Charge l'armée dans l'onglet Combat (armée A, faction de la classe) et ouvre l'onglet : l'adversaire se choisit là-bas */
   function toCombat(c, t) {
     try { const s = document.querySelector('.army[data-side="A"] .fac'); setFac(s, c.faction); s.dispatchEvent(new Event("change"));
-      ARMY.A = t.c.filter(([id]) => UNIT_BY_ID[id]).map(([id, n]) => ({u: UNIT_BY_ID[id], count: n})); LORD.A.sel = "auto"; draw("A"); renderLordOptions("A"); }
+      ARMY.A = t.c.filter(([id]) => UNIT_BY_ID[id]).map(([id, n]) => ({u: UNIT_BY_ID[id], count: n})); const lu = ARMY.A.find(e => e.u.role === "lord"), fx = (window.TWW3_EFFECTS || {}).lords || {}, st = lu && Object.keys(fx).find(k => fx[k].unit === lu.u.id);   // le seigneur de l'armée : ses effets d'armée (comme dans la recherche)
+      LORD.A.sel = st || "auto"; draw("A"); renderLordOptions("A"); }
     catch (e) { console.error(e); }
     document.querySelector('#nav [data-tab="battle"]').click();
   }
