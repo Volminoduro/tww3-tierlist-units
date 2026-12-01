@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Ajoute (ou met à jour) la zone d'explosion `ranged.rad` (rayon, m) et sa part de dégâts `xd` / `xa` des unités dans data/units.json et data/units.js, SANS régénérer le reste.
+"""Ajoute (ou met à jour) la zone d'explosion `ranged.rad` (rayon, m) et sa part de dégâts `xd` / `xa` et la surface d'atterrissage `ca` (m², calibration_area) des unités dans data/units.json et data/units.js, SANS régénérer le reste.
 
 Usage : python tools/rad_only.py DOSSIER_DU_DUMP          (dump public Shazbot/wh3-dump : db/*_tables/data__.tsv)
 
-Principe : convert_rpfm.py est lancé vers un dossier temporaire ; seuls les champs `ranged.rad` / `xd` / `xa` (table projectiles_explosions : detonation_radius, detonation_damage, detonation_damage_ap) sont repris,
+Principe : convert_rpfm.py est lancé vers un dossier temporaire ; seuls les champs `ranged.rad` / `xd` / `xa` / `ca` (projectiles_explosions : detonation_radius, detonation_damage, detonation_damage_ap ; projectiles : calibration_area) sont repris,
 unité par unité. Les autres champs (dont les passifs `pas`, ajoutés par d'autres outils) ne sont pas touchés.
 """
 import json, os, subprocess, sys, tempfile
@@ -23,12 +23,12 @@ for u in data["units"]:
         continue
     rad = (src or {}).get("rad")
     if rad:
-        for k in ("rad", "xd", "xa"):
+        for k in ("rad", "xd", "xa", "ca"):
             if r.get(k) != src.get(k):
                 r[k] = src.get(k)
                 n += 1
     else:
-        for k in ("rad", "xd", "xa"):
+        for k in ("rad", "xd", "xa", "ca"):
             if k in r:
                 del r[k]
                 n += 1
