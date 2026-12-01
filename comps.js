@@ -26,7 +26,7 @@
       <label class="cp-l"><span>Seigneur</span><select id="cplord"><option value="none">Sans seigneur</option><option value="max">Niveau 50, au mieux (sans technologies)</option><option value="mine">Mes réglages (seigneur, niveau, technologies)</option></select></label>
       <label class="cp-l cp-ck" title="Un héros occupe une des 20 places et son coût est payé sur le budget (plusieurs du même type permis, tous avec la configuration du type ; un héros légendaire n'existe qu'en un exemplaire)"><input type="checkbox" id="cphero"><span>Héros</span></label>
       <button type="button" id="cpgo" class="cp-go">Chercher les meilleures compositions</button><span id="cpst" class="cp-st"></span></div>
-    <p class="cp-how">Recherche guidée (algorithme évolutionnaire) parmi les unités de la faction (héros compris si la case est cochée, avec leurs compétences selon le réglage du seigneur ; les armées de référence ont alors aussi les leurs : les meilleurs de leur race, un de chaque type, 4 au plus, dans la limite de 35 % du budget). <b>Avec seigneur</b> : il occupe une des 20 places, son coût entre dans le budget, il combat, et ses compétences s'appliquent à ses unités ; chaque armée de référence a alors son seigneur de départ, au même niveau. Chaque composition est jouée en <b>bataille complète</b> (même simulateur que « Combat d'armées » ; pendant la recherche les deux camps chargent, puis les meilleures sont rejouées avec la stratégie automatique des deux camps) contre <b>25 armées de référence</b>, une par race, construites à partir des meilleures unités de chaque race. Note = marge moyenne (part du coût encore en vie, la sienne moins celle de l'adversaire). Le simulateur n'a ni flanquement, ni ciblage, ni terrain : c'est un classement indicatif, à tester en jeu.</p>
+    <p class="cp-how">Recherche guidée (algorithme évolutionnaire) parmi les unités de la faction (héros compris si la case est cochée). <b>Adversaires</b> : le champion de chaque faction du classement Elo de l'onglet « Duels d'armées » (cadre PvP à 12 000 or, ou illimité si « Sans budget »), avec son seigneur. Chaque composition est jouée en <b>bataille complète</b> (même simulateur que « Combat d'armées ») contre tous ces champions ; la note est la marge moyenne (part du coût encore en vie, la sienne moins celle de l'adversaire) et « ≈ Elo » situe l'armée dans ce classement. <b>Avec seigneur</b> : il occupe une des 20 places, son coût entre dans le budget, il combat et ses compétences s'appliquent à ses unités. Le simulateur n'a ni flanquement, ni ciblage, ni terrain : c'est un classement indicatif, à tester en jeu.</p>
     <div id="cpres"></div>`;
   $c("#tab-method").before(tab);
   const nb = document.createElement("button"); nb.dataset.tab = "comps"; nb.textContent = "Compositions";
@@ -118,6 +118,19 @@
     return {W: wp.W, workers: wp.workers, evalAll};
   }
 
+  /* Classement Elo des armées (onglet « Duels d'armées ») : un champion par classe de factions, du meilleur au moins bon */
+  const POOLS = {};
+  async function loadPool(B) { const k = B ? "pvp" : "illimite";
+    if (!POOLS[k]) { try { const r = await fetch(k === "pvp" ? "data/comps_pool.json" : "data/comps_pool_illimite.json", {cache: "no-cache"}); if (!r.ok) throw new Error(r.status); const o = await r.json();
+      const clean = t => !t || /\{\{/.test(t) ? null : t;
+      POOLS[k] = Object.values(o.classes).filter(c => c.top && c.top.length).sort((a, b) => b.top[0].elo - a.top[0].elo).map(c => ({f: c.faction, c: c.top[0].c, elo: c.top[0].elo,
+        name: (clean(D.factions[c.faction]) || clean(c.nom) || c.faction).replace(/ \(\+\d+\)$/, "") + (c.factions.length > 1 ? ` (+${c.factions.length - 1})` : "")})); } catch (e) { return null; } }
+    return POOLS[k]; }
+  /* Elo estimé : celui pour lequel le score attendu contre les champions égale les victoires observées (victoire = marge > 0) */
+  function eloOf(m, cults) { const w = m.reduce((a, v) => a + (v > 0 ? 1 : v === 0 ? 0.5 : 0), 0); let lo = 600, hi = 2800;
+    for (let k = 0; k < 40; k++) { const R = (lo + hi) / 2, e = cults.reduce((a, o) => a + 1 / (1 + Math.pow(10, (o.elo - R) / 400)), 0); if (e < w) lo = R; else hi = R; }
+    return Math.round((lo + hi) / 2); }
+
   /* ---------- Recherche ---------- */
   async function search() {
     stop();
@@ -133,20 +146,15 @@
     if (!candL.length) { stEl.textContent = "Aucune unité disponible avec tes filtres."; return; }
     const lordA = withLord ? add(own.lord, 0) : -1, lordCost = withLord ? own.lord.cost : 0;
     const Bc = B ? Math.max(0, B - lordCost) : 0;                                   // budget des unités (le seigneur est payé d'abord)
-    /* Panel : une armée de référence par race (unités de toute la race, mêmes filtres), avec son seigneur de départ au niveau du nôtre si le nôtre combat */
-    const cults = [...D.cultureOrder].filter(c => D.units.some(u => usable(u) && inScope(u, RACE + c)));
-    const panelL = cults.map(c => {
-      const fx = withLord ? window.ArmyFX(mainFacOf(c), "start", own.level) : FX0, lu = fx.lord;
-      const rs = D.units.filter(u => usable(u) && inScope(u, RACE + c)), rU = rs.map(u => ({...fx.copy(u, true), _wr: wrOf(u, B)}));
-      /* Héros (si la case est cochée) : les meilleurs selon les duels, dans la limite de 35 % du budget restant après le seigneur */
-      const Bl = B ? Math.max(0, B - (lu ? lu.cost : 0)) : 0, hs = [];
-      if (heroEl.checked) { let hc = 0;
-        for (const h of D.units.filter(u => isHero(u) && inScope(u, RACE + c)).map(u => ({...fx.copy(u, true), _wr: wrOf(u, B)})).sort((a, b) => b._wr - a._wr)) {
-          if (hs.length >= HMAX) break; if (Bl && hc + h.cost > HSHARE * Bl) continue; if (isUniq(h) && hs.some(x => isUniq(x) && charOf(x) === charOf(h))) continue; hs.push(h); hc += h.cost; } }
-      const keep = MAXN; MAXN = (lu ? MAXARMY - 1 : MAXARMY) - hs.length;
-      const ref = reference(rU.map((_, i) => i), rU, Bl ? Math.max(0, Bl - hs.reduce((a, h) => a + h.cost, 0)) : 0); MAXN = keep;
-      return (lu ? [[add(lu, 0), 1]] : []).concat(hs.map(h => [add(h, h._wr), 1]), ref.map(([i, n]) => [add(rU[i], rU[i]._wr), n]));
-    });
+    /* Adversaires : le champion (meilleure armée) de chaque classe de factions du classement Elo de l'onglet « Duels d'armées » (data/comps_pool*.json), avec les effets non conditionnels de son seigneur,
+       comme dans le calcul de ce classement. Cadre de budget : 12 000 (PvP) ou illimité si « Sans budget ». */
+    stEl.textContent = "Chargement du classement Elo…"; const my0 = ctl = {cancelled: false, workers: []};
+    const opps = await loadPool(B); if (ctl !== my0) return; if (!opps) { ctl = null; stEl.textContent = "Classement Elo indisponible (data/comps_pool*.json)."; return; }
+    const LF = (window.TWW3_EFFECTS || {}).lords || {}, STOF = {}; for (const [st, l] of Object.entries(LF)) STOF[l.unit] ??= st;
+    const panelL = opps.map(o => { const ids = o.c.filter(([id]) => UNIT_BY_ID[id]), lid = (ids.find(([id]) => UNIT_BY_ID[id].role === "lord") || [])[0], lf = lid && LF[STOF[lid]], eff = lf ? lf.effects.filter(e => e.stat && !e.cond) : [];
+      return ids.map(([id, n]) => { const u = FX0.copy(UNIT_BY_ID[id], true), m = {};
+        for (const x of eff) if (x.units == null || (x.units === "lord" ? id === lf.unit : x.units.includes(id))) addEffect(m, x, u);
+        return [add(u, 0), n, Object.keys(m).length ? m : undefined]; }); });
     const my = ctl = {cancelled: false, workers: []}, P0 = pool(UW, panelL, lordA); my.workers = P0.workers;
     goEl.textContent = "Arrêter"; const t0 = Date.now(), rnd = mulberry(Date.now() & 0xffff);
     const seen = new Map();   // clé -> {c, m (marges), s (note)}
@@ -170,14 +178,14 @@
       return fill(trim(canon(c), UL, Bc, rnd), candL, UL, Bc, rnd, 2); };
     const say = t => { stEl.textContent = t; };
     try {
-      say(`Préparation : ${candL.length} unités candidates${withLord ? ` + ${own.name} (niveau ${own.level})` : ""}, ${panelL.length} armées de référence, ${P0.W} thread${P0.W > 1 ? "s" : ""}…`);
+      say(`Préparation : ${candL.length} unités candidates${withLord ? ` + ${own.name} (niveau ${own.level})` : ""}, ${panelL.length} champions du classement Elo, ${P0.W} thread${P0.W > 1 ? "s" : ""}…`);
       let popc = [reference(candL, UL, Bc)]; while (popc.length < POP) popc.push(randomComp());
       let pop = await score(popc), best = -Infinity, stall = 0;
       for (let g = 1; g <= GENS && stall < STALL; g++) {
         pop.sort((a, b) => b.s - a.s);
         if (pop[0].s > best + 0.002) { best = pop[0].s; stall = 0; } else stall++;
         say(`Génération ${g} / ${GENS} · meilleure note ${fmt(pop[0].s)} · ${seen.size} compositions jouées (${(seen.size * panelL.length).toLocaleString("fr-FR")} batailles) · ${Math.round((Date.now() - t0) / 1000)} s`);
-        draw(results(seen, UL, B), UW, panelL.map(a => a.map(([i, n]) => [UW[i], n])), cults, B, false, withLord ? {u: UW[lordA], lv: own.level} : null);
+        draw(results(seen, UL, B), UW, panelL.map(a => a.map(([i, n]) => [UW[i], n])), opps, B, false, withLord ? {u: UW[lordA], lv: own.level} : null);
         const elite = pop.slice(0, 4), pick = () => { const a = pop[Math.floor(rnd() * pop.length)], b = pop[Math.floor(rnd() * pop.length)]; return a.s > b.s ? a : b; };
         const kids = []; while (kids.length < POP - elite.length) { const r = rnd(); kids.push(r < 0.5 ? cross(pick().c, pick().c) : r < 0.85 ? mutate(pick().c) : randomComp()); }
         pop = elite.concat(await score(kids));
@@ -190,7 +198,7 @@
       const fin = await P0.evalAll(top.map(x => x.c), true); if (my.cancelled) throw new Error("annulé");
       const seenF = new Map(top.map((x, q) => [ckey(x.c), {c: x.c, m: fin[q], s: fin[q].reduce((a, b) => a + b, 0) / fin[q].length}]));
       const res = results(seenF, UL, B), secs = Math.round((Date.now() - t0) / 1000);
-      const store = {ver: VER, secs, n: seen.size, cults, lord: withLord ? {id: own.lord.id, lv: own.level} : null, nolord: lm !== "none" && !withLord, res: res.map(x => ({c: x.c.map(([i, n]) => [UW[i].id, n]), m: x.m.map(v => Math.round(v * 1000) / 1000), s: x.s, st: x.st})),
+      const store = {ver: VER, secs, n: seen.size, cults: opps.map(o => ({f: o.f, name: o.name, elo: o.elo})), lord: withLord ? {id: own.lord.id, lv: own.level} : null, nolord: lm !== "none" && !withLord, res: res.map(x => ({c: x.c.map(([i, n]) => [UW[i].id, n]), m: x.m.map(v => Math.round(v * 1000) / 1000), s: x.s, st: x.st})),
         panel: panelL.map(c => c.map(([i, n]) => [UW[i].id, n]))};
       PREF.set("cp:" + key(), store);
       say(`Terminé : ${seen.size} compositions jouées (${(seen.size * panelL.length).toLocaleString("fr-FR")} batailles) en ${secs} s.`);
@@ -214,17 +222,17 @@
   function typeOf(a) { const t = {}; let tot = 0; for (const [u, n] of a || []) { const g = grp(u); if (!g) continue; t[g] = (t[g] || 0) + u.cost * n; tot += u.cost * n; }
     const g = Object.keys(t).sort((x, y) => t[y] - t[x])[0]; return g ? TYPE[g] : ""; }
   function draw(res, U, panel, cults, B, final, lord) {
-    const name = c => D.cultures[c] || c;
+    const name = c => c.name;
     resEl.innerHTML = res.map((x, r) => {
       const n = countOf(x.c) + (lord ? 1 : 0), cost = costOf(x.c, U) + (lord ? lord.u.cost : 0), wins = x.m.filter(v => v > 0).length;
       const rows = x.c.slice().sort((a, b) => b[1] - a[1] || (U[b[0]].cost - U[a[0]].cost)).map(([i, k]) => { const u = U[i];
         return `<div class="cp-u" tabindex="0" data-id="${E(u.id)}">${portrait(u)}<span><b>${k} × ${roricon(u)}${E(u.name)}</b><small>${E(ROLES[u.role] || u.role)} · ${u.cost.toLocaleString("fr-FR")} or</small></span></div>`; }).join("");
       const lrow = lord ? `<div class="cp-u cp-lord" tabindex="0" data-id="${E(lord.u.id)}">${portrait(lord.u)}<span><b>Seigneur : ${E(lord.u.name)}</b><small>Niveau ${lord.lv} · ${lord.u.cost.toLocaleString("fr-FR")} or</small></span></div>` : "";
-      const vs = cults.map((c, j) => { const v = x.m[j]; return `<span class="cp-vs ${v > 0 ? "w" : "l"}" title="${E(name(c))} : marge ${fmt(v)}">${crest(mainFacOf(c), "xs", D.cultures[c])}<i>${fmt(v)}</i></span>`; }).join("");
+      const vs = cults.map((c, j) => { const v = x.m[j]; return `<span class="cp-vs ${v > 0 ? "w" : "l"}" title="${E(name(c))} (Elo ${c.elo}) : marge ${fmt(v)}">${crest(c.f, "xs", name(c))}<i>${fmt(v)}</i></span>`; }).join("");
       const st = STYLES.find(s => s[0] === x.st);
       const worst = x.m.map((v, j) => [v, j]).filter(([v]) => v < 0.1).sort((p, q) => p[0] - q[0]).slice(0, 3);
-      const weak = worst.length ? `<p class="cp-weak"><b>Point faible :</b> ${worst.map(([v, j]) => { const t = typeOf(panel && panel[j]); return `${crest(mainFacOf(cults[j]), "xs", name(cults[j]))} ${E(name(cults[j]))}${t ? ` (armée à dominante ${t})` : ""} <i>${fmt(v)}</i>`; }).join(" · ")}</p>` : `<p class="cp-weak"><b>Point faible :</b> aucun, elle l'emporte contre toutes les armées de référence.</p>`;
-      return `<article class="cp-card st-${x.st}"><header><b class="cp-rank">${r + 1}</b><span class="cp-style ${x.st}">${st ? st[1] : ""}</span><span class="cp-score" title="Marge moyenne contre les ${cults.length} armées de référence (sur 100)">Note ${fmt(x.s)}</span>
+      const weak = worst.length ? `<p class="cp-weak"><b>Point faible :</b> ${worst.map(([v, j]) => { const t = typeOf(panel && panel[j]); return `${crest(cults[j].f, "xs", name(cults[j]))} ${E(name(cults[j]))} <small>Elo ${cults[j].elo}</small>${t ? ` (armée à dominante ${t})` : ""} <i>${fmt(v)}</i>`; }).join(" · ")}</p>` : `<p class="cp-weak"><b>Point faible :</b> aucun, elle l'emporte contre tous les champions.</p>`;
+      return `<article class="cp-card st-${x.st}"><header><b class="cp-rank">${r + 1}</b><span class="cp-style ${x.st}">${st ? st[1] : ""}</span><span class="cp-score" title="Marge moyenne contre les ${cults.length} champions du classement Elo (sur 100)">Note ${fmt(x.s)}</span><span class="cp-elo" title="Position estimée dans le classement Elo de l'onglet Duels d'armées (moyenne du pool = 1 500)">≈ Elo ${eloOf(x.m, cults)}</span>
         <span class="cp-meta">${wins} victoire${wins > 1 ? "s" : ""} sur ${cults.length} · ${n} unité${n > 1 ? "s" : ""} · ${cost.toLocaleString("fr-FR")} or${B ? ` sur ${B.toLocaleString("fr-FR")}` : ""}</span></header>
         <div class="cp-units">${lrow}${rows}</div><div class="cp-vsl"><small>Contre :</small>${vs}</div>${weak}</article>`;
     }).join("") || (final ? `<p class="cp-empty">Aucune composition trouvée.</p>` : "");
@@ -240,8 +248,8 @@
     const lu = s.lord && byId.get(s.lord.id), panelU = (s.panel || []).map(a => a.filter(([id]) => byId.has(id)).map(([id, n]) => [byId.get(id), n]));
     draw(res, U, panelU, s.cults, bget(), true, lu ? {u: lu, lv: s.lord.lv} : null);
     if (s.nolord) resEl.insertAdjacentHTML("afterbegin", `<p class="cp-empty">Pas de seigneur connu pour cette faction : compositions sans seigneur.</p>`);
-    if (s.panel) resEl.insertAdjacentHTML("beforeend", `<details class="cp-panel"><summary>Les ${s.cults.length} armées de référence (une par race)</summary><ul>${s.cults.map((c, j) => { const a = (s.panel[j] || []).filter(([id]) => byId.has(id));
-      return `<li>${crest(mainFacOf(c), "xs", D.cultures[c])}<b>${E(D.cultures[c])}</b> : ${a.map(([id, n]) => { const u = byId.get(id); return u.role === "lord" ? `seigneur ${E(u.name)}` : `${n} × ${E(u.name)}`; }).join(", ")}</li>`; }).join("")}</ul></details>`);
+    if (s.panel) resEl.insertAdjacentHTML("beforeend", `<details class="cp-panel"><summary>Les ${s.cults.length} champions du classement Elo servant d'adversaires</summary><ul>${s.cults.map((c, j) => { const a = (s.panel[j] || []).filter(([id]) => byId.has(id));
+      return `<li>${crest(c.f, "xs", c.name)}<b>${E(c.name)}</b> <small>Elo ${c.elo}</small> : ${a.map(([id, n]) => { const u = byId.get(id); return u.role === "lord" ? `seigneur ${E(u.name)}` : `${n} × ${E(u.name)}`; }).join(", ")}</li>`; }).join("")}</ul></details>`);
     stEl.textContent = `Calcul mémorisé : ${s.n} compositions jouées en ${s.secs} s.`; goEl.textContent = "Relancer la recherche";
   }
   goEl.onclick = () => { if (ctl) { stop(); stEl.textContent = "Recherche arrêtée."; show(); } else search(); };

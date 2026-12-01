@@ -578,3 +578,4 @@ aside details.adv[open]>summary{border-bottom:1px solid var(--gold3)}aside detai
 .cp-u .pt{width:44px;height:44px}.cp-u .pt img{object-fit:contain;object-position:50% 50%}.cp-units{grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:2px 6px}
 .cp-how{max-width:none}
 #cplord{max-width:290px}.cp-bl input[type=range]{width:150px}.cp-bl output{min-width:120px}
+.cp-elo{padding:2px 8px;border-radius:3px;background:#ffffff10;color:var(--gold2);font:700 12px var(--serif);line-height:1;padding-top:4px}.cp-weak small{color:var(--m)}
