@@ -185,3 +185,8 @@ Chantiers décidés, pas encore commencés. Les notes ci-dessous viennent de l'e
 ## Hors périmètre (décidé)
 - **Bonus de campagne qui ne touchent pas les unités** (bâtiments, ressources propres aux factions, rituels, économie) : ils relèveraient d'une extension « tier list des campagnes », pas de ce site.
 - **Contexte de bataille** (embuscade, terrain, météo, siège, nuit) : trop conditionnel pour une tier list qui se veut « à plat » ; les effets conditionnels restent limités à la race de l'adversaire.
+
+
+## Apprentissage des compositions : invalidation par unité
+
+`tools/build_comps.js` : l'empreinte d'une partie est le code du simulateur (`sim.js`, `duelcalc.js`, réglages `OPTS`, version de construction d'armée) ; chaque unité a sa propre empreinte (données hors champs dérivés + effets du seigneur) enregistrée dans l'état (`ufp`). Si une unité change, seules les armées qui la contiennent sont à rejouer et seules les parties où elle figure (dans l'une ou l'autre armée) sont invalidées ; les notes Elo sont ensuite réajustées globalement sur l'ensemble des parties. Si le code change, tout est invalidé. Le budget et les paliers de quantité n'invalident plus rien (ils ne changent pas le résultat d'une partie).

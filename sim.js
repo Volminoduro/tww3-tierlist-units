@@ -138,7 +138,11 @@ function simulate(ARMY, BON, opts) {
      peut être en bracing. Le bonus décroît linéairement sur CHARGE_DECAY = 13 s (charge_decay_duration). Attributs : charge_defense annule le bonus de tout attaquant face à un défenseur en bracing,
      charge_defense_vs_large celui des grands attaquants ; ogre_charge n'en perd que la moitié (le quart pour ogre_charge_upgraded) ; charge_reflection double les dégâts infligés aux ennemis qui chargent
      (tant que leur bonus restant dépasse REFLECT_MIN). */
-  const hold = {A: !!(opts.hold && opts.hold.A === true), B: !!(opts.staticB || (opts.hold && opts.hold.B === true))};
+  /* Mode de CHAQUE unité : « charge » (avance et charge), « walk » (avance sans courir : pas de bonus de charge, pas de bracing) ou « hold » (tient sa position : bracing, ne charge pas). Par défaut celui de son camp
+     (opts.hold) ; opts.modes = {A: [...], B: [...]} (un mode par entrée de l'armée) le précise unité par unité, voir resolve. */
+  for (const sd of ["A", "B"]) { const sm = opts.staticB && sd === "B" ? "hold" : opts.hold && opts.hold[sd] === true ? "hold" : opts.hold && opts.hold[sd] === "walk" ? "walk" : "charge";
+    S[sd].forEach((x, i) => { const m = (opts.modes && opts.modes[sd] && opts.modes[sd][i]) || sm; x.hd = m === "hold"; x.wk = m === "walk"; }); }
+  const hold = {A: S.A.length > 0 && S.A.every(x => x.hd), B: S.B.length > 0 && S.B.every(x => x.hd)};   // camp entier immobile
   /* Garder ses distances (hit and run, stratégie « kite » d'un camp de tireurs) : le camp K reste immobile et tire ; quand l'ennemi arrive à KITE_GAP m il recule (s'il est plus rapide que lui : vK > vE),
      puis s'arrête et tire de nouveau, jusqu'à avoir épuisé sa marge de recul (opts.room, KITE_ROOM = 400 m par défaut). Sur toute cette phase (qui dure room / vE) K ne tire qu'une fraction 1 − vE/vK du
      temps (reculer et tirer en alternance), sauf les unités à tir en mouvement (attribut mounted_fire_move) qui tirent en permanence. Le contact arrive à la fin. Si l'ennemi tient sa position, K avance
@@ -146,18 +150,19 @@ function simulate(ARMY, BON, opts) {
   const kiteReq = {A: !!(opts.hold && opts.hold.A === "kite"), B: !!(opts.hold && opts.hold.B === "kite")};
   const KS = kiteReq.A && !kiteReq.B ? "A" : kiteReq.B && !kiteReq.A ? "B" : null;
   const vRaw = {A: spd("A"), B: spd("B")};
-  const vA = (hold.A || KS === "A") ? 0 : vRaw.A, vB = (hold.B || KS === "B") ? 0 : vRaw.B;
+  const spdEff = s => { let w = 0, t = 0; S[s].forEach(x => { w += x.cnt * x.u.men; if (!x.hd) t += x.cnt * x.u.men * x.spd; }); return w ? t / w * SIM.SPEED_SCALE : 0; };   // vitesse du camp : les unités qui tiennent ne comptent pas
+  const vA = KS === "A" ? 0 : spdEff("A"), vB = KS === "B" ? 0 : spdEff("B");
   let closing = Math.max(0.5, vA + vB), T0 = opts.dist / closing, kiteT = null;
-  if (KS) { const E = KS === "A" ? "B" : "A", vK = vRaw[KS], vE = hold[E] ? 0 : vRaw[E];
+  if (KS) { const E = KS === "A" ? "B" : "A", vK = vRaw[KS], vE = spdEff(E);
     if (vE <= 0) { T0 = Infinity; closing = Math.max(0.5, vK); }
     else if (vK > vE) { const Tg = Math.max(0, (opts.dist - SIM.KITE_GAP) / vE); T0 = Tg + (opts.room ?? SIM.KITE_ROOM) / vE; kiteT = {side: KS, Tg, duty: 1 - vE / vK}; }
   }
-  const walk = {A: !!(opts.hold && opts.hold.A === "walk"), B: !!(opts.hold && opts.hold.B === "walk")};   // « marche » : avance sans courir = pas de bonus de charge, mais pas en bracing
+  const walk = {A: S.A.length > 0 && S.A.every(x => x.wk), B: S.B.length > 0 && S.B.every(x => x.wk)};   // « marche » : avance sans courir = pas de bonus de charge, mais pas en bracing
   /* Vitesse et fatigue : pendant l'approche la jauge monte (course 4 / cavalerie 6, marche −1, immobile −18, par 0,1 s) et les paliers ralentissent (scalar_speed : ×0,95 essoufflé … ×0,85 épuisé) ;
      le temps de contact T0 est intégré seconde par seconde (par camp : moyenne des unités pondérée par les effectifs). Ignoré pour le tir-fuite (KS). */
   if (SIM.FATIGUE && !KS && Number.isFinite(T0) && (vA > 0 || vB > 0)) {
     const spAt = (side, tt) => { let w = 0, m = 0; for (const x of S[side]) { const n = x.cnt * x.u.men; if (x.fim) { w += n; m += n; continue; }
-      const r = hold[side] ? FAT.idle : walk[side] ? FAT.walk : x.cav ? FAT.runCav : FAT.run;
+      const r = x.hd ? FAT.idle : x.wk ? FAT.walk : x.cav ? FAT.runCav : FAT.run;
       w += n; m += n * fatMul(clamp(r * SIM.FATIGUE_SCALE * (r > 0 ? x.vigK : 1) * tt, 0, FMAX)).sp; } return w ? m / w : 1; };
     let pos = 0, tt = 0, cl = 0; while (pos < opts.dist && tt < 600) { cl = Math.max(0.5, vA * spAt("A", tt) + vB * spAt("B", tt)); pos += cl; tt++; }
     T0 = Math.max(0, tt - (pos - opts.dist) / cl);
@@ -169,10 +174,10 @@ function simulate(ARMY, BON, opts) {
      Δv = vitesse de course de l'attaquant (+ celle du défenseur s'il avance : choc frontal). Pénétration : modèles heurtés par attaquant = 1 + IMPACT_PEN × log2(masse attaquant ÷ masse du défenseur), bornés par
      ses rangs ; un défenseur en bracing compte une masse accrue (jusqu'à ×4 à 8 rangs, ×2 de plus avec charge_defense). Ni renversement ni recul modélisés. */
   const impactDmg = (a, d, E) => {
-    if (hold[a.side] || walk[a.side] || a.side === KS) return 0;
-    const mA = a.u.mass || 0, rvD = (hold[d.side] || d.side === KS) ? 0 : d.spd / 10, dv = a.spd / 10 + rvD;
+    if (a.hd || a.wk || a.side === KS) return 0;
+    const mA = a.u.mass || 0, rvD = (d.hd || d.side === KS) ? 0 : d.spd / 10, dv = a.spd / 10 + rvD;
     if (!(mA > 0 && dv > 0 && E > 0)) return 0;
-    const rd = d.u.rd > 0 ? d.u.rd : 1, brace = hold[d.side] ? 1 + 3 * Math.min(1, rd / 8) * (d.at.has("charge_defense") ? 2 : 1) : 1, mD = Math.max(1, (d.u.mass || 100) * brace);
+    const rd = d.u.rd > 0 ? d.u.rd : 1, brace = d.hd ? 1 + 3 * Math.min(1, rd / 8) * (d.at.has("charge_defense") ? 2 : 1) : 1, mD = Math.max(1, (d.u.mass || 100) * brace);
     const dm = Math.min(SIM.IMPACT_MAX, SIM.IMPACT_MOD / SIM.IMPACT_NORM * 0.5 * mA * dv * dv / SIM.IMPACT_E) * (SIM.IMPACT_AP + (1 - SIM.IMPACT_AP) * (1 - d.arm / 200));
     const P = clamp(1 + SIM.IMPACT_PEN * Math.log2(Math.max(1, mA / mD)), 1, rd), wF = a.u.men <= 6 ? clamp((a.u.rw || 1) / (d.u.rw || 0.65), 1, 6) : 1, N = Math.min(d.pool / d.hp, E * P * wF);
     return N * dm * resMul(d, {}, false);
@@ -182,7 +187,7 @@ function simulate(ARMY, BON, opts) {
     if (d.u.men <= 6) return (d.u.per > 0 && rbar > 0 ? d.u.per / (2 * rbar) + Math.PI : SIM.FRONT_LARGE) * (d.pool / d.hp);
     const units = Math.max(1, d.cnt), w0 = d.u.men / (d.u.rd > 0 ? d.u.rd : SIM.RANK_DEFAULT); return SIM.FRONT_K * units * Math.min(w0, (d.pool / d.hp) / units);
   };
-  const rawF = (a, t) => (hold[a.side] || walk[a.side] || t < T0) ? 0 : Math.max(0, 1 - (t - T0) / (SIM.CHARGE_DECAY * (a.at.has("glorious_charge") ? 2 : 1)));      // glorious_charge : durée du bonus de charge doublée
+  const rawF = (a, t) => (a.hd || a.wk || t < T0) ? 0 : Math.max(0, 1 - (t - T0) / (SIM.CHARGE_DECAY * (a.at.has("glorious_charge") ? 2 : 1)));      // glorious_charge : durée du bonus de charge doublée
   const tot = {A: upTot("A"), B: upTot("B")}, timeline = [];
   const surv = s => S[s].reduce((a,x) => a + (x.out ? 0 : x.up * x.pool/x.pool0), 0);
   /* Boucle par seconde. Optimisée sans changer l'ordre des opérations flottantes (résultats identiques au bit près) : un seul tableau ALL, champs par entrée (din, min, ein, rin, cf)
@@ -195,13 +200,17 @@ function simulate(ARMY, BON, opts) {
      Il va à la PREMIÈRE cible, dans l'ordre des couches, où il rentre ENTIER (parmi celles d'une couche, la plus libre). S'il ne rentre entier nulle part, il prend la première couche qui a un peu de place, la cible la
      plus libre, et n'y frappe qu'avec la fraction de son front qui rentre ; sans aucune place il attend. Les régiments les plus larges choisissent en premier. Refait chaque seconde. */
   const ordAtt = {A: null, B: null}, asgM = {A: new Float64Array(64), B: new Float64Array(64)}, asgF = {A: new Float64Array(64), B: new Float64Array(64)}, LAYON = {A: false, B: false}; let rem = new Float64Array(32), lay = new Uint8Array(32);
-  const frontW = (u, men) => u.men <= 6 ? men * 2 * (u.rw || 0.65) : Math.min(u.men / (u.rd > 0 ? u.rd : SIM.RANK_DEFAULT), men) * 2 * (u.rw || 0.65);   // largeur occupée par `men` hommes de l'unité u
-  const frontN = (u, men) => u.men <= 6 ? men : Math.min(u.men / (u.rd > 0 ? u.rd : SIM.RANK_DEFAULT), men);                                              // hommes du premier rang
+  /* Géométrie d'une unité : hommes (ou pièces) et rangs. Artillerie : l'effectif des données mêle pièces et équipages ; le nombre de PIÈCES est men × part de modèles qui tirent (ranged.share, produite par
+     convert_rpfm.py), disposées côte à côte sur un seul rang. `sc` = pièces ÷ effectif (pour convertir les survivants). */
+  const geo = u => { const sh = u.role === "artillery" && u.ranged && u.ranged.share > 0 && u.ranged.share < 1 ? u.ranged.share : 1, m = sh < 1 ? Math.max(1, Math.round(u.men * sh)) : u.men;
+    return {m, rd: sh < 1 ? 1 : (u.rd > 0 ? u.rd : SIM.RANK_DEFAULT), sc: m / u.men}; };
+  const frontW = (u, men) => { if (u.men <= 6) return men * 2 * (u.rw || 0.65); const g = geo(u); return Math.min(g.m / g.rd, men * g.sc) * 2 * (u.rw || 0.65); };   // largeur occupée par `men` hommes de l'unité u
+  const frontN = (u, men) => { if (u.men <= 6) return men; const g = geo(u); return Math.min(g.m / g.rd, men * g.sc); };                                                                // hommes (pièces) du premier rang
   for (const s of SIDES) ordAtt[s] = S[s].map((x, i) => i).sort((i, j) => frontW(S[s][j].u, S[s][j].u.men) - frontW(S[s][i].u, S[s][i].u.men) || i - j);
   const contactLen = d => {                   // longueur de contact disponible autour d'une cible
     const Nd = d.pool / d.hp, u = d.u;
     if (u.men <= 6) return (u.per > 0 ? u.per : 2 * Math.PI * (u.rw || 0.65)) * Nd;
-    const units = Math.max(1, d.cnt), wm = Math.min(u.men / (u.rd > 0 ? u.rd : SIM.RANK_DEFAULT), Nd / units), ranks = Nd / units / Math.max(wm, 1e-9), rw2 = 2 * (u.rw || 0.65);
+    const g = geo(u), Ng = Nd * g.sc, units = Math.max(1, d.cnt), wm = Math.min(g.m / g.rd, Ng / units), ranks = Ng / units / Math.max(wm, 1e-9), rw2 = 2 * (u.rw || 0.65);
     return units * wm * rw2 + 2 * ranks * rw2;
   };
   /* Ensuite, seul le PREMIER RANG au contact se bat : hommes engagés d'un régiment = hommes de son front qui rentrent dans la longueur de contact (asgM) ; les autres rangs ne frappent pas. Les hommes d'une unité de tir
@@ -233,8 +242,8 @@ function simulate(ARMY, BON, opts) {
     const FATON = SIM.FATIGUE, inC = t >= T0;
     for (const x of ALL) {                                                                 // fatigue : taux selon l'activité de l'unité ce tick, puis multiplicateurs du palier atteint
       if (!FATON || x.fim) { x.fm = FONE; continue; }
-      const idle = hold[x.side] && t < T0, kite = x.side === KS;
-      const rate = (inC && !x.out && !x.flee) ? FAT.combat : idle ? FAT.idle : walk[x.side] ? FAT.walk : (x.u.ranged && (kite || hold[x.side])) ? FAT.shoot : (t >= T0 - SIM.CHARGE_RUN && !kite) ? FAT.charging : x.cav ? FAT.runCav : FAT.run;
+      const idle = x.hd && t < T0, kite = x.side === KS;
+      const rate = (inC && !x.out && !x.flee) ? FAT.combat : idle ? FAT.idle : x.wk ? FAT.walk : (x.u.ranged && (kite || x.hd)) ? FAT.shoot : (t >= T0 - SIM.CHARGE_RUN && !kite) ? FAT.charging : x.cav ? FAT.runCav : FAT.run;
       x.fat = clamp(x.fat + rate * SIM.FATIGUE_SCALE * (rate > 0 ? x.vigK : 1), 0, FMAX);
       const m = fatMul(x.fat); x.fm = x.fUA && m.ma < 1 ? (UAF.get(m) || (UAF.set(m, {...m, ma: 1}), UAF.get(m))) : m;
     }
@@ -261,13 +270,13 @@ function simulate(ARMY, BON, opts) {
         const rf = inC ? (LAYON[me === "A" ? "B" : "A"] ? layerShoot(a) : meleeShoot(a)) : (kitingNow && !a.fMFM ? kiteT.duty : 1);     // part du temps / des modèles qui tirent
         const m = u.melee, eng = n * (u.men <= 6 ? 1 : ENG);
         const sh = u.men > 6 ? Math.min(1, (1 + RANK2) / (Math.max(1, u.rd || RDEF) * ENG)) : 1;   // part des modèles engagés qui chargent de plein fouet : seuls le 1er rang et une part du 2e (RANK2) heurtent à pleine vitesse
-        const r = u.ranged, aHold = hold[a.side];
+        const r = u.ranged, aHold = a.hd;
         let dj = -1;
         for (const d of tg) {
           dj++; const w = (d.pool/d.hp) / W; let dps = 0, dpsM = 0;
           if (inC) { // mêlée
             const fa = a.fm || FONE, fd = d.fm || FONE;
-            let fr = a.raw; if (fr > 0 && hold[d.side] && (d.fCD || (d.fCDL && a.lg))) fr *= a.fOGU ? 0.75 : a.fOG ? 0.5 : 0;
+            let fr = a.raw; if (fr > 0 && d.hd && (d.fCD || (d.fCDL && a.lg))) fr *= a.fOGU ? 0.75 : a.fOG ? 0.5 : 0;
             const eP = LAYER ? AM[ai * nT + dj] : eng, f = fr * (LAYER ? 1 : sh), ma = a.ma * fa.ma + f * a.charge * fa.ch, hit = clamp(35 + ma - d.md * fd.md, 8, 90) / 100;
             let dm = m.dmg, ap = m.ap, bonus = d.lg ? m.bvl : d.inf ? m.bvi : 0;
             if (bonus && dm + ap > 0) { const s = dm + ap; dm += bonus*dm/s; ap += bonus*ap/s; }
@@ -391,8 +400,26 @@ function resolve(ARMY, BON, opts) {
     }
   }
   const imp = eq[0] === "hold" && eq[1] === "hold";
-  const out = imp ? run("walk", "walk") : run(eq[0], eq[1]);       // impasse : on renvoie la bataille « forcée au contact » (les deux avancent sans charger), pour que le duel ait un vainqueur
-  return {...out.r, impasse: imp, hold: {A: eq[0] === "hold", B: eq[1] === "hold"}, choice: {A: eq[0], B: eq[1]}, auto: {A: w.A === "auto", B: w.B === "auto"}};
+  /* CHOIX PAR UNITÉ (camps réglés sur « auto », hors tir-fuite) : à partir de l'équilibre par camp, chaque unité peut changer de mode (charge, marche, tient) si cela améliore la marge de son camp (A la maximise, B la
+     minimise), seule, les autres restant fixes ; deux passes au plus. Modes essayés : « marche » seulement si l'ennemi compte des unités qui peuvent tenir (une charge peut se faire punir), « tient » seulement pour
+     les unités qui profitent du bracing ou de la réflexion (CAN_HOLD). Sans ces cas, une seule bataille est jouée comme avant. */
+  let modes = null;
+  if (!imp && opts.units !== false) {
+    const sideOf = (s, e) => e === "kite" ? null : e, cur = {A: ARMY.A.map(() => sideOf("A", eq[0])), B: ARMY.B.map(() => sideOf("B", eq[1]))}, cacheM = {};
+    const runM = mo => { const k = JSON.stringify(mo); return cacheM[k] ??= (() => { const r = simulate(ARMY, BON, {...opts, hold: {A: H(eq[0]), B: H(eq[1])}, modes: mo}); return (r.tot.A ? r.sA / r.tot.A : 0) - (r.tot.B ? r.sB / r.tot.B : 0); })(); };
+    const alts = (s, i) => { const o = s === "A" ? "B" : "A", r = ["charge"]; if (canH[o]) r.push("walk"); if (CAN_HOLD(ARMY[s][i])) r.push("hold"); return r; };
+    let curM = null;
+    for (let pass = 0; pass < 2; pass++) { let improved = false;
+      for (const sd of ["A", "B"]) { if (w[sd] !== "auto" || cur[sd][0] === null) continue;
+        for (let i = 0; i < ARMY[sd].length; i++) { const al = alts(sd, i); if (al.length < 2) continue;
+          if (curM === null) curM = runM(cur);
+          for (const m of al) { if (m === cur[sd][i]) continue; const tr = {A: cur.A.slice(), B: cur.B.slice()}; tr[sd][i] = m; const v = runM(tr);
+            if (sd === "A" ? v > curM + EPS : v < curM - EPS) { cur[sd] = tr[sd]; curM = v; improved = true; } } } }
+      if (!improved) break; }
+    if (cur.A.some(m => m !== eq[0]) || cur.B.some(m => m !== eq[1])) modes = cur;
+  }
+  const out = imp ? run("walk", "walk") : modes ? (() => { const r = simulate(ARMY, BON, {...opts, hold: {A: H(eq[0]), B: H(eq[1])}, modes}); return {r, m: 0}; })() : run(eq[0], eq[1]);       // impasse : on renvoie la bataille « forcée au contact » (les deux avancent sans charger), pour que le duel ait un vainqueur
+  return {...out.r, impasse: imp, hold: {A: eq[0] === "hold", B: eq[1] === "hold"}, choice: {A: eq[0], B: eq[1]}, modes, auto: {A: w.A === "auto", B: w.B === "auto"}};
 }
 function equalK(ARMY, BON, opts) { // multiplicateur de l'armée A pour obtenir un match nul (survie en coût de recrutement absolu)
   const f = k => { const r = resolve(ARMY, BON, {...opts, k:{A:k,B:1}}); return r.sA - r.sB; };
