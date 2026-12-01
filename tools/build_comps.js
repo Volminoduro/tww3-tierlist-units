@@ -40,6 +40,11 @@ const NREG = UL.findIndex(isChar) < 0 ? UL.length : UL.findIndex(isChar);
 const FXD = (() => { try { const w = {}; new Function("window", fs.readFileSync(path.join(__dirname, "..", "data", "effects.js"), "utf8"))(w); return w.TWW3_EFFECTS || {lords: {}}; } catch (e) { return {lords: {}}; } })();
 const STOF = {}; for (const [st, l] of Object.entries(FXD.lords)) STOF[l.unit] ??= st;                  // seigneur (unité) -> clé de son arbre d'effets
 const lordsOf = c => c.filter(([i]) => UL[i].role === "lord").length;
+/* EMPREINTE PAR UNITÉ : ses données (hors champs dérivés) et, pour un seigneur, ses effets d'armée. Une partie entre deux armées ne dépend que du code du simulateur et des unités qu'elles contiennent : si une unité
+   change, seules les parties où elle figure (dans l'une ou l'autre armée) sont invalidées ; le reste du registre garde ses résultats (voir l'état persistant plus bas). */
+const sha = x => require("crypto").createHash("sha1").update(x).digest("hex").slice(0, 10);
+const UFP = {}; for (const u of D.units) UFP[u.id] = sha(JSON.stringify(u, (k, v) => k === "factions" || k === "races" ? undefined : v) + (STOF[u.id] ? JSON.stringify(FXD.lords[STOF[u.id]]) : ""));
+const UALL = sha(JSON.stringify(UFP));
 const RACES = D.cultureOrder.filter(c => UL.some(u => u.races.has(c)));
 const NF = (() => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, "..", "data", "names_fr.js"), "utf8").replace(/^window\.TWW3_NAMES_FR=/, "").replace(/;\s*$/, "")); } catch (e) { return {}; } })();
 const unitName = u => (NF.units && NF.units[u.id]) || u.name, facName = f => { const t = (NF.factions && NF.factions[f]) || D.factions[f] || f; return /\{\{/.test(t) ? f.replace(/^wh\d?_(main|dlc\d+)_[a-z]{3}_/, "").replace(/_/g, " ") : t; };   // clé de traduction non résolue : repli sur la clé de la faction
@@ -209,9 +214,11 @@ async function poolMain() {
      ré-affrontent les nouveaux candidats ; seules des armées neuves (--newseeds par classe, tirées avec une graine propre au run) sont ajoutées. Si le MODÈLE a changé (sim.js, duelcalc.js, données, budget :
      empreinte fp), on garde les compositions (si elles sont encore valables) mais plus les notes : tout est recalibré. --reset ignore l'état. */
   const crypto = require("crypto"), STATE = path.resolve(__dirname, "..", arg("state", `data/comps_state${BSUF}.json`)), NEWSEEDS = +arg("newseeds", 2);
-  const FP = crypto.createHash("sha1").update(["sim.js", "duelcalc.js", "data/units.json"].map(f => fs.readFileSync(path.join(__dirname, "..", f))).join("\0") + JSON.stringify([BUDGET, QL, MAXN, "seigneurs+heros:v1"])).digest("hex").slice(0, 16);
+  const fread = f => fs.readFileSync(path.join(__dirname, "..", f));
+  const FP = crypto.createHash("sha1").update(["sim.js", "duelcalc.js"].map(fread).join("\0") + JSON.stringify([OPTS, "armee:v2"])).digest("hex").slice(0, 16);   // code du simulateur et façon de bâtir une armée
+  const FPR = FP + "." + UALL;   // résultat publié : code + toutes les données d'unités
   let saved = null; if (!process.argv.includes("--reset")) { try { saved = JSON.parse(fs.readFileSync(STATE, "utf8")); } catch (e) { saved = null; } }
-  const sameModel = !!saved && saved.fp === FP, baseStep = saved ? saved.pas || 0 : 0, idIdx = new Map(UL.map((u, i) => [u.id, i]));
+  const sameModel = !!saved && saved.fp === FP && !!saved.ufp, changed = new Set(sameModel ? Object.keys(saved.ufp).filter(id => UFP[id] !== saved.ufp[id]) : []), dirtyIdx = new Set(), baseStep = saved ? saved.pas || 0 : 0, idIdx = new Map(UL.map((u, i) => [u.id, i]));
   let restored = 0, dropped = 0, imported = 0;
   const savedList = !saved ? [] : saved.armies ? saved.armies : Object.entries(saved.classes || {}).flatMap(([k, l]) => l.map(x => ({...x, cls: k})));   // v2 : liste à plat ; v1 : par classe
   const byIdx = new Map(), byCls = new Map(CLASSES.map(c => [c.key, c])), rndOf = new Map(CLASSES.map((c, k) => [c, mulberry(SEED * 1000 + k + baseStep * 65537)]));
@@ -221,8 +228,9 @@ async function poolMain() {
     if (countOf(comp) > MAXN || costOf(comp) > BUDGET || lordsOf(comp) > 1) comp = trim(comp, rndOf.get(c));                                       // budget plus bas : réparée plutôt qu'abandonnée
     return comp.length && !keys.get(c).has(ckey(comp)) ? comp : null; };
   savedList.forEach((a, i) => { const c = byCls.get(a.cls); const comp = c && accept(c, a.c); if (!comp) { dropped++; return; }
-    const x = add(c, comp, sameModel ? a.rating : R0, a.born || 0); if (sameModel) { x.games = a.games; x.wins = a.wins; x.losses = a.losses; } byIdx.set(i, x); restored++; });
-  if (sameModel && saved.pairs) for (const [i, j, s] of saved.pairs) { const x = byIdx.get(i), y = byIdx.get(j); if (x && y) record(x, y, s); }
+    const x = add(c, comp, sameModel ? a.rating : R0, a.born || 0), dirty = sameModel && (a.c || []).some(([id]) => changed.has(id));
+    if (sameModel) { x.games = dirty ? 0 : a.games; x.wins = dirty ? 0 : a.wins; x.losses = dirty ? 0 : a.losses; } if (dirty) dirtyIdx.add(i); byIdx.set(i, x); restored++; });
+  if (sameModel && saved.pairs) for (const [i, j, s] of saved.pairs) { const x = byIdx.get(i), y = byIdx.get(j); if (x && y && !dirtyIdx.has(i) && !dirtyIdx.has(j)) record(x, y, s); }
   /* Contributions (--import fichier_ou_dossier,…) : compositions seulement (les notes d'autrui ne comptent pas : tout est rejoué ici) ; validées une à une */
   const importArg = arg("import", "");
   if (importArg) { const files = importArg.split(",").flatMap(p => { const q = path.resolve(p); return fs.existsSync(q) && fs.statSync(q).isDirectory() ? fs.readdirSync(q).filter(f => f.endsWith(".json")).map(f => path.join(q, f)) : [q]; });
@@ -232,7 +240,7 @@ async function poolMain() {
     console.log(`${imported} armées importées de ${files.length} fichier(s)`); }
   CLASSES.forEach(c => { const rnd = rndOf.get(c), fresh = pool.get(c).length ? NEWSEEDS : 4;
     for (let q = 0, tries = 0; q < fresh && tries < 20; tries++) { const comp = fill([], c.roster, i => WR(UL[i].id), rnd, 2 + (q + tries) % 4); if (!keys.get(c).has(ckey(comp))) { add(c, comp, R0, baseStep); q++; } } });
-  log(saved ? `état repris : ${restored} armées (${dropped} abandonnées), modèle ${sameModel ? "inchangé" : "CHANGÉ : notes recalculées"}, ${baseStep} pas déjà joués` : "pas d'état : départ à neuf");
+  log(saved ? `état repris : ${restored} armées (${dropped} abandonnées), modèle ${sameModel ? "inchangé" + (changed.size ? ` ; ${changed.size} unité(s) modifiée(s) : ${dirtyIdx.size} armée(s) à rejouer, parties concernées invalidées` : "") : "CHANGÉ : notes recalculées"}, ${baseStep} pas déjà joués` : "pas d'état : départ à neuf");
   const champion = c => pool.get(c).reduce((b, a) => a.rating > b.rating ? a : b);
   const rndAll = mulberry(SEED * 7919 + baseStep);
   const sampleOpp = cls => { const others = CLASSES.filter(c => c !== cls), opp = [champion(cls)];
@@ -314,11 +322,11 @@ async function poolMain() {
   const out = path.resolve(__dirname, "..", arg("out", `data/comps_pool${BSUF}.json`));
   /* Un run partiel (--only) ne doit pas effacer les autres classes : on fusionne avec le résultat précédent s'il vient du même modèle (empreinte) */
   let prev = null; try { prev = JSON.parse(fs.readFileSync(out, "utf8")); } catch (e) { prev = null; }
-  const keepOld = prev && prev.fp === FP && prev.classes ? prev.classes : {};
-  fs.writeFileSync(out, JSON.stringify({version: 3, mode: "pool", fp: FP, budget: BUDGET, pas: baseStep + STEPS, graine: SEED, paliers: QL, panelFinal: labels, classes: {...keepOld, ...classes}}));
+  const keepOld = prev && prev.fp === FPR && prev.classes ? prev.classes : {};
+  fs.writeFileSync(out, JSON.stringify({version: 3, mode: "pool", fp: FPR, budget: BUDGET, pas: baseStep + STEPS, graine: SEED, paliers: QL, panelFinal: labels, classes: {...keepOld, ...classes}}));
   const flat = [...pool.values()].flat(), idxOf = new Map(flat.map((a, i) => [a.id, i])), cnt = new Map(), pl = [];
   for (const [k, sc] of [...pairs].reverse()) { const [x, y] = k.split("|").map(Number); if (!idxOf.has(x) || !idxOf.has(y) || (cnt.get(x) || 0) >= PMAX || (cnt.get(y) || 0) >= PMAX) continue; cnt.set(x, (cnt.get(x) || 0) + 1); cnt.set(y, (cnt.get(y) || 0) + 1); pl.push([idxOf.get(x), idxOf.get(y), Math.round(sc * 1000) / 1000]); }
-  const state = {version: 2, fp: FP, pas: baseStep + STEPS, budget: BUDGET,
+  const used = new Set(flat.flatMap(a => a.c.map(([i]) => UL[i].id))), state = {version: 3, fp: FP, ufp: Object.fromEntries([...used].map(id => [id, UFP[id]])), pas: baseStep + STEPS, budget: BUDGET,
     armies: flat.map(a => ({cls: a.cls.key, c: a.c.map(([i, n]) => [UL[i].id, n]), rating: Math.round(a.rating * 10) / 10, games: a.games, wins: a.wins, losses: a.losses, born: a.born})), pairs: pl};
   fs.writeFileSync(STATE, JSON.stringify(state)); log("écrit", out, "et l'état", STATE); workers.forEach(w => w.terminate());
   /* Contribution : les armées NEUVES de ce run (nées après l'état de départ) les mieux notées de chaque classe, compositions seulement (les notes sont rejouées par qui les reçoit) */
