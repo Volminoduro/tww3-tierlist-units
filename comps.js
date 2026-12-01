@@ -23,7 +23,7 @@
   const tab = document.createElement("section"); tab.id = "tab-comps"; tab.hidden = true;
   tab.innerHTML = `<div class="cp-ctl"><select id="cpfac"></select>
       <label class="cp-l cp-bl"><span>Budget</span><input type="range" id="cpbud" min="4000" max="21000" step="500"><output id="cpbo"></output></label>
-      <label class="cp-l"><span>Seigneur</span><select id="cplord"><option value="none">Sans seigneur</option><option value="max">Niveau 50, au mieux (sans technologies)</option><option value="mine">Mes réglages (seigneur, niveau, technologies)</option></select></label>
+      <label class="cp-l"><span>Seigneur</span><select id="cplord"><option value="none">Sans seigneur</option><option value="site">Réglages du site (seigneur, niveau, technologies)</option><option value="max">Niveau 50 au mieux, sans technologies</option><option value="maxtech">Niveau 50 au mieux, toutes les technologies</option></select></label>
       <label class="cp-l cp-ck" title="Un héros occupe une des 20 places et son coût est payé sur le budget (plusieurs du même type permis, tous avec la configuration du type ; un héros légendaire n'existe qu'en un exemplaire)"><input type="checkbox" id="cphero"><span>Héros</span></label>
       <button type="button" id="cpgo" class="cp-go">Chercher les meilleures compositions</button><span id="cpst" class="cp-st"></span></div>
     <p class="cp-how">Recherche guidée (algorithme évolutionnaire) parmi les unités de la faction (héros compris si la case est cochée). <b>Adversaires</b> : le champion de chaque faction du classement Elo (section « Classement Elo des factions » plus bas ; cadre PvP à 12 000 or, ou illimité si « Sans budget »), avec son seigneur. Chaque composition est jouée en <b>bataille complète</b> (même simulateur que « Combat d'armées ») contre tous ces champions ; la note est la marge moyenne (part du coût encore en vie, la sienne moins celle de l'adversaire) et « ≈ Elo » situe l'armée dans ce classement. <b>Avec seigneur</b> : il occupe une des 20 places, son coût entre dans le budget, il combat et ses compétences s'appliquent à ses unités. Le simulateur n'a ni flanquement, ni ciblage, ni terrain : c'est un classement indicatif, à tester en jeu.</p>
@@ -31,7 +31,8 @@
   $c("#tab-method").before(tab);
   const nb = document.createElement("button"); nb.dataset.tab = "comps"; nb.textContent = "Compositions";
   $c('#nav [data-tab="method"]').before(nb);
-  nb.onclick = () => { PREF.set("tab", "comps"); document.querySelectorAll("#nav button").forEach(x => x.classList.toggle("on", x === nb));
+  nb.onclick = () => { PREF.set("tab", "comps"); /* faction du site -> ici ; si le site n'en a pas une seule (toutes, race, sélection), la nôtre -> site */ try { fromSite(); toSite(); } catch (e) { /* sélecteur pas encore prêt */ }
+    document.querySelectorAll("#nav button").forEach(x => x.classList.toggle("on", x === nb));
     document.querySelectorAll("[id^=tab-]").forEach(e => e.hidden = e.id !== "tab-comps"); $c("#detail").hidden = true; auto(); };
   const facEl = $c("#cpfac"), budEl = $c("#cpbud"), lordEl = $c("#cplord"), heroEl = $c("#cphero"), goEl = $c("#cpgo"), stEl = $c("#cpst"), resEl = $c("#cpres");
   const f0 = PREF.get("cp.fac", $c("#faction").value);
@@ -39,12 +40,17 @@
   const BMAX = 21000, bset = v => { budEl.value = String(v ? Math.min(+v, BMAX) : BMAX); }, bget = () => +budEl.value >= BMAX ? 0 : +budEl.value;
   const blab = () => { $c("#cpbo").textContent = bget() ? bget().toLocaleString("fr-FR") + " or" : "Sans budget (20 unités)"; };
   bset(PREF.get("cp.bud", 10000)); blab(); budEl.addEventListener("input", blab);
-  lordEl.value = PREF.get("cp.lord", "max"); heroEl.checked = PREF.get("cp.hero", true);
+  lordEl.value = PREF.get("cp.lord", "site"); if (lordEl.value !== PREF.get("cp.lord", "site")) lordEl.value = "site"; heroEl.checked = PREF.get("cp.hero", true);
   const ownFac = fk => isRace(fk) ? mainFacOf(fk.slice(RACE.length)) : fk;
   /* Clé du résultat mémorisé ; avec « mes réglages », la signature du seigneur (sous-type, niveau, compétences, technologies) en fait partie */
   const key = () => { const fk = facEl.value, lm = lordEl.value;
-    return `${fk}|${bget()}|${RORX.off ? 1 : 0}|${heroEl.checked ? "h" : ""}${lm}${lm === "mine" && fk !== ALL && !isMulti(fk) ? ":" + window.ArmyFX(ownFac(fk), "mine").sig : ""}`; };
-  facEl.addEventListener("change", () => { PREF.set("cp.fac", facEl.value); stop(); auto(); });
+    return `${fk}|${bget()}|${RORX.off ? 1 : 0}|${heroEl.checked ? "h" : ""}${lm}${lm !== "none" && fk !== ALL && !isMulti(fk) ? ":" + window.ArmyFX(ownFac(fk), lm).sig : ""}`; };
+  /* La faction est celle du site (même sélecteur que la tier list et « Unités par faction ») : le choix ici est recopié dans #faction, ce qui montre l'encadré Seigneur / Héros / Technologies de cette faction */
+  { const root = facEl.nextElementSibling; if (root && !root.nextElementSibling?.classList.contains("techbox")) { const box = document.createElement("div"); box.className = "techbox"; box.dataset.profui = "1"; root.after(box); if (window.SiteBox) window.SiteBox(); } }   // encadré Seigneur / Héros / Technologies (profile.js), le même que sous les sélecteurs de la tier list
+  let syncing = false;
+  const toSite = () => { const g = $c("#faction"); if (syncing || !g || g.value === facEl.value) return; syncing = true; try { setFac(g, facEl.value); g.dispatchEvent(new Event("change")); } finally { syncing = false; } };
+  const fromSite = () => { const g = $c("#faction").value; if (syncing || g === facEl.value || g === ALL || isMulti(g) || !okFacKey(g)) return; syncing = true; try { setFac(facEl, g); facEl.dispatchEvent(new Event("change")); } finally { syncing = false; } };
+  facEl.addEventListener("change", () => { PREF.set("cp.fac", facEl.value); toSite(); stop(); auto(); });
   budEl.addEventListener("change", () => { PREF.set("cp.bud", bget()); stop(); auto(); });
   lordEl.addEventListener("change", () => { PREF.set("cp.lord", lordEl.value); stop(); auto(); });
   heroEl.addEventListener("change", () => { PREF.set("cp.hero", heroEl.checked); stop(); auto(); });

@@ -191,7 +191,8 @@ Chantiers décidés, pas encore commencés. Les notes ci-dessous viennent de l'e
 **Fait** : héros légendaire et sa monture = un seul personnage (comps.js, duelcalc.js) ; relance automatique à chaque changement (résultat mémorisé sinon recherche après 0,6 s) ; « point faible » par composition (3 pires adversaires, avec le type dominant de l'armée de référence) ; en-tête de carte recentré ; budget en curseur (dernier cran : sans budget) ; icônes entières.
 **Fait aussi** : les adversaires sont les champions du classement Elo de l'onglet Duels d'armées (data/comps_pool*.json, avec leur seigneur), « ≈ Elo » estimé pour chaque composition ; les armées de référence par race sont supprimées.
 **Fusion faite** : l'onglet « Duels d'armées » n'existe plus ; son classement Elo (meta.js) est une section de l'onglet Compositions, calée sur la faction et le budget choisis (PvP, ou illimité sans budget) et qui situe la meilleure composition trouvée (ligne ★).
-**À traiter** : (1) réglage global du site (technologies du seigneur, compétences) partagé par tous les onglets, repris depuis la sélection de la tier list ; (2) réduire encore l'espace perdu dans la mise en page.
+**Réglages du site faits** : la faction de l'onglet Compositions est celle du site (même sélecteur que la tier list et « Unités par faction »), avec le même encadré Max / Seigneur… / Héros… / Technologies… ; menu Seigneur : sans seigneur, réglages du site (Max si coché, sinon seigneur, niveau et technologies de la faction), niveau 50 sans technologies, niveau 50 avec toutes les technologies (`ArmyFX` modes « site » et « maxtech », profile.js).
+**À traiter** : réduire encore l'espace perdu dans la mise en page.
 
 ## Apprentissage des compositions : invalidation par unité
 
