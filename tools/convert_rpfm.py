@@ -345,7 +345,10 @@ def main():
                                "mg": 1 if "true" in ((pj.get("is_magical") or "").lower(), (ex.get("is_magical") or "").lower()) else 0}   # part des modèles qui tirent (pièces d'artillerie)
                 if ex and num(ex.get("detonation_radius")) > 0:   # zone d'impact (TODO point 7) : rayon de l'explosion en mètres du jeu, pas encore lu par sim.js
                     u["ranged"]["rad"] = num(ex.get("detonation_radius"))
-                    u["ranged"]["xd"] = num(ex.get("detonation_damage")); u["ranged"]["xa"] = num(ex.get("detonation_damage_ap")); u["ranged"]["ca"] = num(pj.get("calibration_area"))   # part « explosion » de dmg / ap : touche tous les modèles du rayon
+                    u["ranged"]["xd"] = num(ex.get("detonation_damage")); u["ranged"]["xa"] = num(ex.get("detonation_damage_ap"))   # part « explosion » de dmg / ap : touche tous les modèles du rayon
+                # balistique et précision du projectile (TODO point 7) : surface d'atterrissage (m²), vitesse initiale, gravité (−1 = défaut), élévation fixe, type de visée
+                u["ranged"]["ca"] = num(pj.get("calibration_area")); u["ranged"]["mv"] = num(pj.get("muzzle_velocity")); u["ranged"]["gr"] = num(pj.get("gravity"))
+                u["ranged"]["fe"] = num(pj.get("fixed_elevation")); u["ranged"]["ts"] = pj.get("trajectory_sight") or ""; u["ranged"]["mr"] = num(pj.get("minimum_range"))
             else: warn["tir_sans_rechargement"] += 1
         ROLE = {"melee_infantry": "inf_melee", "missile_infantry": "inf_ranged", "monstrous_infantry": "monster",
                 "monster": "monster", "monstrous_cavalry": "monster", "melee_cavalry": "cav_melee",

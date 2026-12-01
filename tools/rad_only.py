@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Ajoute (ou met à jour) la zone d'explosion `ranged.rad` (rayon, m) et sa part de dégâts `xd` / `xa` et la surface d'atterrissage `ca` (m², calibration_area) des unités dans data/units.json et data/units.js, SANS régénérer le reste.
+"""Ajoute (ou met à jour) la zone d'explosion `ranged.rad` (rayon, m) et sa part de dégâts `xd` / `xa` (zone d'explosion) et, pour tous les tireurs, `ca` (surface d'atterrissage, m²), `mv` (vitesse initiale), `gr` (gravité, −1 = défaut), `fe` (élévation fixe), `ts` (type de visée), `mr` (portée minimale) des unités dans data/units.json et data/units.js, SANS régénérer le reste.
 
 Usage : python tools/rad_only.py DOSSIER_DU_DUMP          (dump public Shazbot/wh3-dump : db/*_tables/data__.tsv)
 
@@ -21,14 +21,18 @@ for u in data["units"]:
     r, src = u.get("ranged"), (new.get(u["id"]) or {}).get("ranged")
     if not r:
         continue
+    for k in ("ca", "mv", "gr", "fe", "ts", "mr"):      # balistique : tous les tireurs
+        if src and k in src and r.get(k) != src[k]:
+            r[k] = src[k]
+            n += 1
     rad = (src or {}).get("rad")
     if rad:
-        for k in ("rad", "xd", "xa", "ca"):
+        for k in ("rad", "xd", "xa"):
             if r.get(k) != src.get(k):
                 r[k] = src.get(k)
                 n += 1
     else:
-        for k in ("rad", "xd", "xa", "ca"):
+        for k in ("rad", "xd", "xa"):
             if k in r:
                 del r[k]
                 n += 1

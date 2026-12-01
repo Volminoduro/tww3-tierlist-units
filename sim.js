@@ -188,6 +188,19 @@ function simulate(ARMY, BON, opts) {
      est plus petite que ce cercle, l'obus n'atteint l'unité qu'avec la probabilité surface ÷ ca, et la moyenne de modèles touchés est réduite d'autant (au moins 1 : le coup direct est déjà compté dans dmg / ap).
      Seule la part « explosion » du dégât (xd / xa) est multipliée. Grands modèles (6 ou moins) : 1. Pas de terme de tir sur cible en mouvement (TODO). Désactivable : opts.splash = false. */
   const splashM = (d, r) => { const w2 = (2 * (d.u.rw || 0.65)) ** 2, per = d.pool / d.hp / Math.max(1, d.cnt), full = Math.min(per, Math.PI * r.rad * r.rad / w2), c = r.ca > 0 ? Math.min(1, per * w2 / r.ca) : 1; return Math.max(1, full * c); };
+  /* CIBLE EN MOUVEMENT (règle observée en jeu : pas d'anticipation, le projectile retombe là où la cible était au départ du tir). Temps de vol d'après les données du projectile : vitesse initiale `mv`, gravité standard
+     9,81 (gr = −1 ; autre valeur : trajectoire tendue, distance ÷ vitesse), élévation fixe `fe` si la visée est « fixed », sinon tir tendu (angle de la solution basse, 45° si hors de portée). Pendant ce temps la cible,
+     qui avance vers le tireur à sa vitesse de course, parcourt `disp` ; le projectile retombe dans un cercle de surface `ca` (m²) autour du point visé ; la cible occupe une tranche de profondeur D (rangs × 2·rw, plus
+     deux fois le rayon d'explosion). Facteur = surface du cercle couverte par la tranche déplacée ÷ surface couverte par la tranche immobile. N'agit que pendant l'approche, sur une cible qui avance. Désactivable : opts.moving = false. */
+  const flightT = (r, R) => { if (!(r.mv > 0) || !(R > 0)) return 0; if (r.gr !== -1) return R / r.mv;
+    if (r.ts === "fixed") { const th = (r.fe || 45) * Math.PI / 180, v = Math.sqrt(9.81 * R / Math.sin(2 * th)); return R / (v * Math.cos(th)); }
+    const sn = 9.81 * R / (r.mv * r.mv), th = sn >= 1 ? Math.PI / 4 : 0.5 * Math.asin(sn); return R / (r.mv * Math.cos(th)); };
+  const cArea = (rho, x) => { const c = Math.max(-rho, Math.min(rho, x)); return c * Math.sqrt(Math.max(0, rho * rho - c * c)) + rho * rho * Math.asin(c / rho); };   // primitive de la corde du cercle
+  const moveG = (r, d, R, vt) => { const disp = vt * flightT(r, R); if (!(disp > 0)) return 1;
+    const u = d.u, rho = Math.max(0.1, Math.sqrt((r.ca > 0 ? r.ca : 0.01) / Math.PI)), rw2 = 2 * (u.rw || 0.65); let D = rw2;
+    if (u.men > 6) { const g = geo(u), per = d.pool / d.hp / Math.max(1, d.cnt) * g.sc, wm = Math.min(g.m / g.rd, per); D = Math.max(1, per / Math.max(wm, 1e-9)) * rw2; }
+    const h = (D + (r.rad > 0 ? 2 * r.rad : 0)) / 2, A0 = cArea(rho, h) - cArea(rho, -h); if (!(A0 > 0)) return 1;
+    return Math.max(0, (cArea(rho, -disp + h) - cArea(rho, -disp - h)) / A0); };
   let impDone = false;
   const contactCap = (d, E, rbar) => {        // nombre maximal d'attaquants qui peuvent engager d en même temps (front de combat)
     if (d.u.men <= 6) return (d.u.per > 0 && rbar > 0 ? d.u.per / (2 * rbar) + Math.PI : SIM.FRONT_LARGE) * (d.pool / d.hp);
@@ -295,10 +308,12 @@ function simulate(ARMY, BON, opts) {
             d.rin += eng * wm * (u.rw || 0);                                                                // … et leur demi-largeur cumulée (pour la taille moyenne des attaquants)
           }
           if (r && a.ammo > 0) { // distance : portée atteinte quand dist − closing·t ≤ portée
-            const inRange = opts.dist - closing*t <= a.range;
-            if (inRange || inC) { let dE = r.dmg, aE = r.ap;
+            const gap = opts.dist - closing*t, inRange = gap <= a.range && !(gap < r.mr && u.role === "artillery");   // artillerie : portée minimale (projectiles.minimum_range)
+            if (inRange || (inC && !(u.role === "artillery" && r.mr > 0 && (a.cl > 0 || a.am > 0)))) {   // au contact, une pièce engagée ne peut plus tirer (sous sa portée minimale)
+              let dE = r.dmg, aE = r.ap;
               if (r.rad > 0 && opts.splash !== false && d.u.men > 6) { const M = splashM(d, r); if (M > 1) { dE += r.xd * (M - 1); aE += r.xa * (M - 1); } }   // zone d'impact : la part « explosion » touche tous les modèles du rayon
-              dps += n * (r.share ?? 1) * r.shots * ((dE*a.rdm*a.prd)*(1 - d.arm/200) + aE*a.rdm*a.prap) * ACC * a.pacc * rf / (Math.max(1, r.reload) / ((a.fm || FONE).rl * a.prl)) * resMul(d, r, true); }
+              let gm = 1; if (!inC && opts.moving !== false && r.mv > 0 && !d.hd && d.side !== KS && d.spd > 0) gm = moveG(r, d, Math.max(0, opts.dist - closing*t), d.spd * SIM.SPEED_SCALE);   // cible en mouvement : le projectile retombe où elle était au départ du tir
+              dps += n * (r.share ?? 1) * r.shots * ((dE*a.rdm*a.prd)*(1 - d.arm/200) + aE*a.rdm*a.prap) * ACC * a.pacc * rf / (Math.max(1, r.reload) / ((a.fm || FONE).rl * a.prl)) * resMul(d, r, true) * gm; }
           }
           if (dps - dpsM) d.din += (dps - dpsM) * w;                                                      // tir : pas limité par le front
           { const shM = LAYER ? 1 : frontAlive ? (d.isBk ? 1 - protF : 1) * d.pool / d.hp / Wm : w;
