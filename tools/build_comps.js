@@ -31,18 +31,28 @@ const D = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "data", "units.j
   for (const [f, i] of Object.entries(D.facInfo)) { (byGroup[i.group] ??= []).push(f); (byCulture[i.culture] ??= []).push(f); }
   for (const u of D.units) { const s = new Set(u.facs || []); (u.groups || []).forEach(g => (byGroup[g] || []).forEach(f => s.add(f))); (u.cultures || []).forEach(c => (byCulture[c] || []).forEach(f => s.add(f)));
     u.factions = [...s]; u.races = new Set(u.factions.map(f => D.facInfo[f].culture)); } })();
-const UL = D.units.filter(u => u.role !== "lord" && u.role !== "hero" && u.cost > 0 && u.men > 0 && u.hp > 0);   // unités de l'armée (indices stables)
+const isChar = u => u.role === "lord" || u.role === "hero";
+const OKU = u => u.cost > 0 && u.men > 0 && u.hp > 0;
+const UL = D.units.filter(u => !isChar(u) && OKU(u)).concat(D.units.filter(u => isChar(u) && OKU(u)));   // unités de l'armée : d'abord les unités ordinaires (indices historiques inchangés), puis seigneurs et héros
+const NREG = UL.findIndex(isChar) < 0 ? UL.length : UL.findIndex(isChar);
+/* Effets de seigneur appliqués à l'armée, comme l'onglet Combat (battle.js applyMods) : effets non conditionnels du seigneur de l'armée (data/effects.js), sans contexte ni niveau PvP.
+   Seigneurs : un seul par armée (le général). Héros légendaires (u.uniq) et bataillons de renom : un exemplaire. Les autres héros : jusqu'à 20 (règle de duelcalc.js, pas de plafond de héros propre au jeu connu). */
+const FXD = (() => { try { const w = {}; new Function("window", fs.readFileSync(path.join(__dirname, "..", "data", "effects.js"), "utf8"))(w); return w.TWW3_EFFECTS || {lords: {}}; } catch (e) { return {lords: {}}; } })();
+const STOF = {}; for (const [st, l] of Object.entries(FXD.lords)) STOF[l.unit] ??= st;                  // seigneur (unité) -> clé de son arbre d'effets
+const lordsOf = c => c.filter(([i]) => UL[i].role === "lord").length;
 const RACES = D.cultureOrder.filter(c => UL.some(u => u.races.has(c)));
 const NF = (() => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, "..", "data", "names_fr.js"), "utf8").replace(/^window\.TWW3_NAMES_FR=/, "").replace(/;\s*$/, "")); } catch (e) { return {}; } })();
 const unitName = u => (NF.units && NF.units[u.id]) || u.name, facName = f => { const t = (NF.factions && NF.factions[f]) || D.factions[f] || f; return /\{\{/.test(t) ? f.replace(/^wh\d?_(main|dlc\d+)_[a-z]{3}_/, "").replace(/_/g, " ") : t; };   // clé de traduction non résolue : repli sur la clé de la faction
 /* Classes de rosters : factions dont la liste d'unités (hors seigneurs et héros) est strictement la même ; au moins 8 unités */
 const CLASSES = (() => { const by = new Map();
-  for (const f of Object.keys(D.facInfo)) { const r = UL.map((u, i) => u.factions.includes(f) ? i : -1).filter(i => i >= 0); if (r.length < 8) continue; const k = r.join(","); if (!by.has(k)) by.set(k, {roster: r, factions: []}); by.get(k).factions.push(f); }
-  return [...by.values()].map(c => { c.factions.sort((a, b) => D.facInfo[a].sort - D.facInfo[b].sort); c.main = c.factions[0]; c.race = D.facInfo[c.main].culture; c.key = c.main; c.label = facName(c.main) + (c.factions.length > 1 ? ` (+${c.factions.length - 1})` : ""); return c; })
+  for (const f of Object.keys(D.facInfo)) { const r = UL.map((u, i) => i < NREG && u.factions.includes(f) ? i : -1).filter(i => i >= 0); if (r.length < 8) continue; const k = r.join(","); if (!by.has(k)) by.set(k, {roster: r, factions: []}); by.get(k).factions.push(f); }
+  return [...by.values()].map(c => { c.factions.sort((a, b) => D.facInfo[a].sort - D.facInfo[b].sort); c.main = c.factions[0]; c.race = D.facInfo[c.main].culture; c.nreg = c.roster.length; c.roster = c.roster.concat(UL.map((u, i) => i >= NREG && u.factions.includes(c.main) ? i : -1).filter(i => i >= 0));  /* + seigneurs et héros de la race */ c.key = c.main; c.label = facName(c.main) + (c.factions.length > 1 ? ` (+${c.factions.length - 1})` : ""); return c; })
     .sort((a, b) => RACES.indexOf(a.race) - RACES.indexOf(b.race) || D.facInfo[a.main].sort - D.facInfo[b.main].sort); })();
-const prot = (A) => { let f = 0, b = 0; for (const e of A) (Sim.isBack(e.u) ? (b += e.count) : (f += e.count)); return b ? Math.round(80 * Math.min(1, f / b)) : 0; };   // protection « Auto » de l'onglet Combat
+const prot = (A) => { let f = 0, b = 0; for (const e of A) (Sim.isBack(e.u) ? (b += e.count) : (f += e.count)); return 100; };   // priorité de cible de la mêlée (sim.js) : active dès qu'il y a des tireurs ou de l'artillerie
 const bon = p => ({arm: 0, dmg: 0, hp: 0, mor: 0, up: 0, prot: p});
-const army = c => c.map(([i, n]) => ({u: UL[i], count: n}));
+const army = c => { const L = c.find(([i]) => UL[i].role === "lord"), st = L && STOF[UL[L[0]].id], lord = st ? FXD.lords[st] : null, eff = lord ? lord.effects.filter(e => e.stat && !e.cond) : [];
+  return c.map(([i, n]) => { const u = UL[i], e = {u, count: n}; if (eff.length) { const m = {}; for (const x of eff) if (x.units == null || (x.units === "lord" ? u.id === lord.unit : x.units.includes(u.id))) addEffect(m, x, u); e.mods = m; } return e; }); };
+const addEffect = (m, e, u) => { const base = {ma: u.ma, md: u.md, arm: u.armour, ld: u.ld, charge: u.charge}[e.stat]; m[e.stat] = (m[e.stat] || 0) + (e.pct && base !== undefined ? base * e.v / 100 : e.v); };   // même conversion que util.js
 
 /* ---------- Worker : joue la composition contre chaque armée du panel ---------- */
 if (!isMainThread) {
@@ -77,7 +87,7 @@ const evalAll = (comps, auto) => new Promise((res, rej) => {
 const canon = c => c.filter(([, n]) => n > 0).sort((a, b) => a[0] - b[0]);
 const ckey = c => canon(c).map(([i, n]) => i + "x" + n).join(",");
 const costOf = c => c.reduce((a, [i, n]) => a + UL[i].cost * n, 0), countOf = c => c.reduce((a, [, n]) => a + n, 0);
-const capOf = u => u.ror ? 1 : MAXN;
+const capOf = u => u.ror || u.uniq || u.role === "lord" ? 1 : MAXN;
 const up = (n, u) => { const l = QL.find(x => x > n); return Math.min(l ?? MAXN, capOf(u)); };            // palier suivant
 const down = n => { const l = [...QL].reverse().find(x => x < n); return l ?? 0; };                      // palier précédent
 const snap = (n, u) => { const l = [...QL].reverse().find(x => x <= n); return Math.min(l ?? 0, capOf(u)); };
@@ -87,7 +97,8 @@ function fill(c, cand, wr, rnd, k = 3) {
   const m = new Map(c.map(([i, n]) => [i, n]));
   for (;;) {
     const total = [...m.values()].reduce((a, b) => a + b, 0), spent = [...m].reduce((a, [i, q]) => a + UL[i].cost * q, 0);
-    const ok = cand.filter(i => { const cur = m.get(i) || 0, nx = up(cur, UL[i]); return nx > cur && total + nx - cur <= MAXN && spent + (nx - cur) * UL[i].cost <= BUDGET; });
+    const hasLord = [...m.keys()].some(i => UL[i].role === "lord");
+    const ok = cand.filter(i => { const cur = m.get(i) || 0, nx = up(cur, UL[i]); return nx > cur && !(UL[i].role === "lord" && hasLord && !m.has(i)) && total + nx - cur <= MAXN && spent + (nx - cur) * UL[i].cost <= BUDGET; });
     if (!ok.length) break;
     const w = ok.map(i => Math.pow(wr(i), k) * (m.has(i) ? 1.5 : 1)), s = w.reduce((a, b) => a + b, 0); let r = rnd() * s, j = 0;
     while (j < ok.length - 1 && (r -= w[j]) > 0) j++;
@@ -97,6 +108,7 @@ function fill(c, cand, wr, rnd, k = 3) {
 }
 function trim(c, rnd) {
   let a = c.map(([i, n]) => [i, snap(n, UL[i])]).filter(([, n]) => n > 0);
+  { let seen = false; a = a.filter(([i]) => UL[i].role !== "lord" || (seen ? false : (seen = true))); }       // un seul seigneur
   while (a.length && (countOf(a) > MAXN || costOf(a) > BUDGET)) { const k = Math.floor(rnd() * a.length), nn = down(a[k][1]); if (nn <= 0) a.splice(k, 1); else a[k][1] = nn; }
   return canon(a);
 }
@@ -197,7 +209,7 @@ async function poolMain() {
      ré-affrontent les nouveaux candidats ; seules des armées neuves (--newseeds par classe, tirées avec une graine propre au run) sont ajoutées. Si le MODÈLE a changé (sim.js, duelcalc.js, données, budget :
      empreinte fp), on garde les compositions (si elles sont encore valables) mais plus les notes : tout est recalibré. --reset ignore l'état. */
   const crypto = require("crypto"), STATE = path.resolve(__dirname, "..", arg("state", `data/comps_state${BSUF}.json`)), NEWSEEDS = +arg("newseeds", 2);
-  const FP = crypto.createHash("sha1").update(["sim.js", "duelcalc.js", "data/units.json"].map(f => fs.readFileSync(path.join(__dirname, "..", f))).join("\0") + JSON.stringify([BUDGET, QL, MAXN])).digest("hex").slice(0, 16);
+  const FP = crypto.createHash("sha1").update(["sim.js", "duelcalc.js", "data/units.json"].map(f => fs.readFileSync(path.join(__dirname, "..", f))).join("\0") + JSON.stringify([BUDGET, QL, MAXN, "seigneurs+heros:v1"])).digest("hex").slice(0, 16);
   let saved = null; if (!process.argv.includes("--reset")) { try { saved = JSON.parse(fs.readFileSync(STATE, "utf8")); } catch (e) { saved = null; } }
   const sameModel = !!saved && saved.fp === FP, baseStep = saved ? saved.pas || 0 : 0, idIdx = new Map(UL.map((u, i) => [u.id, i]));
   let restored = 0, dropped = 0, imported = 0;
@@ -206,7 +218,7 @@ async function poolMain() {
   /* Valide une composition venue de l'extérieur (état ancien ou contribution) : unités connues et dans le roster de la classe, quantités entières, budget réparé ; renvoie null si inutilisable */
   const accept = (c, comp0) => { const ro = new Set(c.roster); if (!Array.isArray(comp0) || comp0.length < 1 || comp0.length > 40) return null;
     let comp = []; for (const e of comp0) { if (!Array.isArray(e) || !idIdx.has(e[0]) || !Number.isInteger(e[1]) || e[1] < 1 || e[1] > MAXN || !ro.has(idIdx.get(e[0]))) return null; comp.push([idIdx.get(e[0]), e[1]]); }
-    if (countOf(comp) > MAXN || costOf(comp) > BUDGET) comp = trim(comp, rndOf.get(c));                                       // budget plus bas : réparée plutôt qu'abandonnée
+    if (countOf(comp) > MAXN || costOf(comp) > BUDGET || lordsOf(comp) > 1) comp = trim(comp, rndOf.get(c));                                       // budget plus bas : réparée plutôt qu'abandonnée
     return comp.length && !keys.get(c).has(ckey(comp)) ? comp : null; };
   savedList.forEach((a, i) => { const c = byCls.get(a.cls); const comp = c && accept(c, a.c); if (!comp) { dropped++; return; }
     const x = add(c, comp, sameModel ? a.rating : R0, a.born || 0); if (sameModel) { x.games = a.games; x.wins = a.wins; x.losses = a.losses; } byIdx.set(i, x); restored++; });
@@ -293,7 +305,7 @@ async function poolMain() {
   const labels = CLASSES.map(c => ({faction: c.main, race: c.race})), classes = {};
   for (const cls of only) {
     const act = pool.get(cls).slice().sort((a, b) => b.rating - a.rating), found = act.map(a => ({c: a.c, m: null, s: a.rating})), top = await finalists(found, true), byKey = new Map(act.map(a => [ckey(a.c), a]));
-    classes[cls.key] = {faction: cls.main, nom: cls.label, race: cls.race, factions: cls.factions, unites: cls.roster.length,
+    classes[cls.key] = {faction: cls.main, nom: cls.label, race: cls.race, factions: cls.factions, unites: cls.nreg,
       top: top.map(x => { const a = byKey.get(ckey(x.c)); return {c: x.c.map(([i, n]) => [UL[i].id, n]), noteAuto: +x.s.toFixed(4), m: x.m.map(v => +v.toFixed(3)), elo: Math.round(a.rating), parties: a.games, victoires: a.wins}; }),
       grandesLignes: outline(top), actives: act.length, retirees: retired.get(cls).length,
       retireesListe: !process.argv.includes("--retired") ? undefined : retired.get(cls).map(a => ({c: a.c.map(([i, n]) => [UL[i].id, n]), elo: Math.round(a.rating), parties: a.games, victoires: a.wins, ne: a.born, retire: a.retiredAt}))};
@@ -343,7 +355,7 @@ async function poolMain() {
     for (const cls of only) {
       const rnd = mulberry(SEED * 100003 + round * 1009 + CLASSES.indexOf(cls));
       const found = await search(cls, rnd), top = await finalists(found);
-      next.set(cls, top[0]); (archive[cls.key] ??= {faction: cls.main, nom: cls.label, race: cls.race, factions: cls.factions, unites: cls.roster.length, tours: []}).tours.push({tour: round, panel: labels,
+      next.set(cls, top[0]); (archive[cls.key] ??= {faction: cls.main, nom: cls.label, race: cls.race, factions: cls.factions, unites: cls.nreg, tours: []}).tours.push({tour: round, panel: labels,
         top: top.map(x => ({c: x.c.map(([i, n]) => [UL[i].id, n]), s: +x.s.toFixed(4), m: x.m.map(v => +v.toFixed(3))})), grandesLignes: outline(top), vues: found.length});
       log(`  ${cls.label} : note ${(top[0].s * 100).toFixed(0)}, ${found.length} compositions, ${top[0].c.map(([i, n]) => n + "×" + unitName(UL[i])).join(", ")}`);
     }

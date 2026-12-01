@@ -11,7 +11,7 @@ let U = null, PANEL = null, LORD = -1;
 const OPTS = {dist: 400, acc: 0.4};                                    // mêmes réglages par défaut que l'onglet Combat et les duels précalculés
 const army = spec => spec.map(([i, n]) => ({u: U[i], count: n}));
 /* Protection de l'arrière « Auto » de l'onglet Combat : 80 % si au moins autant d'unités de ligne que d'unités de tir (au prorata sinon) */
-const prot = a => { let f = 0, b = 0; for (const e of a) (self.TWW3Sim.isBack(e.u) ? (b += e.count) : (f += e.count)); return b ? Math.round(80 * Math.min(1, f / b)) : 0; };
+const prot = a => { let f = 0, b = 0; for (const e of a) (self.TWW3Sim.isBack(e.u) ? (b += e.count) : (f += e.count)); return 100; };
 const bon = p => ({arm: 0, dmg: 0, hp: 0, mor: 0, up: 0, prot: p});
 onmessage = e => {
   const m = e.data;
