@@ -212,6 +212,7 @@ function simulate(ARMY, BON, opts) {
     const M = asgM[me], F = asgF[me]; M.fill(0, 0, nA * nT); F.fill(0, 0, nA * nT);
     if (rem.length < nT) { rem = new Float64Array(nT * 2); lay = new Uint8Array(nT * 2); }
     for (let j = 0; j < nT; j++) { const d = tg[j], r = d.u.role; rem[j] = contactLen(d); lay[j] = r === "artillery" ? 2 : r === "inf_ranged" || r === "cav_ranged" ? 1 : 0; }
+    if (opts.trace) opts.trace({t, me, ev: "cibles", cibles: tg.map((d, j) => ({id: d.u.id, role: d.u.role, couche: lay[j], longueur: rem[j], hommes: d.pool / d.hp}))});
     for (const ai of ordAtt[me]) { const a = att[ai]; if (a.out || a.flee || !(a.pool > 0)) continue;
       const men = a.u.men, k = a.pool / a.hp / men;
       for (let left = k; left > 1e-9; left -= 1) { const f = Math.min(1, left), sz = frontW(a.u, f * men); let bj = -1;
@@ -219,7 +220,8 @@ function simulate(ARMY, BON, opts) {
         if (bj < 0) for (let l = 0; l < 3 && bj < 0; l++) { let br = 1e-9; for (let j = 0; j < nT; j++) if (lay[j] === l && rem[j] > br) { br = rem[j]; bj = j; } }   // sinon : la place restante, en partie
         if (bj < 0) break;
         const eff = Math.min(1, rem[bj] / sz), used = eff * sz, mm = frontN(a.u, f * men) * eff; rem[bj] = Math.max(0, rem[bj] - sz);
-        M[ai * nT + bj] += mm; F[ai * nT + bj] += f / k * eff; a.am += mm; tg[bj].cl += used; } }
+        M[ai * nT + bj] += mm; F[ai * nT + bj] += f / k * eff; a.am += mm; tg[bj].cl += used;
+        if (opts.trace) opts.trace({t, me, ev: "régiment", unite: a.u.id, fraction: f, largeur: sz, cible: tg[bj].u.id, efficacite: eff, hommes_engages: mm, place_restante: rem[bj]}); } }
   };
   const layerShoot = a => { const n = a.pool / a.hp; if (!(n > 0)) return 0; if (a.u.men <= 6) return a.am > 0 || a.cl > 0 ? 0 : 1;
     return clamp(1 - Math.max(a.am, a.cl / (2 * (a.u.rw || 0.65))) / n, 0, 1); };   // hommes hors contact : ils tirent à plein régime
