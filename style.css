@@ -582,4 +582,14 @@ aside details.adv[open]>summary{border-bottom:1px solid var(--gold3)}aside detai
 /* Classement Elo fusionné dans l'onglet Compositions */
 #cpmeta{padding:0;margin-top:30px;border-top:1px solid #c9a45a44;padding-top:14px}.cp-h{margin:0 0 8px;font:700 18px var(--serif);letter-spacing:.08em;color:var(--gold2)}
 .mtable tr.mmine td{background:#8f1d1433;color:#f1e2b8;border-top:1px solid var(--gold);border-bottom:1px solid var(--gold)}
-.cp-ctl .techbox{flex:1 0 100%;order:9;margin:0}
+/* Compositions : mise en page compacte (contrôles et réglages sur peu de lignes, cartes en colonnes, explication repliée) */
+#tab-comps{max-width:1700px}
+.cp-ctl{gap:8px 16px}.cp-ctl .cp-st{flex:1 1 220px;min-width:0}
+.cp-ctl .techbox{flex:1 0 100%;order:9;margin:0;flex-direction:row;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:6px 10px;background:#ffffff08;border:1px solid #c9a45a33;border-radius:4px}
+.cp-ctl .techbox .maxsw{margin:0}.cp-ctl .techbox small{flex:1 1 280px;margin:0}.cp-ctl .techbox button{align-self:center}
+details.cp-how{margin:8px 0 10px;color:var(--m);font-size:13px;line-height:1.5}details.cp-how summary{cursor:pointer;color:#d9c48f;font:700 12px var(--serif);letter-spacing:.08em;text-transform:uppercase}details.cp-how p{margin:6px 0 0;max-width:110ch}
+#cpres{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,620px),1fr));gap:12px;align-items:start}#cpres>:not(.cp-card){grid-column:1/-1;margin:0}
+.cp-units{display:flex;flex-wrap:wrap;gap:6px;align-items:flex-start}.cp-units .rt{flex:0 0 68px;width:68px}
+.cp-units .rt.lord{border-color:#e8cd8a;box-shadow:0 0 0 1px #e8cd8a,0 0 10px #e8cd8a66}.cp-units .rt .rcap em b{display:block;color:#f1d98a;font-size:9px;letter-spacing:.06em;text-transform:uppercase}
+.cp-card{min-width:0}.cp-vsl{max-height:none}
+#cpmeta{content-visibility:auto;contain-intrinsic-size:auto 1400px}
