@@ -188,6 +188,26 @@ function simulate(ARMY, BON, opts) {
   /* Boucle par seconde. Optimisée sans changer l'ordre des opérations flottantes (résultats identiques au bit près) : un seul tableau ALL, champs par entrée (din, min, ein, rin, cf)
      au lieu de Map recréées à chaque tick, enregistrements de contributions réutilisés, indicateurs d'attributs précalculés (x.f…), passifs statiques non recalculés. */
   const SIDES = ["A", "B"], flv = new Float64Array(2), armyCas = new Float64Array(2), enP = new Float64Array(2), glo = new Uint8Array(2), scary = new Uint8Array(2), terr = new Uint8Array(2), tgBuf = {A: [], B: []}, cpool = [], tmax = opts.tmax ?? SIM.TMAX;
+  /* PRIORITÉ DE CIBLE de la mêlée (active quand la protection de l'arrière du camp attaqué est > 0) : les couches sont mêlée (unités de ligne) > tireurs (infanterie à distance) > artillerie. Chaque régiment attaquant
+     (nombre d'hommes ÷ hommes par unité ; la dernière est fractionnaire) attaque UNE SEULE unité adverse : la première couche qui a encore de la place, et dans cette couche la cible qui en a le plus. La place d'une
+     cible est sa surface de contact (contactCap : largeur du front × FRONT_K, rangs, grands modèles). Un régiment qui ne trouve plus que de la place partielle attaque avec la fraction qui rentre ; s'il n'y a plus de
+     place nulle part il attend. On n'atteint donc la couche suivante que lorsque la précédente est détruite ou saturée. Les régiments les plus larges choisissent en premier. */
+  const ordAtt = {A: null, B: null}; let asg = new Float64Array(64), rem = new Float64Array(32), lay = new Uint8Array(32);
+  const perReg = a => a.u.men * (a.u.men <= 6 ? 1 : SIM.ENGAGE);
+  for (const s of SIDES) ordAtt[s] = S[s].map((x, i) => i).sort((i, j) => perReg(S[s][j]) - perReg(S[s][i]) || i - j);
+  const layerAssign = (me, tg) => {
+    const att = S[me], nT = tg.length, nA = att.length; if (asg.length < nA * nT) asg = new Float64Array(nA * nT * 2); asg.fill(0, 0, nA * nT);
+    if (rem.length < nT) { rem = new Float64Array(nT * 2); lay = new Uint8Array(nT * 2); }
+    let E = 0, R = 0; for (const a of att) if (!a.out && !a.flee && a.pool > 0) { const e = a.pool / a.hp * (a.u.men <= 6 ? 1 : SIM.ENGAGE); E += e; R += e * (a.u.rw || 0); }
+    const rbar = E > 0 ? R / E : 0;
+    for (let j = 0; j < nT; j++) { const d = tg[j]; rem[j] = contactCap(d, 0, rbar); lay[j] = d.u.role === "artillery" ? 2 : d.u.role === "inf_ranged" ? 1 : 0; }
+    for (const ai of ordAtt[me]) { const a = att[ai]; if (a.out || a.flee || !(a.pool > 0)) continue;
+      const per = perReg(a), k = a.pool / a.hp / a.u.men;
+      for (let left = k; left > 1e-9; left -= 1) { const f = Math.min(1, left), sz = per * f; let bj = -1;
+        for (let l = 0; l < 3 && bj < 0; l++) { let br = 1e-9; for (let j = 0; j < nT; j++) if (lay[j] === l && rem[j] > br) { br = rem[j]; bj = j; } }
+        if (bj < 0) break;
+        const eff = Math.min(1, rem[bj] / sz); rem[bj] = Math.max(0, rem[bj] - sz); asg[ai * nT + bj] += f / k * eff; } }
+  };
   let t = 0;
   for (; t < tmax; t++) {
     if (t % 5 === 0) timeline.push([t, surv("A"), surv("B")]);
@@ -213,16 +233,19 @@ function simulate(ARMY, BON, opts) {
       // Protection de l'arrière : tant qu'une unité de ligne du camp attaqué est debout, la mêlée adverse n'atteint les tireurs/artillerie qu'à (1 − protection)
       const protF = (BON[foe].prot || 0) / 100; let frontAlive = false; if (protF > 0) for (const x of tg) if (!x.isBk) { frontAlive = true; break; }
       let Wm = W; if (frontAlive) { Wm = 0; for (const x of tg) Wm += (x.isBk ? 1 - protF : 1) * x.pool / x.hp; }
+      const LAYER = inC && protF > 0, nT = tg.length; if (LAYER) layerAssign(me, tg);
+      let ai = -1;
       for (const a of S[me]) {
-        if (a.out || a.flee) continue;
+        ai++; if (a.out || a.flee) continue;
         const n = a.pool / a.hp, u = a.u;
         const kitingNow = kiteT && kiteT.side === me && t >= kiteT.Tg && t < T0;
         const rf = inC ? meleeShoot(a) : (kitingNow && !a.fMFM ? kiteT.duty : 1);     // part du temps / des modèles qui tirent
         const m = u.melee, eng = n * (u.men <= 6 ? 1 : ENG);
         const sh = u.men > 6 ? Math.min(1, (1 + RANK2) / (Math.max(1, u.rd || RDEF) * ENG)) : 1;   // part des modèles engagés qui chargent de plein fouet : seuls le 1er rang et une part du 2e (RANK2) heurtent à pleine vitesse
         const r = u.ranged, aHold = hold[a.side];
+        let dj = -1;
         for (const d of tg) {
-          const w = (d.pool/d.hp) / W; let dps = 0, dpsM = 0;
+          dj++; const w = (d.pool/d.hp) / W; let dps = 0, dpsM = 0;
           if (inC) { // mêlée
             const fa = a.fm || FONE, fd = d.fm || FONE;
             let fr = a.raw; if (fr > 0 && hold[d.side] && (d.fCD || (d.fCDL && a.lg))) fr *= a.fOGU ? 0.75 : a.fOG ? 0.5 : 0;
@@ -232,7 +255,7 @@ function simulate(ARMY, BON, opts) {
             const cm = 1 + f * a.charge * fa.ch / CDMG;
             dpsM = eng * hit * ((dm*cm*a.mdm*a.pdm) * (1 - d.arm * fd.arm/200) + ap*fa.ap*cm*a.mdm*a.pap) / Math.max(1, m.interval) * resMul(d, m, false) * (aHold && a.fCR && d.raw >= SIM.REFLECT_MIN ? REFL : 1);
             dps += dpsM;
-            const wm = frontAlive ? (d.isBk ? 1 - protF : 1) * d.pool / d.hp / Wm : w;                       // part de la mêlée dirigée vers d
+            const wm = LAYER ? asg[ai * nT + dj] : frontAlive ? (d.isBk ? 1 - protF : 1) * d.pool / d.hp / Wm : w;                       // part de la mêlée dirigée vers d
             if (!impDone) { const Ee = Math.min(eng * wm * sh, contactCap(d, eng * wm * sh, u.rw || 0)), im = impactDmg(a, d, Ee); if (im > 0) d.din += im; }   // impact de la charge (une fois)
             d.ein += eng * wm;                                                                              // attaquants qui cherchent à engager d
             d.rin += eng * wm * (u.rw || 0);                                                                // … et leur demi-largeur cumulée (pour la taille moyenne des attaquants)
@@ -242,7 +265,7 @@ function simulate(ARMY, BON, opts) {
             if (inRange || inC) dps += n * (r.share ?? 1) * r.shots * ((r.dmg*a.rdm*a.prd)*(1 - d.arm/200) + r.ap*a.rdm*a.prap) * ACC * a.pacc * rf / (Math.max(1, r.reload) / ((a.fm || FONE).rl * a.prl)) * resMul(d, r, true);
           }
           if (dps - dpsM) d.din += (dps - dpsM) * w;                                                      // tir : pas limité par le front
-          { const shM = frontAlive ? (d.isBk ? 1 - protF : 1) * d.pool / d.hp / Wm : w;
+          { const shM = LAYER ? asg[ai * nT + dj] : frontAlive ? (d.isBk ? 1 - protF : 1) * d.pool / d.hp / Wm : w;
             if (dpsM * shM > 0) { const c = cpool[nc] || (cpool[nc] = {a: null, d: null, v: 0, m: false}); nc++; c.a = a; c.d = d; c.v = dpsM * shM; c.m = true; }   // contributions : créditent la jauge « kills_made » après plafond du front et PV restants
             if (dps - dpsM > 0) { const c = cpool[nc] || (cpool[nc] = {a: null, d: null, v: 0, m: false}); nc++; c.a = a; c.d = d; c.v = (dps - dpsM) * w; c.m = false; }
             if (dpsM) { d.min += dpsM * shM; d.mHas = true;                                                 // mêlée : limitée par le front, voir plus bas

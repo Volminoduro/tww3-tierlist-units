@@ -4,7 +4,7 @@ const {SIM, isLarge, isInf, isBack} = TWW3Sim;
 const MAX_ARMY = 20; // limite du jeu : 20 unités par armée
 const clamp = (v,a,b) => Math.min(b, Math.max(a, v));
 const UNIT = UNIT_BY_ID;   // table identifiant -> unité (util.js)
-const ARMY = {A:[], B:[]}, BON = {A:{arm:0,dmg:0,hp:0,mor:0,up:0,prot:0}, B:{arm:0,dmg:0,hp:0,mor:0,up:0,prot:0}};
+const ARMY = {A:[], B:[]}, BON = {A:{arm:0,dmg:0,hp:0,mor:0,up:0,prot:100}, B:{arm:0,dmg:0,hp:0,mor:0,up:0,prot:100}};   // prot : priorité de cible de la mêlée adverse (100 = oui, 0 = coups répartis au prorata des hommes), voir sim.js
 const countOf = side => ARMY[side].reduce((s,e) => s + e.count, 0);
 function capArmy(side) { // ramène l'armée à 20 unités max (réduit d'abord les plus gros effectifs, jamais sous 1)
   let n = countOf(side);
@@ -150,8 +150,8 @@ document.querySelectorAll(".army").forEach(el => {
   ROSTER[side] = {mark, del: delOne};
   fs.onchange = () => { fill(); saveArmy(); }; fill(); document.addEventListener("rorchange", fill);
   // Protection de l'arrière (tireurs, artillerie) : réglage manuel ou automatique selon la composition
-  $$("details", el).insertAdjacentHTML("beforebegin", `<div class="prot"><label class="sl"><span title="Part des coups de mêlée adverses détournés de vos tireurs/artillerie vers votre ligne de front, tant qu'elle tient">Protection de l'arrière (%)</span><b id="pr${side}v">0</b><input type="range" id="pr${side}" min="0" max="100" value="0"></label>
-    <div class="ph"><small id="pr${side}h"></small><button class="auto" type="button">Auto</button></div></div>`);
+  $$("details", el).insertAdjacentHTML("beforebegin", `<div class="prot"><label class="sl ck"><input type="checkbox" id="pr${side}" checked><span title="Chaque unité adverse au contact n'attaque qu'UNE de vos unités : d'abord votre ligne de front, puis vos tireurs, puis votre artillerie, seulement quand la couche précédente est détruite ou que sa surface de contact (largeur du front, rangs) est saturée. Décochée : les coups sont répartis au prorata des hommes de chaque unité.">Priorité de cible : mêlée, puis tireurs, puis artillerie</span></label>
+    <div class="ph"><small id="pr${side}h"></small></div></div>`);
   $$(".prot", el).insertAdjacentHTML("beforebegin", `<div class="lordbox"><div class="lbl">Seigneur (effets par défaut)</div><div class="lpick" role="group" aria-label="Seigneur"></div><ul class="lfxl"></ul></div>`);
   $$(".lpick", el).addEventListener("mouseover", e => { const t = e.target.closest(".rt"), box = $$(".lpick", el).nextElementSibling; if (t && box && box.classList.contains("rinfo")) box.textContent = t.dataset.tip; });
   $$(".lpick", el).onclick = e => { const b = e.target.closest("button[data-lv]"); if (!b) return; LORD[side].sel = b.dataset.lv; renderLordOptions(side); saveArmy(); scheduleAuto(); };
@@ -160,9 +160,7 @@ document.querySelectorAll(".army").forEach(el => {
     <label class="lab"><select data-c="terrain">${Object.entries(CTX_TERRAIN).map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select></label></div></details>`);
   const cb = $$(".ctxbox", el); cb.onchange = e => { const k = e.target.dataset.c; if (!k) return; CTX[side][k] = e.target.type === "checkbox" ? e.target.checked : e.target.value; renderLordList("A"); renderLordList("B"); saveArmy(); scheduleAuto(); };
   fs.addEventListener("change", () => { renderLordOptions(side); updateSum(side, SUMV[side].n, SUMV[side].up); }); renderLordOptions(side);
-  $$(`#pr${side}`, el).oninput = e => { BON[side].prot = +e.target.value; $(`#pr${side}v`).textContent = e.target.value; };
-  $$(".auto", el).onclick = () => { const {f, b} = frontBack(side), v = b ? Math.round(80 * Math.min(1, f / b)) : 0;
-    BON[side].prot = v; $(`#pr${side}`).value = v; $(`#pr${side}v`).textContent = v; };
+  $$(`#pr${side}`, el).onchange = e => { BON[side].prot = e.target.checked ? 100 : 0; scheduleAuto(); };
   $$(".bon", el).innerHTML = Object.entries(BONLAB).map(([k,l]) => `<label class="sl"><span>${l}</span><b id="b${side}${k}">0</b><input type="range" min="0" max="50" value="0" data-k="${k}"></label>`).join("");
   $$(".bon", el).oninput = e => { const k = e.target.dataset.k; BON[side][k] = +e.target.value; $("#b"+side+k).textContent = e.target.value; draw(side); };
   $$(".match", el).onclick = () => { const o = side === "A" ? "B" : "A", target = ARMY[o].reduce((a,e) => a + upk(o,e)*e.count, 0), cur = ARMY[side].reduce((a,e) => a + upk(side,e)*e.count, 0);
@@ -215,7 +213,7 @@ function runSim(scroll) {
    <div class="kpi"><small>Rendement : coût adverse détruit ÷ coût propre</small><b>A ${rdA.toFixed(2)} · B ${rdB.toFixed(2)}</b></div>
    <div class="kpi"><small>Armée la plus efficace par or dépensé</small><b>${effTxt}</b></div></div>
    <small style="color:var(--m)">Efficacité : l'armée A devrait être multipliée par ×${eq.k.toFixed(2)} (coût ${fmt(eq.k*r.tot.A)} or) pour faire jeu égal avec B (${fmt(r.tot.B)} or).</small>
-   ${BON.A.prot || BON.B.prot ? `<small style="color:var(--m)">Protection de l'arrière : A ${BON.A.prot} % · B ${BON.B.prot} %.</small>` : ""}
+   ${!BON.A.prot || !BON.B.prot ? `<small style="color:var(--m)">Priorité de cible désactivée pour ${["A", "B"].filter(x => !BON[x].prot).join(" et ")} (coups répartis au prorata des hommes).</small>` : ""}
    ${["A","B"].some(s => effectsOf(s).eff.some(e => !e.cond)) ? `<small style="color:var(--m)">Effets par défaut du seigneur appliqués : ${["A","B"].map(s => { const {st, eff} = effectsOf(s), n = eff.filter(e => !e.cond).length; return `${s} ${st && n ? lordLabel(st) + " (" + n + " effet" + (n > 1 ? "s" : "") + ")" : "aucun"}`; }).join(" · ")}.</small>` : ""}
    ${bc.html}
    <table><tr><th>Camp</th><th>Unité</th><th>Hommes</th><th>PV restants</th><th>État</th><th>Coût</th></tr>${rows}</table></div>`;

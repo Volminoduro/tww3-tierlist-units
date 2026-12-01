@@ -3,7 +3,7 @@
    - Pas d'énumération (explosion combinatoire) : recherche guidée par un algorithme évolutionnaire (population, croisement, mutations, élitisme), dans le navigateur.
    - Unités candidates : celles de la faction (filtres bataillons de renom / DLC respectés), sans seigneurs ni héros ; le classement par duels (data/duels.js) sert à orienter
      les tirages (une unité qui gagne ses duels à coût égal est tirée plus souvent), jamais à noter une composition.
-   - Note d'une composition : marge moyenne de batailles complètes (sim.js, comme l'onglet Combat, protection de l'arrière « Auto ») ; pendant la recherche les deux camps chargent
+   - Note d'une composition : marge moyenne de batailles complètes (sim.js, comme l'onglet Combat, priorité de cible mêlée > tireurs > artillerie) ; pendant la recherche les deux camps chargent
      (une bataille par adversaire), puis les FINAL meilleures sont rejouées avec la stratégie automatique de chaque camp (charge, marche, tenir, garder ses distances), qui donne la note affichée
      contre un panel d'adversaires de référence : une armée « type » par race (25), construite automatiquement à partir des meilleures unités de la race selon les duels,
      avec des parts fixes (infanterie de ligne, tir, choc, monstres). Le panel est le même pour toutes les factions : les notes se comparent d'une faction à l'autre.
