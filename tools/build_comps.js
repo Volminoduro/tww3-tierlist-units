@@ -17,7 +17,11 @@ const fs = require("fs"), path = require("path"), os = require("os");
 const {Worker, isMainThread, parentPort, workerData} = require("worker_threads");
 const Sim = require("../sim.js");
 const arg = (k, d) => { const i = process.argv.indexOf("--" + k); return i > 0 ? process.argv[i + 1] : d; };
-const BUDGET = +arg("budget", 10000), ROUNDS = +arg("rounds", 3), HISTORY = +arg("history", 2), POP = +arg("pop", 20), GENS = +arg("gens", 25), STALL = 6, TOP = +arg("top", 12), SEED = +arg("seed", 1);
+/* Cadres de budget : « pvp » (défaut, PVP_BUDGET : budget d'une bataille multijoueur, à confirmer par le propriétaire du site) et « illimite » (seules les 20 unités limitent l'armée). Un nombre est aussi accepté.
+   Chaque cadre a ses fichiers : pvp = data/comps_pool.json + comps_state.json ; illimité = …_illimite.json ; autre budget = …_<n>.json (--out / --state restent prioritaires). */
+const PVP_BUDGET = 12000, BARG = String(arg("budget", "pvp")).toLowerCase(), UNLIM = ["illimite", "illimité", "inf", "0"].includes(BARG);
+const BUDGET = UNLIM ? Infinity : BARG === "pvp" ? PVP_BUDGET : +BARG, BSUF = UNLIM ? "_illimite" : BARG === "pvp" ? "" : "_" + BUDGET;
+const ROUNDS = +arg("rounds", 3), HISTORY = +arg("history", 2), POP = +arg("pop", 20), GENS = +arg("gens", 25), STALL = 6, TOP = +arg("top", 12), SEED = +arg("seed", 1);
 const MAXN = 20, QL = [1, 2, 3, 4, 6, 8, 12, 16, 20];                                   // paliers de quantité
 const OPTS = {dist: 400, acc: 0.4};                                                         // mêmes réglages que les duels et l'onglet Combat
 const mulberry = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -192,7 +196,7 @@ async function poolMain() {
   /* ÉTAT PERSISTANT : les armées actives (et leurs notes) sont gardées d'un run à l'autre (--state, data/comps_state.json). Un nouveau run repart de l'état précédent : les meilleures armées sont conservées et
      ré-affrontent les nouveaux candidats ; seules des armées neuves (--newseeds par classe, tirées avec une graine propre au run) sont ajoutées. Si le MODÈLE a changé (sim.js, duelcalc.js, données, budget :
      empreinte fp), on garde les compositions (si elles sont encore valables) mais plus les notes : tout est recalibré. --reset ignore l'état. */
-  const crypto = require("crypto"), STATE = path.resolve(__dirname, "..", arg("state", "data/comps_state.json")), NEWSEEDS = +arg("newseeds", 2);
+  const crypto = require("crypto"), STATE = path.resolve(__dirname, "..", arg("state", `data/comps_state${BSUF}.json`)), NEWSEEDS = +arg("newseeds", 2);
   const FP = crypto.createHash("sha1").update(["sim.js", "duelcalc.js", "data/units.json"].map(f => fs.readFileSync(path.join(__dirname, "..", f))).join("\0") + JSON.stringify([BUDGET, QL, MAXN])).digest("hex").slice(0, 16);
   let saved = null; if (!process.argv.includes("--reset")) { try { saved = JSON.parse(fs.readFileSync(STATE, "utf8")); } catch (e) { saved = null; } }
   const sameModel = !!saved && saved.fp === FP, baseStep = saved ? saved.pas || 0 : 0, idIdx = new Map(UL.map((u, i) => [u.id, i]));
@@ -295,7 +299,7 @@ async function poolMain() {
       retireesListe: !process.argv.includes("--retired") ? undefined : retired.get(cls).map(a => ({c: a.c.map(([i, n]) => [UL[i].id, n]), elo: Math.round(a.rating), parties: a.games, victoires: a.wins, ne: a.born, retire: a.retiredAt}))};
     log(`  ${cls.label} : elo ${Math.round(act[0].rating)}, ${act.length} actives / ${retired.get(cls).length} retirées, ${top[0].c.map(([i, n]) => n + "×" + unitName(UL[i])).join(", ")}`);
   }
-  const out = path.resolve(__dirname, "..", arg("out", "data/comps_pool.json"));
+  const out = path.resolve(__dirname, "..", arg("out", `data/comps_pool${BSUF}.json`));
   /* Un run partiel (--only) ne doit pas effacer les autres classes : on fusionne avec le résultat précédent s'il vient du même modèle (empreinte) */
   let prev = null; try { prev = JSON.parse(fs.readFileSync(out, "utf8")); } catch (e) { prev = null; }
   const keepOld = prev && prev.fp === FP && prev.classes ? prev.classes : {};
