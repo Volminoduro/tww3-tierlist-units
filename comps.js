@@ -36,7 +36,7 @@
     document.querySelectorAll("[id^=tab-]").forEach(e => e.hidden = e.id !== "tab-comps"); $c("#detail").hidden = true; auto(); };
   const facEl = $c("#cpfac"), budEl = $c("#cpbud"), lordEl = $c("#cplord"), heroEl = $c("#cphero"), goEl = $c("#cpgo"), stEl = $c("#cpst"), resEl = $c("#cpres");
   const f0 = PREF.get("cp.fac", $c("#faction").value);
-  initPicker(facEl, okFacKey(f0) && f0 !== ALL && !isMulti(f0) ? f0 : $c("#faction").value);
+  initPicker(facEl, okFacKey(f0) && f0 !== ALL && !isMulti(f0) ? f0 : (() => { const g = $c("#faction").value; return okFacKey(g) && g !== ALL && !isMulti(g) ? g : (typeof PROFILE !== "undefined" && PROFILE.fac && D.facInfo[PROFILE.fac] ? PROFILE.fac : "wh_main_emp_empire"); })());   // faction du site, sinon celle de la sauvegarde importée, sinon l'Empire
   const BMAX = 21000, bset = v => { budEl.value = String(v ? Math.min(+v, BMAX) : BMAX); }, bget = () => +budEl.value >= BMAX ? 0 : +budEl.value;
   const blab = () => { $c("#cpbo").textContent = bget() ? bget().toLocaleString("fr-FR") + " or" : "Sans budget (20 unités)"; };
   bset(PREF.get("cp.bud", 10000)); blab(); budEl.addEventListener("input", blab);

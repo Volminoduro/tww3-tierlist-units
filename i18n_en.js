@@ -1,6 +1,11 @@
 "use strict";
 /* Dictionnaire français -> anglais. Clé = texte français affiché ; « # » = nombre, « {} » = texte quelconque (traduit récursivement, ex. un nom d'unité reste tel quel). */
 Object.assign(I18N.dict, {
+  /* Onglet Compositions (et classement Elo fusionné) */
+  "Sans seigneur": "No lord", "Réglages du site (seigneur, niveau, technologies)": "Site settings (lord, level, technologies)", "Niveau 50 au mieux, sans technologies": "Level 50, best skills, no technologies", "Niveau 50 au mieux, toutes les technologies": "Level 50, best skills, all technologies",
+  "Comment ça marche ?": "How does it work?", "Relancer la recherche": "Rerun the search", "Chercher les meilleures compositions": "Search for the best compositions", "Arrêter": "Stop", "Classement Elo des factions": "Faction Elo ranking",
+  "Recherche dans un instant…": "Searching in a moment…", "Chargement du classement Elo…": "Loading the Elo ranking…", "Mêlée": "Melee", "Équilibrée": "Balanced", "Tir": "Ranged", "Point faible :": "Weak point:", "Seigneur": "Lord", "Choisis une faction ou une race.": "Pick a faction or a race.",
+  "Contre (moyenne par faction) :": "Against (average per faction):",
   "Conditions de bataille (effets conditionnels)": "Battle conditions (conditional effects)",
   "Cette armée attaque": "This army attacks", "Embuscade tendue": "Ambush set", "Après une retraite": "After a retreat", "Siège / encerclement": "Siege / encirclement",
   "Bataille de colonie": "Settlement battle", "Renforts en cours": "Reinforcements arriving", "Bataille de nuit": "Night battle", "Terrain : sans effet": "Terrain: no effect",
