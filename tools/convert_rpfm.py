@@ -343,6 +343,8 @@ def main():
                                "share": round(n_eng / men, 4) if eng and n_eng > 0 and men else 1,
                                "fl": 1 if max(num(pj.get("ignition_amount")), num(ex.get("ignition_amount"))) > 0 else 0,
                                "mg": 1 if "true" in ((pj.get("is_magical") or "").lower(), (ex.get("is_magical") or "").lower()) else 0}   # part des modèles qui tirent (pièces d'artillerie)
+                if ex and num(ex.get("detonation_radius")) > 0:   # zone d'impact (TODO point 7) : rayon de l'explosion en mètres du jeu, pas encore lu par sim.js
+                    u["ranged"]["rad"] = num(ex.get("detonation_radius"))
             else: warn["tir_sans_rechargement"] += 1
         ROLE = {"melee_infantry": "inf_melee", "missile_infantry": "inf_ranged", "monstrous_infantry": "monster",
                 "monster": "monster", "monstrous_cavalry": "monster", "melee_cavalry": "cav_melee",
