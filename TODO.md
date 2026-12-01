@@ -192,3 +192,7 @@ Chantiers décidés, pas encore commencés. Les notes ci-dessous viennent de l'e
 **Fait aussi** : les adversaires sont les champions du classement Elo de l'onglet Duels d'armées (data/comps_pool*.json, avec leur seigneur), « ≈ Elo » estimé pour chaque composition ; les armées de référence par race sont supprimées.
 **Fusion faite** : l'onglet « Duels d'armées » n'existe plus ; son classement Elo (meta.js) est une section de l'onglet Compositions, calée sur la faction et le budget choisis (PvP, ou illimité sans budget) et qui situe la meilleure composition trouvée (ligne ★).
 **À traiter** : (1) réglage global du site (technologies du seigneur, compétences) partagé par tous les onglets, repris depuis la sélection de la tier list ; (2) réduire encore l'espace perdu dans la mise en page.
+
+## Apprentissage des compositions : invalidation par unité
+
+`tools/build_comps.js` : l'empreinte d'une partie est le code du simulateur (`sim.js`, `duelcalc.js`, réglages `OPTS`, version de construction d'armée) ; chaque unité a sa propre empreinte (données hors champs dérivés + effets du seigneur) enregistrée dans l'état (`ufp`). Si une unité change, seules les armées qui la contiennent sont à rejouer et seules les parties où elle figure (dans l'une ou l'autre armée) sont invalidées ; les notes Elo sont ensuite réajustées globalement sur l'ensemble des parties. Si le code change, tout est invalidé. Le budget et les paliers de quantité n'invalident plus rien (ils ne changent pas le résultat d'une partie).

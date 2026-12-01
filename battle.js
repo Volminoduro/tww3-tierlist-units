@@ -17,6 +17,10 @@ const fmt = n => Math.round(n).toLocaleString("fr-FR");
 
 const holdOf = v => v === "auto" ? "auto" : v === "walk" ? "walk" : v === "kite" ? "kite" : v === "hold";   // menu -> option du simulateur
 const CHOICE_TXT = {charge: "charge", walk: "avance sans charger", hold: "tient sa position", kite: "garde ses distances"};
+/* Choix par unité (sim.js resolve) : les unités qui font autre chose que le choix de leur camp */
+const modesTxt = r => { if (!r.modes) return ""; const out = [];
+  for (const sd of ["A", "B"]) r.modes[sd].forEach((m, i) => { if (m && m !== r.choice[sd]) { const e = ARMY[sd][i]; if (e) out.push(`${htmlEsc(e.u.name)} (${sd}) ${CHOICE_TXT[m]}`); } });
+  return out.length ? ` Choix par unité : ${out.join(", ")}.` : ""; };
 const simulate = (_, opts) => { applyMods(); return TWW3Sim.resolve(ARMY, BON, opts); };
 const equalK = opts => { applyMods(); return TWW3Sim.equalK(ARMY, BON, opts); };
 
@@ -208,7 +212,7 @@ function runSim(scroll) {
   const bc = battleChart(r);
   const rows = ["A","B"].flatMap(s => r.S[s].map(x => `<tr><td>${s}</td><td>${x.u.name}</td><td>${fmt(x.cnt*x.u.men*(x.pool/x.pool0))} / ${fmt(x.cnt*x.u.men)}</td><td>${pct(x.pool,x.pool0)} %</td><td>${x.routed ? "en déroute" : x.out ? "détruite" : "debout"}</td><td>${fmt(x.up)}</td></tr>`)).join("");
   $("#result").innerHTML = `<div class="res"><div class="verdict ${win||""}">${win ? `Victoire de l'armée ${win}` : "Match nul"} <small style="font-weight:400;color:var(--m)">— après ${r.time} s (contact à ${Math.round(r.T0)} s)</small></div>
-   <small style="color:var(--m)">${r.impasse ? "Impasse : aucune des deux armées n'a intérêt à attaquer (les deux tiennent leur position) ; résultat affiché = bataille forcée au contact, sans charge. " : ""}Choix retenus : armée A ${CHOICE_TXT[r.choice.A]}${r.auto.A ? " (auto)" : ""}, armée B ${CHOICE_TXT[r.choice.B]}${r.auto.B ? " (auto)" : ""}.</small>
+   <small style="color:var(--m)">${r.impasse ? "Impasse : aucune des deux armées n'a intérêt à attaquer (les deux tiennent leur position) ; résultat affiché = bataille forcée au contact, sans charge. " : ""}Choix retenus : armée A ${CHOICE_TXT[r.choice.A]}${r.auto.A ? " (auto)" : ""}, armée B ${CHOICE_TXT[r.choice.B]}${r.auto.B ? " (auto)" : ""}.${modesTxt(r)}</small>
    <div class="kpis"><div class="kpi"><small>Coût survivant A</small><b>${fmt(r.sA)} / ${fmt(r.tot.A)} or</b></div><div class="kpi"><small>Coût survivant B</small><b>${fmt(r.sB)} / ${fmt(r.tot.B)} or</b></div>
    <div class="kpi"><small>Rendement : coût adverse détruit ÷ coût propre</small><b>A ${rdA.toFixed(2)} · B ${rdB.toFixed(2)}</b></div>
    <div class="kpi"><small>Armée la plus efficace par or dépensé</small><b>${effTxt}</b></div></div>
