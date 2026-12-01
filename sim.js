@@ -182,6 +182,10 @@ function simulate(ARMY, BON, opts) {
     const P = clamp(1 + SIM.IMPACT_PEN * Math.log2(Math.max(1, mA / mD)), 1, rd), wF = a.u.men <= 6 ? clamp((a.u.rw || 1) / (d.u.rw || 0.65), 1, 6) : 1, N = Math.min(d.pool / d.hp, E * P * wF);
     return N * dm * resMul(d, {}, false);
   };
+  /* Zone d'impact (TODO point 7) : une explosion de rayon `rad` (m, projectiles_explosions.detonation_radius) touche tous les modèles dans le cercle. Modèles touchés = π·rad² ÷ surface d'un modèle (2·rw)², au plus
+     l'effectif d'une unité de la cible (les unités voisines ne sont pas comptées) et au moins 1. La surface d'un modèle est le carré de sa largeur : l'espacement réel du jeu n'est pas connu (hypothèse : modèles
+     serrés), donc c'est un MAXIMUM : EN OPTION seulement (opts.splash, désactivée par défaut) tant qu'aucune mesure en jeu ne calibre la densité. Seule la part « explosion » du dégât (xd / xa) est multipliée ; le coup direct, déjà compté dans dmg / ap, touche une fois. Les grands modèles (6 ou moins) : 1. */
+  const splashM = (d, rad) => { const w = 2 * (d.u.rw || 0.65), per = d.pool / d.hp / Math.max(1, d.cnt); return Math.max(1, Math.min(per, Math.PI * rad * rad / (w * w))); };
   let impDone = false;
   const contactCap = (d, E, rbar) => {        // nombre maximal d'attaquants qui peuvent engager d en même temps (front de combat)
     if (d.u.men <= 6) return (d.u.per > 0 && rbar > 0 ? d.u.per / (2 * rbar) + Math.PI : SIM.FRONT_LARGE) * (d.pool / d.hp);
@@ -290,7 +294,9 @@ function simulate(ARMY, BON, opts) {
           }
           if (r && a.ammo > 0) { // distance : portée atteinte quand dist − closing·t ≤ portée
             const inRange = opts.dist - closing*t <= a.range;
-            if (inRange || inC) dps += n * (r.share ?? 1) * r.shots * ((r.dmg*a.rdm*a.prd)*(1 - d.arm/200) + r.ap*a.rdm*a.prap) * ACC * a.pacc * rf / (Math.max(1, r.reload) / ((a.fm || FONE).rl * a.prl)) * resMul(d, r, true);
+            if (inRange || inC) { let dE = r.dmg, aE = r.ap;
+              if (opts.splash && r.rad > 0 && d.u.men > 6) { const M = splashM(d, r.rad); if (M > 1) { dE += r.xd * (M - 1); aE += r.xa * (M - 1); } }   // zone d'impact : la part « explosion » touche tous les modèles du rayon
+              dps += n * (r.share ?? 1) * r.shots * ((dE*a.rdm*a.prd)*(1 - d.arm/200) + aE*a.rdm*a.prap) * ACC * a.pacc * rf / (Math.max(1, r.reload) / ((a.fm || FONE).rl * a.prl)) * resMul(d, r, true); }
           }
           if (dps - dpsM) d.din += (dps - dpsM) * w;                                                      // tir : pas limité par le front
           { const shM = LAYER ? 1 : frontAlive ? (d.isBk ? 1 - protF : 1) * d.pool / d.hp / Wm : w;
