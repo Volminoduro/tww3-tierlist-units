@@ -56,7 +56,7 @@
     function duelProf(a, b, key, prof) { return duel(a, b, key, condMods(prof, a, b), condMods(prof, b, a)); }
 
     const mean = (a, f) => a.reduce((s, x) => s + f(x), 0) / Math.max(1, a.length);
-    const REF = Object.fromEntries(ROLES.map(r => { const us = units.filter(u => u.role === r); return [r, {role: r, armour: mean(us, u => u.armour), md: mean(us, u => u.md)}]; }));
+    const REF = Object.fromEntries(ROLES.map(r => { const us = units.filter(u => u.role === r); return [r, {role: r, armour: mean(us, u => u.armour), md: mean(us, u => u.md), men: mean(us, u => u.men), hp: mean(us, u => u.hp), rw: mean(us, u => u.rw || 0.65)}]; }));
     function dpsVs(u, d) { // dégâts/s d'un exemplaire de l'unité contre le défenseur de référence d (valeurs du simulateur, sans distance ni charge)
       const m = u.melee, r = u.ranged, arm = Math.min(100, d.armour), A = {role: d.role};
       let mel = 0, rng = 0;
@@ -65,7 +65,15 @@
         if (bonus && dm + ap > 0) { const s = dm + ap; dm += bonus * dm / s; ap += bonus * ap / s; }
         mel = u.men * (u.men <= 6 ? 1 : Sim.SIM.ENGAGE) * hit * (dm * (1 - arm / 200) + ap) / Math.max(1, m.interval);
       }
-      if (r && r.dmg + r.ap > 0) rng = u.men * (r.share ?? 1) * r.shots * (r.dmg * (1 - arm / 200) + r.ap) * OPTS.acc / Math.max(1, r.reload);
+      if (r && r.dmg + r.ap > 0) {
+        let perShot = r.dmg * (1 - arm / 200) + r.ap;
+        if (Sim.SIM.SPLASH && r.rad > 0 && ((r.xd || 0) > 0 || (r.xa || 0) > 0) && (d.men || 1) > 6) {
+          const rw = d.rw || 0.65, cell = 4 * rw * rw * (Sim.isLarge(A) ? Sim.SIM.SPLASH_LARGE : 1);
+          const extra = Sim.clamp(Sim.SIM.SPLASH_K * Math.PI * r.rad * r.rad / cell - 1, 0, Math.min(Sim.SIM.SPLASH_CAP, Math.max(0, (d.men || 1) - 1)));
+          if (extra > 0) perShot += extra * Math.min(d.hp || 1e9, (r.xd || 0) * (1 - arm / 200) + (r.xa || 0));
+        }
+        rng = u.men * (r.share ?? 1) * r.shots * perShot * OPTS.acc / Math.max(1, r.reload);
+      }
       return {mel, rng};
     }
     const isRanged = u => { if (["inf_ranged", "cav_ranged", "artillery"].includes(u.role)) return true; const d = dpsVs(u, {role: "inf_melee", armour: 40, md: 30}); return d.rng > 0 && d.rng >= d.mel; };
