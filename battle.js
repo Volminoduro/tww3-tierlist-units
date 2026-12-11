@@ -28,7 +28,7 @@ const equalK = opts => { applyMods(); return TWW3Sim.equalK(ARMY, BON, opts); };
    Données : data/effects.js (tools/effects_extract.py). « Auto » = seigneur de départ de la faction. Seuls les effets de STATS d'unités
    non conditionnels sont appliqués ; les effets de campagne (entretien, mouvement…) n'ont pas d'effet en bataille et sont ignorés. */
 const FX = window.TWW3_EFFECTS || {leaders: {}, lords: {}};
-const LORD = {A: {sel: "auto"}, B: {sel: "auto"}};
+const LORD = {A: {sel: "auto", lv50: false}, B: {sel: "auto", lv50: false}};
 /* Conditions de bataille par armée (effets conditionnels des seigneurs et compétences : « contre les Nains », « en embuscade », « en forêt »…). Les races adverses se déduisent de l'armée d'en face ;
    le reste se coche à la main. Étiquettes lues dans data/effects.js / skills.js (champ c : l'une d'elles suffit). */
 const CTX = {A: {}, B: {}};
@@ -47,7 +47,7 @@ const condOn = (e, tags) => !!e.cond && !!e.c && !e.c.includes("?") && e.c.some(
 const condTxt = e => (e.c || []).map(g => TAG_TXT[g] || g).join(" / ");
 /* Composition des armées, factions et seigneurs mémorisés (PREF « army ») ; on ne sauvegarde qu'une fois la restauration faite, pour ne pas écraser l'état enregistré avec des armées vides. */
 const SAVED_ARMY = PREF.get("army", null); let armyReady = false;
-const saveArmy = () => { if (!armyReady) return; const o = {}; for (const s of ["A","B"]) { const el = document.querySelector(`.army[data-side=${s}]`); o[s] = {f: el.querySelector(".fac").value, lord: LORD[s].sel, ctx: CTX[s], u: ARMY[s].map(e => [e.u.id, e.count])}; } PREF.set("army", o); };
+const saveArmy = () => { if (!armyReady) return; const o = {}; for (const s of ["A","B"]) { const el = document.querySelector(`.army[data-side=${s}]`); o[s] = {f: el.querySelector(".fac").value, lord: LORD[s].sel, lv50: !!LORD[s].lv50, ctx: CTX[s], u: ARMY[s].map(e => [e.u.id, e.count])}; } PREF.set("army", o); };
 const STAT_LABEL = {ma: "Attaque", md: "Défense", arm: "Armure", ld: "Moral", charge: "Charge", ws: "Force d'arme", ms: "Force de tir", spd: "Vitesse", hp: "PV", ammo: "Munitions", range: "Portée", vig: "Perte de vigueur", pv: "Vigueur parfaite"};
 const scopeOf = side => document.querySelector(`.army[data-side=${side}] .fac`).value;
 const lordLabel = st => { const l = FX.lords[st], u = l && UNIT[l.unit]; return u ? u.name : st.replace(/^wh\d*_[a-z0-9]+_[a-z]{3}_/, "").replace(/_/g, " "); };
@@ -56,16 +56,20 @@ const lordChoices = sc => Object.keys(FX.lords).filter(st => { if (sc === ALL) r
   .sort((a, b) => lordLabel(a).localeCompare(lordLabel(b), "fr"));
 function effectsOf(side) {
   const L = LORD[side], sc = scopeOf(side), st = L.sel === "auto" ? autoLord(sc) : L.sel === "none" ? null : L.sel, lord = st ? FX.lords[st] : null;
-  return {st, lord, eff: lord ? lord.effects.filter(e => e.stat) : []};
+  const fac = sc === ALL || isMulti(sc) ? null : isRace(sc) ? mainFacOf(cultOf(sc)) : sc;
+  const inProf = PROFILE.on && !!st && PROFILE.st === st;
+  const base = lord ? lord.effects.filter(e => e.stat) : [];
+  const sk = st && L.lv50 && !inProf && window.lordSkillEffects ? window.lordSkillEffects(st, 50, fac) : [];
+  return {st, lord, eff: base.concat(sk), lv50: !!(st && L.lv50 && !inProf)};
 }
-const effHits = (e, u, lord) => e.units == null || (e.units === "lord" ? !!lord && u.id === lord.unit : e.units.includes(u.id));
+const effHits = (e, u, lord) => e.units == null || (e.units === "lord" ? !!lord && u.id === lord.unit : (e.units instanceof Set ? e.units.has(u.id) : e.units.includes(u.id)));
 function applyMods() { // calcule e.mods de chaque unité des armées (lus par sim.js)
   for (const side of ["A", "B"]) {
     const {st, lord, eff} = effectsOf(side), tags = ctxTags(side), inProf = PROFILE.on && !!st && PROFILE.st === st;   // même seigneur que le profil de campagne : ses effets sont déjà dans les stats (profile.js)
     const act = eff.filter(e => !e.cond).map(e => ({x: e, prof: inProf})), on = eff.filter(e => condOn(e, tags)).map(e => ({x: e, prof: false}));
     const sk = inProf ? (PROFILE.condEff || []).filter(e => condOn(e, tags)).map(e => ({x: e, prof: false})) : [];          // effets conditionnels des compétences du profil
     ARMY[side].forEach(e => { const m = {};
-      if (e.u._lm && lord && e.u.id === lord.unit && !e.u._pm) { e.mods = m; return; }                 // ce seigneur est au niveau PvP : ses compétences (dont celles de départ) sont déjà dans ses stats (lordmax.js)
+      if (e.u._lm && lord && e.u.id === lord.unit && !e.u._pm && !LORD[side].lv50) { e.mods = m; return; }                 // ce seigneur est au niveau PvP : ses compétences (dont celles de départ) sont déjà dans ses stats (lordmax.js)
       for (const {x, prof} of act.concat(on, sk)) { if (!effHits(x, e.u, lord) || (prof && e.u._pm)) continue;
         addEffect(m, x, e.u); }   // stat « en points » mais effet en % : converti (util.js)
       e.mods = m; });
@@ -75,6 +79,7 @@ function renderLordOptions(side) { // liste des seigneurs de la race / faction c
   const el = document.querySelector(`.army[data-side=${side}]`), box = el.querySelector(".lpick"), sc = scopeOf(side), auto = autoLord(sc), list = lordChoices(sc);
   if (!box) return;
   if (!(LORD[side].sel === "auto" || LORD[side].sel === "none" || list.includes(LORD[side].sel))) LORD[side].sel = "auto";
+  const cb50 = el.querySelector(".lv50"); if (cb50) { cb50.checked = !!LORD[side].lv50; cb50.disabled = LORD[side].sel === "none"; }
   /* Icônes des seigneurs (comme les unités) : un seigneur par monture est un portrait presque identique, d'où le nom sur chaque icône */
   const tile = (v, label, u, mark) => `<button type="button" class="rt lt${LORD[side].sel === v ? " on" : ""}" data-lv="${v}" data-tip="${htmlEsc(label)}" aria-label="${htmlEsc(label)}" aria-pressed="${LORD[side].sel === v}"><span class="rpic">${u ? portrait(u, "tile") : `<span class="lnone">${mark}</span>`}</span><span class="rcap"><em>${htmlEsc(label)}</em></span></button>`;
   const lu = st => UNIT[FX.lords[st].unit];
@@ -83,17 +88,17 @@ function renderLordOptions(side) { // liste des seigneurs de la race / faction c
   renderLordList(side);
 }
 function renderLordList(side) {
-  const el = document.querySelector(`.army[data-side=${side}]`), ul = el.querySelector(".lfxl"), {st, lord, eff} = effectsOf(side), army = ARMY[side];
+  const el = document.querySelector(`.army[data-side=${side}]`), ul = el.querySelector(".lfxl"), {st, lord, eff, lv50} = effectsOf(side), army = ARMY[side];
   if (!ul) return;                                                  // appelée aussi pendant l'initialisation, avant la création de la boîte du seigneur
   if (!st) { ul.innerHTML = "<li class='none'>Aucun seigneur : aucun effet appliqué.</li>"; return; }
   const inProf = PROFILE.on && PROFILE.st === st;
   const act = eff.filter(e => !e.cond), cond = eff.filter(e => e.cond), tags = ctxTags(side);
   const tgt = e => { if (e.units === "lord") return "le seigneur seul"; if (e.units == null) return "toutes les unités";
-    const m = e.label.match(/ for (.+)$/); return `pour ${m ? m[1] : "certaines unités"} (${e.units.length} type${e.units.length > 1 ? "s" : ""})`; };
+    const m = (e.label || "").match(/ for (.+)$/), n = e.units instanceof Set ? e.units.size : e.units.length; return `pour ${m ? m[1] : "certaines unités"} (${n} type${n > 1 ? "s" : ""})`; };
   const line = e => { const on = army.some(a => effHits(e, a.u, lord));
-    return `<li class="${on ? "" : "off"}" title="${e.label} (${e.src})">${STAT_LABEL[e.stat]} ${e.v > 0 ? "+" : ""}${e.v}${e.pct ? " %" : ""} — ${tgt(e)}${on ? "" : " (aucune unité de l'armée concernée)"}</li>`; };
-  ul.innerHTML = (inProf ? "<li class='none'>Seigneur de « Ma campagne » : ses effets sont déjà dans les stats des unités.</li>" : "") + (act.length ? act.map(line).join("") : `<li class='none'>${lordLabel(st)} : aucun effet de stats par défaut (ses effets de départ sont surtout des effets de campagne).</li>`) +
-    (cond.length ? cond.map(e => { const k = condOn(e, tags); return `<li class="${k ? "" : "off"}" title="${e.label} (${e.src})">${STAT_LABEL[e.stat]} ${e.v > 0 ? "+" : ""}${e.v}${e.pct ? " %" : ""} — ${tgt(e)} <i>si ${condTxt(e) || "condition inconnue"}</i>${k ? " : <b>actif</b>" : ""}</li>`; }).join("") : "");
+    return `<li class="${on ? "" : "off"}" title="${htmlEsc(e.label || "")} (${htmlEsc(e.src || "")})">${STAT_LABEL[e.stat]} ${e.v > 0 ? "+" : ""}${e.v}${e.pct ? " %" : ""} — ${tgt(e)}${on ? "" : " (aucune unité de l'armée concernée)"}</li>`; };
+  ul.innerHTML = (inProf ? "<li class='none'>Seigneur de « Ma campagne » : ses effets sont déjà dans les stats des unités.</li>" : lv50 ? "<li class='none'><b>Seigneur au niveau 50</b> : compétences optimales appliquées automatiquement.</li>" : "") + (act.length ? act.map(line).join("") : `<li class='none'>${lordLabel(st)} : aucun effet de stats par défaut (ses effets de départ sont surtout des effets de campagne).</li>`) +
+    (cond.length ? cond.map(e => { const k = condOn(e, tags); return `<li class="${k ? "" : "off"}" title="${htmlEsc(e.label || "")} (${htmlEsc(e.src || "")})">${STAT_LABEL[e.stat]} ${e.v > 0 ? "+" : ""}${e.v}${e.pct ? " %" : ""} — ${tgt(e)} <i>si ${condTxt(e) || "condition inconnue"}</i>${k ? " : <b>actif</b>" : ""}</li>`; }).join("") : "");
 }
 
 /* ---------- UI ---------- */
@@ -116,7 +121,7 @@ document.querySelectorAll("#nav button").forEach(b => b.onclick = () => {
   document.querySelectorAll("#nav button").forEach(x => x.classList.toggle("on", x === b));
   document.querySelectorAll("[id^=tab-]").forEach(e => e.hidden = e.id !== "tab-" + b.dataset.tab);
   $("#detail").hidden = true; }); // la fiche d'unité appartient à l'onglet Tier list
-$("#bhow").innerHTML = "<b>Repris du jeu :</b> chance de toucher = 35 + attaque − défense (bornée 8–90 %) ; jet d'armure uniforme entre 0 et la valeur d'armure (plafond 100) qui réduit les dégâts de base, pas les perforants ; bonus contre grands/infanterie répartis entre base et perforants ; cadence d'attaque de l'arme ; munitions. <b>Approximé :</b> engagement (60 % des hommes au contact, 100 % pour monstres), élan de charge (+ attaque et dégâts, décroissant sur 13 s, pour le camp qui avance ; un camp « tient sa position » ne charge pas ; la défense contre la charge, la réflexion et « Ogre Charge » sont reprises ; impact de la charge selon la masse et la vitesse, avec pénétration des rangs, échelle calibrée à vue ; tireurs : « garde ses distances » modélisé simplement, les rangs arrière tirent encore au contact), précision des tirs (réglable), vitesse convertie en m/s (×0,2), cibles réparties au prorata des effectifs adverses (pas de ciblage ni de flanquement), <b>front de combat</b> (le nombre d'attaquants qui peuvent engager une unité est plafonné à 4 fois la largeur de son front, hommes ÷ rangs : une horde n'attaque plus avec tous ses hommes à la fois), <b>protection de l'arrière</b> (réglable ou « Auto » : tant que la ligne de front tient, la mêlée adverse n'atteint tireurs et artillerie qu'à (1 − protection) ; « Auto » = 80 % si au moins autant d'unités de ligne que d'unités de tir), <b>armée limitée à 20 unités</b>, <b>effets par défaut du seigneur</b> (menu « Seigneur » : « Auto » = seigneur de départ de la faction ; seuls les effets de stats d'unités non conditionnels sont appliqués, les effets de campagne, conditionnels, de compétences à choisir, de technologies, de bâtiments ou d'objets ne le sont pas), moral = déroute quand les pertes dépassent 15 % + 0,6 × moral. Résultat déterministe (valeurs attendues) : il sert à comparer des compositions, pas à prédire une bataille précise. Les unités doivent venir de ton export de données.";
+$("#bhow").innerHTML = "<b>Repris du jeu :</b> chance de toucher = 35 + attaque − défense (bornée 8–90 %) ; jet d'armure uniforme entre 0 et la valeur d'armure (plafond 100) qui réduit les dégâts de base, pas les perforants ; bonus contre grands/infanterie répartis entre base et perforants ; résistances (parade, physique, magique, feu, missile, plafond 90 %) ; cadence d'attaque et munitions ; capacités passives et régénération ; moral selon les tables du jeu (pertes totales, récentes, d'armée, peur et terreur, indémoralisable) ; fatigue par paliers. <b>Approximé :</b> charge (bonus décroissant sur 13 s, défense contre la charge, réflexion, Ogre Charge, impact selon masse et vitesse avec pénétration des rangs calés sur 11 mesures en jeu ; choix automatique par camp et par unité), <b>priorité de cible de la mêlée</b> (couches mêlée → tireurs → artillerie selon la longueur de contact front + flancs, seul le premier rang au contact se bat, les tireurs hors contact continuent de tirer ; sinon front plafonné à 3 × largeur), tireurs (« garde ses distances » simplifié), précision des tirs (réglable, 40 % par défaut), vitesse convertie en m/s (×0,24), <b>armée limitée à 20 unités</b>, <b>effets du seigneur</b> (défaut ou niveau 50, effets conditionnels selon la race adverse ou les conditions cochées). Non modélisés : flanquement, terrain réel, ciblage, sorts et capacités actives. Résultat déterministe : il sert à comparer des compositions, pas à prédire une bataille exacte.";
 document.querySelectorAll(".army").forEach(el => {
   const side = el.dataset.side, fs = $$(".fac", el);
   initPicker(fs, side === "A" ? "wh_main_emp_empire" : "wh_main_chs_chaos");
@@ -137,7 +142,7 @@ document.querySelectorAll(".army").forEach(el => {
     rchips.innerHTML = roleChips(present, rroles, r => r === null ? list.length : cnt[r] || 0);
     const shown = list.filter(u => (!rroles.size || rroles.has(u.role)) && (!q || u.name.toLowerCase().includes(q)));
     rgrid.innerHTML = ROLE_ORDER.map(r => { const us = shown.filter(u => u.role === r).sort((a, b) => a.cost - b.cost || a.name.localeCompare(b.name)); if (!us.length) return "";
-      return `<div class="rh">${ROLES[r]} <small>${us.length}</small></div>` + us.map(u => `<button type="button" class="rt${u.ror ? " ror" : ""}" data-ru="${u.id}" data-tip="${htmlEsc(tip(u))}" aria-label="${htmlEsc(tip(u))}" aria-pressed="false"><span class="rpic">${portrait(u, "tile")}<b class="rn"></b><i class="rtier" data-t="${tierOf(u)}"${tierOf(u) ? "" : " hidden"}>${tierOf(u)}</i></span><span class="rcap"><em>${htmlEsc(u.name)}</em><i>${Math.round(u.cost)}</i></span><span class="rm" title="Retirer un exemplaire">−</span></button>`).join(""); }).join("")
+      return `<div class="rh">${ROLES[r]} <small>${us.length}</small></div>` + us.map(u => `<button type="button" class="rt${u.ror ? " ror" : ""}" data-ru="${u.id}" data-tip="${htmlEsc(tip(u))}" aria-label="${htmlEsc(tip(u))}" aria-pressed="false"><span class="rpic">${portrait(u, "tile")}<b class="rn"></b><i class="rtier" data-t="${tierOf(u)}"${tierOf(u) ? "" : " hidden"}>${tierOf(u)}</i><span class="rinf" data-id="${htmlEsc(u.id)}" title="Voir la fiche de l'unité" role="button" tabindex="0">i</span></span><span class="rcap"><em>${htmlEsc(u.name)}</em><i>${Math.round(u.cost)}</i></span><span class="rm" title="Retirer un exemplaire">−</span></button>`).join(""); }).join("")
       || `<p class="rnone">Aucune unité ne correspond.</p>`;
     mark(); };
   /* Pastille de tier (S à F) en haut à droite de chaque icône : position de l'unité dans la tier list du site avec les réglages ACTUELS (coût, métrique, mode…) ; mise à jour à chaque changement de réglage (événement « tierchange », app.js) */
@@ -146,7 +151,7 @@ document.querySelectorAll(".army").forEach(el => {
   /* Nom complet au survol (ou au focus) dans une ligne fixe au-dessus de la grille : plus d'infobulle du navigateur par-dessus l'icône */
   const info = $$(".rinfo", rost), showTip = e => { const t = e.target.closest && e.target.closest(".rt"); if (t && t.dataset.tip) info.textContent = t.dataset.tip; };
   rgrid.addEventListener("mouseover", showTip); rgrid.addEventListener("focusin", showTip);
-  rgrid.onclick = e => { const t = e.target.closest(".rt"); if (!t) return; const u = UNIT[t.dataset.ru]; (e.target.closest(".rm") || e.shiftKey) ? delOne(u) : addOne(u); };
+  rgrid.onclick = e => { if (e.target.closest(".rinf")) return; const t = e.target.closest(".rt"); if (!t) return; const u = UNIT[t.dataset.ru]; (e.target.closest(".rm") || e.shiftKey) ? delOne(u) : addOne(u); };
   rgrid.oncontextmenu = e => { const t = e.target.closest(".rt"); if (!t) return; e.preventDefault(); delOne(UNIT[t.dataset.ru]); };
   rgrid.onkeydown = e => { const t = e.target.closest && e.target.closest(".rt"); if (t && (e.key === "Delete" || e.key === "Backspace" || e.key === "-")) { e.preventDefault(); delOne(UNIT[t.dataset.ru]); } };
   rchips.onclick = e => { const b = e.target.closest("button[data-r]"); if (!b) return; const r = b.dataset.r; if (!r) rroles.clear(); else rroles.has(r) ? rroles.delete(r) : rroles.add(r); fill(); };
@@ -156,9 +161,10 @@ document.querySelectorAll(".army").forEach(el => {
   // Protection de l'arrière (tireurs, artillerie) : réglage manuel ou automatique selon la composition
   $$("details", el).insertAdjacentHTML("beforebegin", `<div class="prot"><label class="sl ck"><input type="checkbox" id="pr${side}" checked><span title="Chaque unité adverse au contact n'attaque qu'UNE de vos unités : d'abord votre ligne de front, puis vos tireurs, puis votre artillerie, seulement quand la couche précédente est détruite ou que sa surface de contact (largeur du front, rangs) est saturée. Décochée : les coups sont répartis au prorata des hommes de chaque unité.">Priorité de cible : mêlée, puis tireurs, puis artillerie</span></label>
     <div class="ph"><small id="pr${side}h"></small></div></div>`);
-  $$(".prot", el).insertAdjacentHTML("beforebegin", `<div class="lordbox"><div class="lbl">Seigneur (effets par défaut)</div><div class="lpick" role="group" aria-label="Seigneur"></div><ul class="lfxl"></ul></div>`);
+  $$(".prot", el).insertAdjacentHTML("beforebegin", `<div class="lordbox"><div class="lbl-row"><div class="lbl">Seigneur (effets par défaut)</div><label class="lv50-chk" title="Appliquer automatiquement les compétences optimales de ce seigneur au niveau 50"><input type="checkbox" class="lv50"> Niv. 50</label></div><div class="lpick" role="group" aria-label="Seigneur"></div><ul class="lfxl"></ul></div>`);
   $$(".lpick", el).addEventListener("mouseover", e => { const t = e.target.closest(".rt"), box = $$(".lpick", el).nextElementSibling; if (t && box && box.classList.contains("rinfo")) box.textContent = t.dataset.tip; });
   $$(".lpick", el).onclick = e => { const b = e.target.closest("button[data-lv]"); if (!b) return; LORD[side].sel = b.dataset.lv; renderLordOptions(side); saveArmy(); scheduleAuto(); };
+  $$(".lv50", el).onchange = e => { LORD[side].lv50 = e.target.checked; renderLordList(side); saveArmy(); scheduleAuto(); };
   /* Conditions de bataille : n'activent QUE les bonus de stats conditionnels du seigneur et des compétences (« +X en attaque pendant une embuscade »…) ; le simulateur ne modélise pas la situation elle-même (embuscade, siège, terrain, nuit) */
   $$(".lordbox", el).insertAdjacentHTML("afterend", `<details class="ctxbox"><summary>Conditions de bataille (bonus conditionnels du seigneur)</summary><p class="ctxnote">Ces cases n'activent que les <b>bonus de stats conditionnels du seigneur</b> et de ses compétences ; le simulateur ne modélise pas la situation elle-même (embuscade, siège, terrain, nuit : aucun effet sur le déroulement).</p><div class="ctxg">${CTX_BOX.map(([k, l]) => `<label class="chk"><input type="checkbox" data-c="${k}"> ${l}</label>`).join("")}
     <label class="lab"><select data-c="terrain">${Object.entries(CTX_TERRAIN).map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select></label></div></details>`);
@@ -167,14 +173,66 @@ document.querySelectorAll(".army").forEach(el => {
   $$(`#pr${side}`, el).onchange = e => { BON[side].prot = e.target.checked ? 100 : 0; scheduleAuto(); };
   $$(".bon", el).innerHTML = Object.entries(BONLAB).map(([k,l]) => `<label class="sl"><span>${l}</span><b id="b${side}${k}">0</b><input type="range" min="0" max="50" value="0" data-k="${k}"></label>`).join("");
   $$(".bon", el).oninput = e => { const k = e.target.dataset.k; BON[side][k] = +e.target.value; $("#b"+side+k).textContent = e.target.value; draw(side); };
-  $$(".match", el).onclick = () => { const o = side === "A" ? "B" : "A", target = ARMY[o].reduce((a,e) => a + upk(o,e)*e.count, 0), cur = ARMY[side].reduce((a,e) => a + upk(side,e)*e.count, 0);
+  const mb = $$(".match", el), other = side === "A" ? "B" : "A";
+  const actBar = document.createElement("div"); actBar.className = "army-act";
+  mb.before(actBar); actBar.appendChild(mb);
+  actBar.insertAdjacentHTML("beforeend", `<button type="button" class="acopy" title="Copier cette armée vers l'armée ${other} (match miroir)">Copier → ${other}</button><button type="button" class="aclr" title="Retirer toutes les unités de cette armée">Vider</button>`);
+  mb.onclick = () => { const target = ARMY[other].reduce((a,e) => a + upk(other,e)*e.count, 0), cur = ARMY[side].reduce((a,e) => a + upk(side,e)*e.count, 0);
     if (!cur || !target) return; const f = target/cur; ARMY[side].forEach(e => e.count = Math.max(1, Math.round(e.count*f))); capArmy(side); draw(side); };
+  $$(".aclr", actBar).onclick = () => { if (!ARMY[side].length) return; ARMY[side] = []; draw(side); };
+  $$(".acopy", actBar).onclick = () => {
+    const oEl = document.querySelector(`.army[data-side=${other}]`), oFs = oEl.querySelector(".fac");
+    setFac(oFs, fs.value); oFs.dispatchEvent(new Event("change"));
+    ARMY[other] = ARMY[side].map(e => ({u: e.u, count: e.count}));
+    LORD[other] = {sel: LORD[side].sel, lv50: LORD[side].lv50};
+    CTX[other] = {...CTX[side]};
+    BON[other] = {...BON[side]};
+    oEl.querySelectorAll(".bon input").forEach(i => { i.value = BON[other][i.dataset.k] || 0; $("#b" + other + i.dataset.k).textContent = i.value; });
+    oEl.querySelector(`#pr${other}`).checked = BON[other].prot > 0;
+    oEl.querySelectorAll(".ctxbox [data-c]").forEach(i => { const v = CTX[other][i.dataset.c]; if (i.type === "checkbox") i.checked = !!v; else i.value = v || ""; });
+    renderLordOptions(other); draw(other);
+  };
   draw(side);
 });
+/* Bouton d'inversion A ↔ B dans la barre de paramètres */
+{ const simBtn = $("#sim"); if (simBtn && !$("#bswap")) {
+  simBtn.insertAdjacentHTML("beforebegin", `<button type="button" id="bswap" class="bswap" title="Inverser l'armée A et l'armée B (factions, unités, seigneurs, bonus, stratégies)">⇄ A ↔ B</button>`);
+  $("#bswap").onclick = () => {
+    const fA = scopeOf("A"), fB = scopeOf("B"), uA = ARMY.A, uB = ARMY.B, lA = {...LORD.A}, lB = {...LORD.B}, cA = {...CTX.A}, cB = {...CTX.B}, bA = {...BON.A}, bB = {...BON.B};
+    const hA = $("#holdA").value, hB = $("#holdB").value;
+    const apply = (sd, f, u, l, c, b) => {
+      const el = document.querySelector(`.army[data-side=${sd}]`), fs = el.querySelector(".fac");
+      setFac(fs, f); fs.dispatchEvent(new Event("change"));
+      ARMY[sd] = u; LORD[sd] = l; CTX[sd] = c; BON[sd] = b;
+      el.querySelectorAll(".bon input").forEach(i => { i.value = b[i.dataset.k] || 0; $("#b" + sd + i.dataset.k).textContent = i.value; });
+      el.querySelector(`#pr${sd}`).checked = b.prot > 0;
+      el.querySelectorAll(".ctxbox [data-c]").forEach(i => { const v = c[i.dataset.c]; if (i.type === "checkbox") i.checked = !!v; else i.value = v || ""; });
+      renderLordOptions(sd);
+    };
+    $("#holdA").value = hB; $("#holdB").value = hA;
+    apply("A", fB, uB, lB, cB, bB); apply("B", fA, uA, lA, cA, bA);
+    draw("A"); draw("B");
+  };
+} }
+/* Helper partagé pour charger une armée (depuis Compositions, Classement Elo, sauvegarde…) */
+window.loadBattleArmy = (side, facKey, pairs, lordSel, lv50) => {
+  const el = document.querySelector(`.army[data-side=${side}]`), s = el && el.querySelector(".fac");
+  if (!el || !s) return;
+  if (facKey && okFacKey(facKey)) { setFac(s, facKey); s.dispatchEvent(new Event("change")); }
+  ARMY[side] = (pairs || []).filter(([id, n]) => UNIT[id] && n > 0).map(([id, n]) => ({u: UNIT[id], count: Math.max(1, Math.round(n))}));
+  capArmy(side);
+  if (lordSel !== undefined && lordSel !== null) LORD[side].sel = lordSel;
+  else {
+    const lu = ARMY[side].find(e => e.u.role === "lord"), st = lu && Object.keys(FX.lords).find(k => FX.lords[k].unit === lu.u.id);
+    LORD[side].sel = st || "auto";
+  }
+  if (lv50 !== undefined) LORD[side].lv50 = !!lv50;
+  draw(side); renderLordOptions(side);
+};
 function draw(side) {
   const el = $$(`.army[data-side=${side}]`), a = ARMY[side];
   $$(".list", el).innerHTML = a.map((e,i) => `<div class="it"><span class="nm">${portrait(e.u,"s")}<span>${roricon(e.u)}${e.u.name} ${gtier(e.u)}<br><small>${ROLES[e.u.role]||e.u.role}</small></span></span>
-    <input type="number" min="1" max="${MAX_ARMY - (countOf(side) - e.count)}" value="${e.count}" data-i="${i}"><span class="up" title="Coût de recrutement par unité">${Math.round(upk(side,e))} or<br><small>= ${fmt(upk(side,e)*e.count)}</small></span><button class="x" data-i="${i}">✕</button></div>`).join("") || "<small>Ajoute des unités ci-dessus.</small>";
+    <input type="number" min="1" max="${MAX_ARMY - (countOf(side) - e.count)}" value="${e.count}" data-i="${i}"><span class="up" title="Coût de recrutement par unité">${Math.round(upk(side,e))} or<br><small>= ${fmt(upk(side,e)*e.count)}</small></span><button type="button" class="rinf-l" data-id="${htmlEsc(e.u.id)}" title="Voir la fiche de l'unité">i</button><button class="x" data-i="${i}">✕</button></div>`).join("") || "<small>Ajoute des unités ci-dessus.</small>";
   const nU = a.reduce((s,e) => s+e.count, 0), up = a.reduce((s,e) => s+upk(side,e)*e.count, 0), c = a.reduce((s,e) => s+e.u.upkeep*e.count, 0);
   $$(".tot", el).innerHTML = `<b>${nU}</b> unité(s)/${MAX_ARMY}${nU>=MAX_ARMY?' <span style="color:#ff9272">limite atteinte</span>':""} · coût de recrutement <b class="up">${fmt(up)} or</b> · entretien (info) <b>${fmt(c)}</b>`;
   $$(".list", el).querySelectorAll("input").forEach(i => i.onchange = () => { const e = ARMY[side][+i.dataset.i]; e.count = clamp(Math.floor(+i.value) || 1, 1, MAX_ARMY - (countOf(side) - e.count)); draw(side); });
@@ -189,9 +247,9 @@ function draw(side) {
 (() => { // restauration des armées, factions et seigneurs
   if (SAVED_ARMY) for (const side of ["A","B"]) { const x = SAVED_ARMY[side]; if (!x) continue;
     const el = document.querySelector(`.army[data-side=${side}]`), fs = el.querySelector(".fac");
-    if (x.f && (x.f === ALL || D.factions[x.f])) { fs.value = x.f; fs.dispatchEvent(new Event("change")); }
+    if (x.f && okFacKey(x.f)) { setFac(fs, x.f); fs.dispatchEvent(new Event("change")); }
     ARMY[side] = (x.u || []).map(([id, c]) => UNIT[id] ? {u: UNIT[id], count: Math.max(1, +c || 1)} : null).filter(Boolean); capArmy(side);
-    LORD[side].sel = x.lord || "auto"; CTX[side] = x.ctx || {}; renderLordOptions(side);
+    LORD[side].sel = x.lord || "auto"; LORD[side].lv50 = !!x.lv50; CTX[side] = x.ctx || {}; renderLordOptions(side);
     el.querySelectorAll(".ctxbox [data-c]").forEach(i => { const v = CTX[side][i.dataset.c]; if (i.type === "checkbox") i.checked = !!v; else i.value = v || ""; }); draw(side); }
   armyReady = true; saveArmy();
   const tab = PREF.get("tab", "tier"), tb = document.querySelector(`#nav [data-tab=${tab}]`); if (tab !== "tier" && tb) tb.click();   // onglet actif mémorisé
@@ -210,7 +268,7 @@ function runSim(scroll) {
   const effTxt = eq.edge === "high" ? "&lt; 1/40" : eq.edge === "low" ? "&gt; 40" : (eff >= 1 ? `A ×${eff.toFixed(2)}` : `B ×${(1/eff).toFixed(2)}`);
   const pct = (v, t) => t ? Math.round(v/t*100) : 0;
   const bc = battleChart(r);
-  const rows = ["A","B"].flatMap(s => r.S[s].map(x => `<tr><td>${s}</td><td>${x.u.name}</td><td>${fmt(x.cnt*x.u.men*(x.pool/x.pool0))} / ${fmt(x.cnt*x.u.men)}</td><td>${pct(x.pool,x.pool0)} %</td><td>${x.routed ? "en déroute" : x.out ? "détruite" : "debout"}</td><td>${fmt(x.up)}</td></tr>`)).join("");
+  const rows = ["A","B"].flatMap(s => r.S[s].map(x => `<tr class="brow-u" data-id="${htmlEsc(x.u.id)}" tabindex="0"><td>${s}</td><td>${x.u.name}</td><td>${fmt(x.cnt*x.u.men*(x.pool/x.pool0))} / ${fmt(x.cnt*x.u.men)}</td><td>${pct(x.pool,x.pool0)} %</td><td>${x.routed ? "en déroute" : x.out ? "détruite" : "debout"}</td><td>${fmt(x.up)}</td></tr>`)).join("");
   $("#result").innerHTML = `<div class="res"><div class="verdict ${win||""}">${win ? `Victoire de l'armée ${win}` : "Match nul"} <small style="font-weight:400;color:var(--m)">— après ${r.time} s (contact à ${Math.round(r.T0)} s)</small></div>
    <small style="color:var(--m)">${r.impasse ? "Impasse : aucune des deux armées n'a intérêt à attaquer (les deux tiennent leur position) ; résultat affiché = bataille forcée au contact, sans charge. " : ""}Choix retenus : armée A ${CHOICE_TXT[r.choice.A]}${r.auto.A ? " (auto)" : ""}, armée B ${CHOICE_TXT[r.choice.B]}${r.auto.B ? " (auto)" : ""}.${modesTxt(r)}</small>
    <div class="kpis"><div class="kpi"><small>Coût survivant A</small><b>${fmt(r.sA)} / ${fmt(r.tot.A)} or</b></div><div class="kpi"><small>Coût survivant B</small><b>${fmt(r.sB)} / ${fmt(r.tot.B)} or</b></div>

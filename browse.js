@@ -85,7 +85,7 @@
     const val = u => applies(sk, u) ? sk.v(u) : (sortD > 0 ? Infinity : -Infinity);
     rows.sort((a,b) => (val(a) - val(b)) * sortD || a.name.localeCompare(b.name));
     const rowHtml = u => { const P = pools[keyOf(u)];
-      return `<tr><td><div class="nm">${portrait(u,"s")}<span>${roricon(u)}${u.name} ${gtier(u)}${rortag(u)}<small>${ROLES[u.role]||u.role} · vs ${P.n} unités</small></span></div></td>` + cols.map(s => {
+      return `<tr class="brow-u" data-id="${htmlEsc(u.id)}" tabindex="0"><td><div class="nm">${portrait(u,"s")}<span>${roricon(u)}${u.name} ${gtier(u)}${rortag(u)}<small>${ROLES[u.role]||u.role} · vs ${P.n} unités</small></span></div></td>` + cols.map(s => {
         if (!applies(s,u)) return `<td class="na">—</td>`;
         const p = pct(s, u, P.st[s.k]); const rank = P.st[s.k].length - upper(P.st[s.k], s.d * s.v(u)) + 1;
         return `<td>${f(s.v(u))}<br>${badge(p, `${s.l} : ${rank}ᵉ sur ${P.st[s.k].length}${s.d<0?" (moins = mieux)":""}`)}</td>`; }).join("") + "</tr>"; };

@@ -184,3 +184,19 @@ button,nav button,.cp-go{transition:filter .12s,color .12s,background-color .12s
 :is(.mtab,.cp-units) .rt .rcap em,:is(.mtab,.cp-units) .rt .rcap i{paint-order:stroke fill;-webkit-text-stroke:3px #000;text-shadow:0 0 3px #000,0 1px 2px #000}
 :is(.mtab,.cp-units) .rt .rcap em{color:#fff;font-weight:700}:is(.mtab,.cp-units) .rt .rcap i{color:#f1d98a}
 :is(.mtab,.cp-units) .rt .rn{top:3px;bottom:auto;right:3px}
+
+/* ───────── Lot 1 : confort UX, boutons Combat, fiche d'unité partout, points faibles cliquables ───────── */
+.brow-u{cursor:pointer}.brow-u:focus-visible td{background:#c9a45a1c}.mp[data-id]{cursor:pointer;border-radius:3px;padding:2px 4px}.mp[data-id]:hover{background:#c9a45a18}
+.army .rt .rinf{position:absolute;bottom:3px;left:3px;z-index:4;display:none;width:17px;height:17px;border-radius:50%;background:#000d;border:1px solid var(--gold);color:var(--gold2);font:700 11px/15px Georgia,serif;font-style:italic;text-align:center;cursor:pointer}
+.army .rt:hover .rinf,.army .rt:focus-within .rinf{display:block}.army .rt .rinf:hover{background:var(--gold);color:#120d08}
+.it{grid-template-columns:1fr 62px auto auto auto}
+.rinf-l{padding:2px 7px;min-width:24px;font:700 12px Georgia,serif;font-style:italic;border-image:none;background:#1a150f;border:1px solid var(--gold3);color:var(--gold2)}
+.rinf-l:hover{background:var(--gold3);color:#fff}
+.army-act{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.army-act .match{flex:1 1 auto}.army-act .acopy,.army-act .aclr{flex:0 0 auto;font-size:12px;padding:5px 10px}
+.bswap{font-size:12px;padding:6px 10px}
+.lordbox .lbl-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}.lordbox .lbl-row .lbl{margin-bottom:0}
+.lv50-chk{display:inline-flex;align-items:center;gap:5px;font:700 11px var(--serif);letter-spacing:.06em;text-transform:uppercase;color:var(--gold2);cursor:pointer;white-space:nowrap;padding:2px 7px;border:1px solid var(--gold3);border-radius:3px;background:#14100b}
+.lv50-chk:hover{border-color:var(--gold)}.lv50-chk input{margin:0;accent-color:var(--gold)}
+.cp-wkbtn{display:inline-flex;align-items:center;gap:4px;margin:2px 4px 2px 0;padding:2px 8px;border:1px solid #8f1f1f99;border-image:none;border-radius:3px;background:#1a100d;color:var(--t);font:500 12px var(--sans);cursor:pointer;text-shadow:none;vertical-align:middle}
+.cp-wkbtn:hover{border-color:var(--gold);background:#2a1712;color:#fff}.cp-wkbtn i{color:#ff9d80;font-style:normal;font-weight:700}.cp-wkbtn small{color:var(--m)}
+

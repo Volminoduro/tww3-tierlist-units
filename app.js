@@ -218,8 +218,10 @@ function render(){
  const incl=$("#heroes").checked, LH=x=>x.u.role==="lord"||x.u.role==="hero", shown=x=>role.size?role.has(x.u.role):(incl||!LH(x));
  const wantLH=incl||role.has("lord")||role.has("hero"), q=$("#q").value.toLowerCase();
  const inFac=x=>inScope(x.u,fsel.value);       // tiers calculés sur toutes les unités ; la faction ne filtre que l'affichage
- let us=compute(wantLH);                       // classement : seigneurs/héros seulement s'ils sont affichés
- const pool=(wantLH?us:compute(true)).filter(inFac);
+ const allUnits=compute(true);
+ window._allUs=new Map(allUnits.map(x=>[x.u.id,x]));
+ let us=wantLH?allUnits:compute(false);        // classement : seigneurs/héros seulement s'ils sont affichés
+ const pool=allUnits.filter(inFac);
  us=us.filter(inFac);           // effectifs des pastilles : tous les seigneurs/héros comptés, même masqués
  const byName=pool.filter(x=>x.u.name.toLowerCase().includes(q));
  const cnt=r=>byName.filter(x=>(r?x.u.role===r:(incl||!LH(x)))&&[...TYPO].every(k=>canDo(x.u,k))).length; // périmètre, recherche et usages actifs
@@ -283,20 +285,31 @@ function render(){
  }
  window._us=us; syncDetail(us); saveUI(); document.dispatchEvent(new Event("tierchange"));   // l'onglet Combat met à jour les pastilles de tier de ses icônes
 }
-/* La fiche d'unité suit la liste : elle se met à jour si l'unité reste affichée, et se ferme si un filtre la fait disparaître. */
+const findUnitX=id=>(window._us||[]).find(y=>y.u.id===id)||(window._allUs&&window._allUs.get(id))||null;
+window.openUnitDetail=id=>{ const x=findUnitX(id); if(x) detail(x); };
+/* La fiche d'unité suit la liste : elle se met à jour si l'unité reste affichée, et se ferme si un filtre la fait disparaître dans la tier list. */
 function syncDetail(us){
  const dt=$("#detail"); if(dt.hidden||!dt.dataset.unit) return;
- const x=us.find(y=>y.u.id===dt.dataset.unit);
+ const onTier=!$("#tab-tier").hidden;
+ const x=onTier?us.find(y=>y.u.id===dt.dataset.unit):findUnitX(dt.dataset.unit);
  if(!x){dt.hidden=true;return;}
  const st=dt.scrollTop; detail(x); dt.scrollTop=st;
 }
-function setPin(id){ PIN=PIN===id?null:id; window._pinX=PIN?(window._us||[]).find(y=>y.u.id===PIN)||null:null; document.querySelectorAll(".cpin").forEach(b=>b.classList.toggle("on",b.dataset.pin===PIN)); const dt=$("#detail"); if(!dt.hidden&&dt.dataset.unit){const x=(window._us||[]).find(y=>y.u.id===dt.dataset.unit); if(x) detail(x);} }
-/* Clavier : Entrée ou Espace sur une carte (ou une unité de composition) l'ouvre comme un clic */
-document.addEventListener("keydown",e=>{ if((e.key==="Enter"||e.key===" ")&&e.target.matches&&e.target.matches(".card,.cp-u")){ e.preventDefault(); e.target.click(); } });
+function setPin(id){ PIN=PIN===id?null:id; window._pinX=PIN?findUnitX(PIN):null; document.querySelectorAll(".cpin").forEach(b=>b.classList.toggle("on",b.dataset.pin===PIN)); const dt=$("#detail"); if(!dt.hidden&&dt.dataset.unit){const x=findUnitX(dt.dataset.unit); if(x) detail(x);} }
+/* Clavier : Entrée/Espace ouvre une fiche ; Échap ferme la fiche ; « / » place le curseur dans la recherche de l'onglet actif */
+document.addEventListener("keydown",e=>{
+ if(e.key==="Escape"){ const dt=$("#detail"); if(dt&&!dt.hidden&&!document.querySelector("dialog[open]")){ dt.hidden=true; e.preventDefault(); } return; }
+ if(e.key==="/"&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!(e.target.closest&&e.target.closest("input,textarea,select,[contenteditable],dialog"))&&!document.querySelector("dialog[open]")){
+  const tab=document.querySelector("#nav button.on")?.dataset.tab;
+  const inp=tab==="tier"?$("#q"):tab==="browse"?$("#bq"):tab==="battle"?document.querySelector('.army[data-side="A"] .rq'):null;
+  if(inp){ e.preventDefault(); inp.focus(); inp.select(); } return;
+ }
+ if((e.key==="Enter"||e.key===" ")&&e.target.matches&&e.target.matches(".card,.cp-u,.brow-u,.rt[data-id],.mp[data-id],.rinf[data-id]")){ e.preventDefault(); e.target.click(); }
+});
 document.addEventListener("click",e=>{
  const pb=e.target.closest("[data-pin]"); if(pb){ e.stopPropagation(); return setPin(pb.dataset.pin); }
  const th=e.target.closest("th[data-k]"); if(th){sortDir=sortKey===th.dataset.k?-sortDir:-1;sortKey=th.dataset.k;return render();}
- const c=e.target.closest("[data-id]"); if(c){const x=window._us.find(y=>y.u.id===c.dataset.id); if(x) detail(x);}
+ const c=e.target.closest("[data-id]"); if(c){ const x=findUnitX(c.dataset.id); if(x) detail(x); }
  if(e.target.id==="close")$("#detail").hidden=true;
  if(e.target.closest("#pin")) setPin($("#detail").dataset.unit);
  if(e.target.closest("#unpin")) setPin(PIN);

@@ -29,7 +29,7 @@
   const mcol = m => `hsl(${Math.round((Math.max(-1, Math.min(1, m)) + 1) / 2 * 125)},60%,${28 + Math.abs(m) * 14}%)`;   // rouge (perd) -> vert (gagne)
   const comp = c => c.filter(([id]) => UNIT_BY_ID[id]).map(([id, n]) => ({u: UNIT_BY_ID[id], n})).sort((a, b) => b.u.cost * b.n - a.u.cost * a.n);
   const cost = c => c.reduce((a, [id, n]) => a + (UNIT_BY_ID[id] ? UNIT_BY_ID[id].cost * n : 0), 0);
-  const tile = ({u, n}) => `<div class="rt on" title="${E(u.name)} ×${n}"><span class="rpic">${portrait(u, "tile")}<b class="rn">×${n}</b></span><span class="rcap"><em>${E(u.name)}</em><i>${Math.round(u.cost)}</i></span></div>`;
+  const tile = ({u, n}) => `<div class="rt on" data-id="${E(u.id)}" tabindex="0" title="${E(u.name)} ×${n}"><span class="rpic">${portrait(u, "tile")}<b class="rn">×${n}</b></span><span class="rcap"><em>${E(u.name)}</em><i>${Math.round(u.cost)}</i></span></div>`;
   const chips = gl => Object.entries(gl.partCoutParRole).slice(0, 4).map(([r, v]) => `<span class="mchip" title="Part du coût en ${E(ROLES[r] || r)} : ${pct(v.min)} à ${pct(v.max)} %">${E(ROLES[r] || r)} ${pct(v.moy)} %</span>`).join("");
 
   /* Faction affichée : celle de l'onglet Compositions (sa classe de factions) */
@@ -70,16 +70,14 @@
         return `<article class="cp-card"><header><b class="cp-rank">${i + 1}</b><span class="cp-score">Elo ${t.elo}</span><span class="cp-meta">${n} unités · ${fmt(cost(t.c))} or · ${t.m.filter((v, k) => v > 0 && DATA.panelFinal[k].faction !== c.faction).length} victoires sur ${mm.length}</span><button type="button" class="mgo" data-i="${i}" title="Charger cette armée dans « Combat d'armées » (armée A)">⚔ Combat</button></header><div class="mtiles">${cc.map(tile).join("")}</div></article>`; }).join("")}
       <h4>Grandes lignes (sur les ${c.top.length} meilleures armées)</h4>
       <div class="mroles">${roles.map(([r, v]) => `<div class="mbar" title="Part du coût : moyenne ${pct(v.moy)} %, de ${pct(v.min)} à ${pct(v.max)} %"><span>${E(ROLES[r] || r)}</span><i style="--w:${v.moy * 100}%;--c:#c9a45a"></i><b>${pct(v.moy)} %</b></div>`).join("")}</div>
-      <div class="mpres">${gl.unites.slice(0, 12).map(u => { const un = UNIT_BY_ID[u.id]; return `<div class="mp" title="${E(u.nom)} : présente dans ${pct(u.presence)} % des armées, ${u.nbMoyen} exemplaires en moyenne (${u.nbMin} à ${u.nbMax})">${un ? portrait(un, "s") : ""}<span>${E(u.nom)}</span><b>${pct(u.presence)} %</b><em>×${u.nbMoyen}</em></div>`; }).join("")}</div>
+      <div class="mpres">${gl.unites.slice(0, 12).map(u => { const un = UNIT_BY_ID[u.id]; return `<div class="mp" data-id="${E(u.id)}" tabindex="0" title="${E(u.nom)} : présente dans ${pct(u.presence)} % des armées, ${u.nbMoyen} exemplaires en moyenne (${u.nbMin} à ${u.nbMax})">${un ? portrait(un, "s") : ""}<span>${E(u.nom)}</span><b>${pct(u.presence)} %</b><em>×${u.nbMoyen}</em></div>`; }).join("")}</div>
       <div class="mvs"><div><h4>Bat le mieux</h4>${sorted.slice(0, 8).map(bar).join("")}</div><div><h4>Battue par</h4>${sorted.slice(-8).reverse().map(bar).join("")}</div></div>`;
     el.querySelectorAll(".mgo").forEach(b => b.onclick = () => toCombat(c, c.top[+b.dataset.i]));
   }
 
   /* Charge l'armée dans l'onglet Combat (armée A, faction de la classe) et ouvre l'onglet : l'adversaire se choisit là-bas */
   function toCombat(c, t) {
-    try { const s = document.querySelector('.army[data-side="A"] .fac'); setFac(s, c.faction); s.dispatchEvent(new Event("change"));
-      ARMY.A = t.c.filter(([id]) => UNIT_BY_ID[id]).map(([id, n]) => ({u: UNIT_BY_ID[id], count: n})); const lu = ARMY.A.find(e => e.u.role === "lord"), fx = (window.TWW3_EFFECTS || {}).lords || {}, st = lu && Object.keys(fx).find(k => fx[k].unit === lu.u.id);   // le seigneur de l'armée : ses effets d'armée (comme dans la recherche)
-      LORD.A.sel = st || "auto"; draw("A"); renderLordOptions("A"); }
+    try { window.loadBattleArmy("A", c.faction, t.c, null, false); }
     catch (e) { console.error(e); }
     document.querySelector('#nav [data-tab="battle"]').click();
   }
