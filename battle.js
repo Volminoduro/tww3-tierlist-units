@@ -164,7 +164,7 @@ document.querySelectorAll(".army").forEach(el => {
   $$(".prot", el).insertAdjacentHTML("beforebegin", `<div class="lordbox"><div class="lbl-row"><div class="lbl">Seigneur (effets par défaut)</div><label class="lv50-chk" title="Appliquer automatiquement les compétences optimales de ce seigneur au niveau 50"><input type="checkbox" class="lv50"> Niv. 50</label></div><div class="lpick" role="group" aria-label="Seigneur"></div><ul class="lfxl"></ul></div>`);
   $$(".lpick", el).addEventListener("mouseover", e => { const t = e.target.closest(".rt"), box = $$(".lpick", el).nextElementSibling; if (t && box && box.classList.contains("rinfo")) box.textContent = t.dataset.tip; });
   $$(".lpick", el).onclick = e => { const b = e.target.closest("button[data-lv]"); if (!b) return; LORD[side].sel = b.dataset.lv; renderLordOptions(side); saveArmy(); scheduleAuto(); };
-  $$(".lv50", el).onchange = e => { LORD[side].lv50 = e.target.checked; renderLordList(side); saveArmy(); scheduleAuto(); };
+  $$(".lv50", el).onchange = e => { LORD[side].lv50 = e.target.checked; if (e.target.checked && window.loadSkills && !window.TWW3_SKILLS) { window.loadSkills().then(() => { renderLordList(side); scheduleAuto(); }); } renderLordList(side); saveArmy(); scheduleAuto(); };
   /* Conditions de bataille : n'activent QUE les bonus de stats conditionnels du seigneur et des compétences (« +X en attaque pendant une embuscade »…) ; le simulateur ne modélise pas la situation elle-même (embuscade, siège, terrain, nuit) */
   $$(".lordbox", el).insertAdjacentHTML("afterend", `<details class="ctxbox"><summary>Conditions de bataille (bonus conditionnels du seigneur)</summary><p class="ctxnote">Ces cases n'activent que les <b>bonus de stats conditionnels du seigneur</b> et de ses compétences ; le simulateur ne modélise pas la situation elle-même (embuscade, siège, terrain, nuit : aucun effet sur le déroulement).</p><div class="ctxg">${CTX_BOX.map(([k, l]) => `<label class="chk"><input type="checkbox" data-c="${k}"> ${l}</label>`).join("")}
     <label class="lab"><select data-c="terrain">${Object.entries(CTX_TERRAIN).map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select></label></div></details>`);
@@ -227,6 +227,7 @@ window.loadBattleArmy = (side, facKey, pairs, lordSel, lv50) => {
     LORD[side].sel = st || "auto";
   }
   if (lv50 !== undefined) LORD[side].lv50 = !!lv50;
+  if (LORD[side].lv50 && window.loadSkills && !window.TWW3_SKILLS) window.loadSkills().then(() => { renderLordList(side); scheduleAuto(); });
   draw(side); renderLordOptions(side);
 };
 function draw(side) {
@@ -252,6 +253,7 @@ function draw(side) {
     LORD[side].sel = x.lord || "auto"; LORD[side].lv50 = !!x.lv50; CTX[side] = x.ctx || {}; renderLordOptions(side);
     el.querySelectorAll(".ctxbox [data-c]").forEach(i => { const v = CTX[side][i.dataset.c]; if (i.type === "checkbox") i.checked = !!v; else i.value = v || ""; }); draw(side); }
   armyReady = true; saveArmy();
+  if ((LORD.A.lv50 || LORD.B.lv50) && window.loadSkills && !window.TWW3_SKILLS) window.loadSkills().then(() => { renderLordList("A"); renderLordList("B"); scheduleAuto(); });
   const tab = PREF.get("tab", "tier"), tb = document.querySelector(`#nav [data-tab=${tab}]`); if (tab !== "tier" && tb) tb.click();   // onglet actif mémorisé
 })();
 /* Simulation : « ▶ Simuler » défile jusqu'au résultat ; en mode « Auto » (case à côté du bouton) elle se relance toute seule à chaque modification (armées, seigneurs, réglages), SANS défiler. */

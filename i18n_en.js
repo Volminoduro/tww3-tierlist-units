@@ -12,6 +12,8 @@ Object.assign(I18N.dict, {
   "Niv. 50": "Lv. 50", "Appliquer automatiquement les compétences optimales de ce seigneur au niveau 50": "Automatically apply this lord's optimal level 50 skills",
   "Seigneur au niveau 50": "Level 50 lord", ": compétences optimales appliquées automatiquement.": ": optimal skills automatically applied.",
   "Tester ce duel dans « Combat d'armées » (ta composition en A contre cet adversaire en B)": "Test this matchup in \"Army Battle\" (your composition as A vs this opponent as B)",
+  "Chargement des compétences et technologies…": "Loading skills and technologies…",
+  "Chargement des arbres de compétences…": "Loading skill trees…",
   "Conditions de bataille (effets conditionnels)": "Battle conditions (conditional effects)",
   "Cette armée attaque": "This army attacks", "Embuscade tendue": "Ambush set", "Après une retraite": "After a retreat", "Siège / encerclement": "Siege / encirclement",
   "Bataille de colonie": "Settlement battle", "Renforts en cours": "Reinforcements arriving", "Bataille de nuit": "Night battle", "Terrain : sans effet": "Terrain: no effect",

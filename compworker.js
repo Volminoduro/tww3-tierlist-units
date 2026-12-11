@@ -17,14 +17,23 @@ onmessage = e => {
   const m = e.data;
   if (m.type === "init") { U = m.units; LORD = m.lordA ?? -1; PANEL = m.panel.map(army); postMessage({type: "ready"}); }
   else if (m.type === "eval") {
-    const P = PANEL.length, out = new Float32Array(m.comps.length * P);
+    const P = PANEL.length, out = new Float32Array(m.comps.length * P), cut = m.cutoff, minN = m.minN || 6;
+    let played = 0, pruned = 0;
     m.comps.forEach((c, k) => {
-      const A = army(LORD >= 0 ? [[LORD, 1]].concat(c) : c), pA = prot(A);   // seigneur de la composition (s'il combat) : toujours présent, hors recherche
-      PANEL.forEach((B, j) => {
+      const A = army(LORD >= 0 ? [[LORD, 1]].concat(c) : c), pA = prot(A), off = k * P;   // seigneur de la composition (s'il combat) : toujours présent, hors recherche
+      let sum = 0;
+      for (let j = 0; j < P; j++) {
+        const B = PANEL[j];
         const r = self.TWW3Sim.resolve({A, B}, {A: bon(pA), B: bon(prot(B))}, {...OPTS, hold: m.auto ? {A: "auto", B: "auto"} : {A: false, B: false}});
-        out[k * P + j] = (r.tot.A ? r.sA / r.tot.A : 0) - (r.tot.B ? r.sB / r.tot.B : 0);
-      });
+        const v = (r.tot.A ? r.sA / r.tot.A : 0) - (r.tot.B ? r.sB / r.tot.B : 0);
+        out[off + j] = v; sum += v; played++;
+        if (cut != null && j + 1 >= minN && j + 1 < P && (sum / (j + 1)) < cut) {
+          const avg = sum / (j + 1);
+          for (let q = j + 1; q < P; q++) out[off + q] = avg;   // écartée tôt : moyenne partielle reconduite sur le reste du panel
+          pruned++; break;
+        }
+      }
     });
-    postMessage({type: "done", id: m.id, out}, [out.buffer]);
+    postMessage({type: "done", id: m.id, out, played, pruned}, [out.buffer]);
   }
 };

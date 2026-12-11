@@ -240,7 +240,7 @@ open(os.path.join(root, "data", "icons.js"), "w").write("window.TWW3_ICONS=" + j
     + "window.TWW3_CATS=" + json.dumps(cats, sort_keys=True) + ";\nwindow.TWW3_INFO=" + json.dumps(infos, sort_keys=True) + ";\n"
     + "window.TWW3_MOUNTS=" + json.dumps(mounts, sort_keys=True) + ";\nwindow.TWW3_RACES=" + json.dumps(sorted(races)) + ";\n")
 print(f"{len(units)} portraits d'unités sur {len(ids)} ; {len(flags)} drapeaux sur {len(data.get('flags', {}))} factions.")
-# Version WebP des portraits d'unités (≈ 5 fois plus légère, qualité 90 : indiscernable à 60 px de large) : le site charge img/units/<id>.webp et retombe sur le .png si elle manque.
+# Version WebP des portraits d'unités et des grandes illustrations (img/info/) : le site charge le .webp et retombe sur le .png s'il manque.
 try:
     from PIL import Image
     n = 0
@@ -248,6 +248,11 @@ try:
         src = os.path.join(root, "img", "units", k + ".png"); dst = os.path.join(root, "img", "units", k + ".webp")
         if os.path.exists(src) and (not os.path.exists(dst) or os.path.getmtime(dst) < os.path.getmtime(src)):
             Image.open(src).save(dst, "WEBP", quality=90, method=6, alpha_quality=100); n += 1
-    print(f"{n} portraits convertis en WebP.")
+    ni = 0
+    for k in sorted(set(infos.values())):
+        src = os.path.join(root, "img", "info", k + ".png"); dst = os.path.join(root, "img", "info", k + ".webp")
+        if os.path.exists(src) and (not os.path.exists(dst) or os.path.getmtime(dst) < os.path.getmtime(src)):
+            Image.open(src).save(dst, "WEBP", quality=86, method=4); ni += 1
+    print(f"{n} portraits et {ni} illustrations convertis en WebP.")
 except ImportError:
     print("Pillow absent : portraits WebP non produits (le site retombe sur les .png).")

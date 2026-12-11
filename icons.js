@@ -83,8 +83,8 @@ function attrs(u) {
   if (m.bvl > 0) add("bonus_vs_large", `Bonus contre les grandes cibles (+${Math.round(m.bvl)})`);
   return a.length ? `<div class="attrs">${a.join("")}</div>` : "";
 }
-/* Fiche d'unité : grande illustration du panneau d'information du jeu (ui/units/infopics) si elle existe, sinon le portrait entier */
-function fullPic(u) { const i = u && INFO[u.id]; return i ? `<span class="pt full info"><img src="img/info/${i}.png" alt="" loading="lazy" onerror="this.remove()"></span>` : portrait(u, "full"); }
+/* Fiche d'unité : grande illustration du panneau d'information du jeu (ui/units/infopics, WebP avec repli PNG) si elle existe, sinon le portrait entier */
+function fullPic(u) { const i = u && INFO[u.id]; return i ? `<span class="pt full info"><img src="img/info/${i}.webp" alt="" loading="lazy" onerror="if(this.src.endsWith('.webp'))this.src=this.src.slice(0,-5)+'.png';else this.remove()"></span>` : portrait(u, "full"); }
 
 /* Capacités, sorts et attributs (data/abilities.js, produit par tools/abilities.py) : fichier lourd (~1,7 Mo), chargé seulement à la
    première ouverture d'une fiche. Son adresse versionnée (?v=) est dans <link id="abilsrc"> de index.html (tenue à jour par cache_bust.py). */
