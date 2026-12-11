@@ -127,7 +127,7 @@ function simulate(ARMY, BON, opts) {
             cav: /^cav/.test(u.cls || ""), lg: isLarge(u), inf: isInf(u), isBk: isBack(u), fim: (u.at || []).includes("fatigue_immune") || !!m.pv || !!u.pvx, fUA: (u.at || []).includes("unyielding_assault"), fMFM: (u.at || []).includes("mounted_fire_move"),
             fCD: (u.at || []).includes("charge_defense"), fCDL: (u.at || []).includes("charge_defense_vs_large"), fOG: (u.at || []).includes("ogre_charge"), fOGU: (u.at || []).includes("ogre_charge_upgraded"), fCR: (u.at || []).includes("charge_reflection"),
             fGC: (u.at || []).includes("glorious_charge"), fFear: (u.at || []).includes("causes_fear"), fTerr: (u.at || []).includes("causes_terror"), fFree: (u.at || []).includes("immune_to_psychology") || (u.at || []).includes("unbreakable"), fUnb: (u.at || []).includes("unbreakable"),
-            sI: side === "A" ? 0 : 1, outT: -1, din: 0, min: 0, ein: 0, rin: 0, mHas: false, cf: 1, raw: 0, pdyn: true, pext: null, psig: -1, rsc: null};
+            sI: side === "A" ? 0 : 1, outT: -1, din: 0, min: 0, ein: 0, rin: 0, mHas: false, cf: 1, raw: 0, pdyn: true, pext: null, psig: -1, rsc: null, dmgOut: 0, valOut: 0};
   });
   const S = {A: mk("A"), B: mk("B")}, G = {dead: {A: 0, B: 0}};
   const ALL = S.A.concat(S.B);
@@ -284,7 +284,7 @@ function simulate(ARMY, BON, opts) {
             dpsM = eP * hit * ((dm*cm*a.mdm*a.pdm) * (1 - d.arm * fd.arm/200) + ap*fa.ap*cm*a.mdm*a.pap) / Math.max(1, m.interval) * resMul(d, m, false) * (aHold && a.fCR && d.raw >= SIM.REFLECT_MIN ? REFL : 1);
             dps += dpsM;
             const wm = LAYER ? AF[ai * nT + dj] : frontAlive ? (d.isBk ? 1 - protF : 1) * d.pool / d.hp / Wm : w;                       // part de la mêlée dirigée vers d
-            if (!impDone) { const Ee = Math.min(eng * wm * sh, contactCap(d, eng * wm * sh, u.rw || 0)), im = impactDmg(a, d, Ee); if (im > 0) d.din += im; }   // impact de la charge (une fois)
+            if (!impDone) { const Ee = Math.min(eng * wm * sh, contactCap(d, eng * wm * sh, u.rw || 0)), im = impactDmg(a, d, Ee); if (im > 0) { d.din += im; const impEff = Math.min(im, d.pool); a.dmgOut += impEff; if (d.pool0 > 0) a.valOut += impEff / d.pool0 * d.up; } }   // impact de la charge (une fois)
             d.ein += eng * wm;                                                                              // attaquants qui cherchent à engager d
             d.rin += eng * wm * (u.rw || 0);                                                                // … et leur demi-largeur cumulée (pour la taille moyenne des attaquants)
           }
@@ -317,7 +317,7 @@ function simulate(ARMY, BON, opts) {
       d.din += d.min * cf;
     }
     if (inC) impDone = true;
-    for (let k = 0; k < nc; k++) { const c = cpool[k], tt = c.d.din; if (tt > 0) c.a.kills += c.v * (c.m ? c.d.cf : 1) * Math.min(1, c.d.pool / tt) / c.d.hp; }   // victimes réelles : dégâts réellement appliqués ÷ PV d'un modèle
+    for (let k = 0; k < nc; k++) { const c = cpool[k], tt = c.d.din; if (tt > 0) { const dealt = c.v * (c.m ? c.d.cf : 1) * Math.min(1, c.d.pool / tt); c.a.kills += dealt / c.d.hp; c.a.dmgOut += dealt; if (c.d.pool0 > 0) c.a.valOut += dealt / c.d.pool0 * c.d.up; } }   // victimes réelles + dégâts et valeur détruits (MVP)
     for (const d of ALL) if (d.din !== 0) d.pool = Math.max(0, d.pool - d.din);
     for (const x of ALL) if (x.dot > 0 && !x.out) x.pool = Math.max(0, x.pool - x.dot);                  // dégâts périodiques des auras ennemies (passifs)
     for (const s of ["A","B"]) { let dd = 0; for (const x of S[s]) { dd += (x.pool0 - x.pool) / x.hp; if (inC && !x.out && !x.flee) x.tm++; } G.dead[s] = dd; }   // morts cumulées par camp ; secondes au contact

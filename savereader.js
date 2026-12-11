@@ -146,14 +146,58 @@
     }
     const keys = Object.keys(human);
     const out = {saveName: null, build: null, factions: {}, humans: keys};
-    for (const k of keys) out.factions[k] = {key: k, techs: [], chars: []};
-    say("Lecture des technologies…");
+    for (const k of keys) out.factions[k] = {key: k, techs: [], chars: [], armies: []};
+    /* Extraction des armées d'une faction (FACTION > … > MILITARY_FORCE > UNIT_CONTAINER > UNITS_ARRAY > UNIT > UNIT_RECORD_KEY).
+       Parcours défensif sur l'arbre du nœud FACTION : ignore les garnisons, regroupe les clés d'unités et repère un éventuel général. */
+    function findNodes(nd, wanted, outArr, skip) {
+      if (!nd || !nd.groups) return;
+      if (skip && skip.has(nd.name)) return;
+      if (nd.name === wanted) { outArr.push(nd); return; }
+      for (const g of nd.groups) for (const ch of g) if (ch && ch.groups) findNodes(ch, wanted, outArr, skip);
+    }
+    const firstStr = nd => {
+      if (!nd || !nd.groups) return null;
+      for (const g of nd.groups) for (const ch of g) {
+        if (ch && ch.t === "s" && ch.v) return ch.v;
+        if (ch && ch.groups) { const r = firstStr(ch); if (r) return r; }
+      }
+      return null;
+    };
+    const isUnitKey = s => typeof s === "string" && /^wh\d?_/.test(s) && !/^wh\d?_(?:main|dlc\d+|pro\d+)_skill_/.test(s);
+    function extractArmies(fNode) {
+      const forces = [], skip = new Set(["FACTION_TECHNOLOGY_MANAGER", "GARRISON_RESIDENCE", "GARRISON_MANAGER", "CAI_INTERFACE", "DIPLOMACY_MANAGER", "MISSIONS_MANAGER"]);
+      findNodes(fNode, "MILITARY_FORCE", forces, skip);
+      const armies = [];
+      for (const mf of forces) {
+        // Ignorer les garnisons si marquées explicitement (type « GARRISON » dans les chaînes de 1er niveau)
+        const topStrs = (mf.groups[0] || []).filter(x => x.t === "s").map(x => x.v || "");
+        if (topStrs.some(s => /GARRISON/i.test(s))) continue;
+        const unitNodes = [];
+        findNodes(mf, "UNIT_RECORD_KEY", unitNodes, null);
+        let ukeys = unitNodes.map(firstStr).filter(isUnitKey);
+        if (!ukeys.length) {
+          const uArr = []; findNodes(mf, "UNIT", uArr, null);
+          for (const un of uArr) {
+            const k = (un.groups[0] || []).filter(x => x.t === "s").map(x => x.v).find(isUnitKey) || firstStr(un);
+            if (isUnitKey(k)) ukeys.push(k);
+          }
+        }
+        if (!ukeys.length) continue;
+        const counts = new Map();
+        for (const k of ukeys) counts.set(k, (counts.get(k) || 0) + 1);
+        const name = topStrs.find(s => s && !/^wh\d?_|^DEFAULT|^MILITARY_|^ARMY_STANCE/i.test(s)) || "";
+        armies.push({name, total: ukeys.length, units: [...counts.entries()]});
+      }
+      return armies.sort((a, b) => b.total - a.total);
+    }
+    say("Lecture des technologies et armées…");
     for (const pos of where.factions) {
       const r = new Reader(b, pos), t = r.u8(); if (t & 0x20) { r.u16(); r.u8(); } else r.u8(); r.cau(); if (t & 0x40) { r.cau(); r.cau(); }
       const a = node(r, T, false), c = node(r, T, false);                    // 1er enfant : numéro, 2e : clé de la faction
       if (c.t !== "s" || !(c.v in out.factions)) continue;
       const f = at(b, T, pos), tm = rec(f.groups[0], "FACTION_TECHNOLOGY_MANAGER");
       if (tm) { const rt = rec(tm.groups[0], "RESEARCHED_TECHS"); if (rt) out.factions[c.v].techs = rt.groups.map(g => g[0] && g[0].v).filter(Boolean); }
+      out.factions[c.v].armies = extractArmies(f);
     }
     say("Lecture des personnages…");
     for (const pos of where.details) {
