@@ -9,7 +9,8 @@
    Le Combat n'ajoute pas une seconde fois l'effet du même seigneur (u._pm = « déjà modifiée par le profil », lu par battle.js). État mémorisé (PREF « profile »). */
 const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, alloc: [], sv: null, fromSave: false, condEff: [], techList: [], techSig: ""};   // technologies : par faction (TECHST), voir plus bas
 (() => {
-  const FX = window.TWW3_EFFECTS || {leaders: {}, lords: {}}, SK = window.TWW3_SKILLS || {lords: {}, sets: []};
+  const FX = window.TWW3_EFFECTS || {leaders: {}, lords: {}};
+  let SK = window.TWW3_SKILLS || {lords: {}, sets: []}, SK_LOADED = !!window.TWW3_SKILLS, _skP = null, _skInited = false;
   const UN = UNIT_BY_ID;   // table identifiant -> unité (util.js)
   const LAB = {ma: "Attaque", md: "Défense", arm: "Armure", ld: "Moral", charge: "Charge", ws: "Force d'arme", ms: "Force de tir", spd: "Vitesse", hp: "PV", ammo: "Munitions", range: "Portée", vig: "Perte de vigueur", pv: "Vigueur parfaite"};
   const esc = htmlEsc;
@@ -126,7 +127,7 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
   /* ---------- Technologies (TODO point 3) : arbre de la faction (un arbre propre à la faction remplace celui de sa culture), nœuds réservés à une autre faction écartés ----------
      Modes : « save » = technologies recherchées dans la sauvegarde importée (si c'est la même faction), « tier » = tout ce qu'on atteint en N étapes de recherche (techDepth : prérequis compris), « all » = tout l'arbre, « none ». « auto » = save si disponible, sinon aucune.
      Les prérequis ne sont pas vérifiés (palier ou arbre complet : meilleur cas). Seuls les effets de stats d'unités comptent ; les effets de campagne (économie, ordre public…) sont ignorés. */
-  const TECH = SK.techs || {};
+  let TECH = SK.techs || {};
   const techSets = f => { const own = Object.keys(TECH).filter(k => TECH[k].f === f); return own.length ? own : Object.keys(TECH).filter(k => !TECH[k].f && TECH[k].c === (D.facInfo[f] || {}).culture); };
   /* Un nœud propre à la faction (faction_key) placé sur le même palier et la même ligne qu'un nœud générique le REMPLACE (ex. Chevaliers de Lyonesse :
      « Diplomatie bretonnienne » à la place de « Héraldique : Errance ») : le nœud générique est écarté, pour l'affichage comme pour les effets. */
@@ -216,7 +217,8 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
      LORDST[faction] = {st: "auto" | "none" | sous-type, lv: niveau 1-50, m: "auto" (points répartis par le site) | "custom" (à la main), al: {nœud: niveau}}, PREF « lords ».
      HEROST[sous-type] = {lv, al}, PREF « heroes » : compétences d'un héros, qui ne modifient QUE ses propres stats (toutes ses variantes d'unité).
      Le seigneur d'une faction s'applique quand la tier list / « Unités par faction » affiche cette faction (comme ses technologies). */
-  const HEROES = SK.heroes || {}, LORDST = {}, HEROST = {};
+  let HEROES = SK.heroes || {};
+  const LORDST = {}, HEROST = {};
   const lState = f => (LORDST[f] ??= {st: "auto", lv: PVP_LV, m: "auto", al: {}});
   const hState = st => (HEROST[st] ??= {lv: PVP_LV, al: {}});
   const saveLords = () => { PREF.set("lords", LORDST); PREF.set("heroes", HEROST); };
@@ -280,7 +282,32 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
   /* Factions retenues par la tier list : « Toutes » = toutes, une race = ses factions, sinon la sélection (le Max ne touche QUE les unités de ces factions) */
   const maxFacs = () => { const el = document.getElementById("faction"), v = el ? el.value : ALL; if (v === ALL) return new Set(Object.keys(D.facInfo));
     return new Set(keysOf(v).flatMap(k => k.startsWith(RACE) ? factionsOfRace(k.slice(RACE.length)) : [k]).filter(k => D.facInfo[k])); };
-  const lordByBase = {}; for (const [st, l] of Object.entries(FX.lords)) if (SK.lords[st]) lordByBase[baseId(l.unit)] ??= st;
+  const lordByBase = {};
+  const clampLv = v => Math.min(50, Math.max(1, Math.round(+v) || PVP_LV));
+  function initSkills() {
+    if (_skInited || !window.TWW3_SKILLS) return;
+    _skInited = true; SK_LOADED = true; SK = window.TWW3_SKILLS;
+    TECH = SK.techs || {}; HEROES = SK.heroes || {};
+    EXCL.clear(); for (const g of (SK.techExcl || [])) for (const k of g) EXCL.set(k, g.filter(x => x !== k));
+    for (const k of Object.keys(SETS)) delete SETS[k];
+    for (const k of Object.keys(_LSE)) delete _LSE[k];
+    for (const k of Object.keys(memo)) delete memo[k];
+    for (const [st, h] of Object.entries(HEROES)) for (const id of h.units) heroOfUnit[id] ??= st;
+    for (const [st, l] of Object.entries(FX.lords)) if (SK.lords[st]) lordByBase[baseId(l.unit)] ??= st;
+    const h = PREF.get("heroes", null);
+    if (h && typeof h === "object") for (const [st, v] of Object.entries(h)) if (HEROES[st] && v && !HEROST[st]) HEROST[st] = {lv: clampLv(v.lv), al: v.al && typeof v.al === "object" ? v.al : {}};
+  }
+  window.loadSkills = () => {
+    if (window.TWW3_SKILLS) { initSkills(); return Promise.resolve(); }
+    return _skP ??= new Promise(done => {
+      const l = document.getElementById("skillsrc"), s = document.createElement("script");
+      s.src = l ? l.getAttribute("href") : "data/skills.js";
+      s.onload = () => { initSkills(); done(); };
+      s.onerror = () => done();
+      document.head.appendChild(s);
+    });
+  };
+  if (window.TWW3_SKILLS) initSkills();
   function applyMax() {
     const fe = new Map(), se = new Map();
     const facEff = f => { let r = fe.get(f); if (r) return r;
@@ -338,7 +365,6 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
 
     { const s = PREF.get("profile", null), t = PREF.get("techs", null), l = PREF.get("lords", null), h = PREF.get("heroes", null);
     if (t && typeof t === "object") for (const [f, v] of Object.entries(t)) if (D.facInfo[f] && v && typeof v.m === "string") TECHST[f] = {m: v.m, tier: Math.max(1, +v.tier || 3), sel: Array.isArray(v.sel) ? v.sel : []};
-    const clampLv = v => Math.min(50, Math.max(1, Math.round(+v) || PVP_LV));
     if (l && typeof l === "object") for (const [f, v] of Object.entries(l)) if (D.facInfo[f] && v) LORDST[f] = {st: typeof v.st === "string" ? v.st : "auto", lv: clampLv(v.lv), m: v.m === "custom" ? "custom" : "auto", al: v.al && typeof v.al === "object" ? v.al : {}};
     if (h && typeof h === "object") for (const [st, v] of Object.entries(h)) if (HEROES[st] && v) HEROST[st] = {lv: clampLv(v.lv), al: v.al && typeof v.al === "object" ? v.al : {}};
     if (s && s.sv && s.sv.lords) PROFILE.sv = s.sv;
@@ -473,7 +499,9 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
     const list = Object.keys(by).sort((a, b) => D.cultures[a].localeCompare(D.cultures[b], "fr")).map(c => `<div class="fdd-g">${crest(mainFacOf(c), "xs", D.cultures[c])}<span>${esc(D.cultures[c])}</span></div>${by[c].sort((a, b) => D.factions[a].localeCompare(D.factions[b], "fr")).map(f => `<button type="button" class="fdd-it${f === cur ? " sel" : ""}" data-tfacv="${esc(f)}">${crest(f, "s")}<span>${esc(D.factions[f])}</span></button>`).join("")}`).join("");
     return `<div class="fdd"><button type="button" class="fdd-btn" data-fdd>${crest(cur, "s")}<span>${esc(D.factions[cur] || cur)}</span><i>▾</i></button><div class="fdd-pop" hidden>${list}</div></div>`; };
   /* Ouvre l'arbre d'une faction : celle demandée, sinon la 1re faction affichée, sinon celle de « Ma campagne », sinon la dernière ouverte */
-  const openTree = f => { techFac = (f && D.facInfo[f] && techSets(f).length) ? f : viewFacs().find(x => techSets(x).length) || (PROFILE.fac && techSets(PROFILE.fac).length ? PROFILE.fac : techFac) || Object.keys(D.facInfo).find(x => techSets(x).length);
+  const openTree = f => {
+    if (!SK_LOADED) { tdlg.innerHTML = `<div class="tt-load">Chargement de l'arbre technologique…</div>`; if (!tdlg.open) tdlg.showModal(); Promise.all([window.loadSkills(), loadTechUI()]).then(() => openTree(f)); return; }
+    techFac = (f && D.facInfo[f] && techSets(f).length) ? f : viewFacs().find(x => techSets(x).length) || (PROFILE.fac && techSets(PROFILE.fac).length ? PROFILE.fac : techFac) || Object.keys(D.facInfo).find(x => techSets(x).length);
     techTab = null; if (!tdlg.open) tdlg.showModal(); drawTree(); };
   /* Après un changement de technologies : recalcul des stats, mémorisation, bandeaux, duels de la campagne si c'est sa faction, redessin des onglets */
   const techChanged = f => { saveTechs(); apply(); drawBar(); drawTechBtn(); if (typeof CampDuels !== "undefined") CampDuels.schedule(); document.dispatchEvent(new Event("rorchange")); };
@@ -484,6 +512,7 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
   /* Seigneur de la sauvegarde -> réglage de sa faction ; puis la tier list affiche cette faction */
   function useSaveLord(st) {
     const v = PROFILE.sv; if (!v || !D.facInfo[v.fac] || !svLord(st)) return;
+    if (!SK_LOADED) { window.loadSkills().then(() => useSaveLord(st)); return; }
     LORDST[v.fac] = {st, lv: Math.min(50, Math.max(1, svLord(st).rank)), m: "custom", al: alFromSave(st)};
     tState(v.fac).m = "save"; saveTechs();
     showFaction(v.fac); changed();
@@ -501,6 +530,7 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
     const msg = t => { const m = dlg.querySelector("[data-svmsg]"); if (m) m.textContent = t; };
     if (!window.SaveReader) { msg("Lecteur de sauvegarde indisponible."); return; }
     try {
+      msg("Chargement des compétences et technologies…"); await window.loadSkills();
       msg("Lecture de " + file.name + " (" + (file.size / 1048576).toFixed(1) + " Mo)…"); await new Promise(r => setTimeout(r, 30));
       const buf = await file.arrayBuffer(); await new Promise(r => setTimeout(r, 30));
       const res = SaveReader.read(buf, t => msg(t));
@@ -508,10 +538,11 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
       if (!hk) { msg("Aucune faction jouée par un joueur dans cette sauvegarde."); return; }
       const f = res.factions[hk], lords = {};
       for (const c of f.chars) if (c.type === "general" && FX.lords[c.st] && !lords[c.st]) lords[c.st] = {rank: c.rank, xp: c.xp, unspent: c.unspent, skills: c.skills};
-      PROFILE.sv = {name: file.name.replace(/\.save$/i, "").replace(/_/g, " "), fac: hk, techs: f.techs, lords};
-      { const sf = Object.keys(D.facInfo).filter(k => k === hk || k.startsWith(hk + "__")).find(k => (FX.leaders[k] || []).includes(best)); if (sf) PROFILE.sv.fac = sf; }   // faction à plusieurs chefs (Sylvanie) : l'entrée du chef de la sauvegarde save();
       const best = Object.keys(lords).sort((a, b) => lords[b].rank - lords[a].rank)[0];
-      if (D.facInfo[hk]) { if (best) useSaveLord(best); else { tState(hk).m = "save"; saveTechs(); showFaction(hk); changed(); } }
+      PROFILE.sv = {name: file.name.replace(/\.save$/i, "").replace(/_/g, " "), fac: hk, techs: f.techs, lords};
+      { const sf = Object.keys(D.facInfo).filter(k => k === hk || k.startsWith(hk + "__")).find(k => (FX.leaders[k] || []).includes(best)); if (sf) PROFILE.sv.fac = sf; }   // faction à plusieurs chefs (Sylvanie) : l'entrée du chef de la sauvegarde
+      save();
+      if (D.facInfo[PROFILE.sv.fac]) { if (best) useSaveLord(best); else { tState(PROFILE.sv.fac).m = "save"; saveTechs(); showFaction(PROFILE.sv.fac); changed(); } }
       drawImport(); drawBar();
     } catch (e) { msg("Échec de lecture : " + (e && e.message || e)); console.error(e); }
   }
@@ -596,6 +627,7 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
     t.pa.length ? `Prérequis : ${t.pa.map(j => skNm(tree[j])).join(", ")}` : ""].filter(Boolean).join("\n");
   function openSkills(kind, f) {
     f = f && D.facInfo[f] ? f : viewFacs()[0] || PROFILE.fac; if (!f) return;
+    if (!SK_LOADED) { sdlg.innerHTML = `<div class="tt-load">Chargement des arbres de compétences…</div>`; if (!sdlg.open) sdlg.showModal(); window.loadSkills().then(() => openSkills(kind, f)); return; }
     const hs = heroesOf(f); skCtx = kind === "hero" ? {kind, fac: f, st: (skCtx && skCtx.kind === "hero" && hs.includes(skCtx.st) ? skCtx.st : hs.find(st => HEROST[st]) || hs[0] || null)} : {kind: "lord", fac: f};
     drawSkills(); if (!sdlg.open) sdlg.showModal();
   }
@@ -675,13 +707,18 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
     } else txt = `${vf.length} factions affichées, chacune avec son seigneur et ses technologies${TECHVIEW.n ? ` · ${TECHVIEW.n} unités modifiées` : ""}.`;
     const f = one || "", mx = MAXON ? " disabled" : "";
     if (MAXON) txt = `<b>Max</b> : pour les factions affichées, seigneurs et héros au niveau 50 (compétences au mieux) et toutes les technologies${TECHVIEW.n ? ` · ${TECHVIEW.n} unités modifiées` : ""}. Le seigneur choisi pour la faction (bouton « Seigneur… ») est pris au niveau 50 ; héros et technologies sont suspendus.`;
-    document.querySelectorAll(".techbox").forEach(b => { b.innerHTML = `<label class="chk maxsw" title="Seigneurs et héros au niveau 50 avec leurs compétences au mieux, et toutes les technologies de la faction qui renforce le plus chaque unité (meilleur cas), pour toutes les factions"><input type="checkbox" data-maxmode ${MAXON ? "checked" : ""}> Max : niveau 50 et toutes les technologies</label><div class="tbb"><button type="button" data-skopen="lord:${esc(f)}" ${one ? "" : "disabled"}${MAXON ? ' title="Max actif : le seigneur choisi ici est pris au niveau 50, compétences au mieux"' : ""}>Seigneur…</button><button type="button" data-skopen="hero:${esc(f)}" ${one && !MAXON ? "" : "disabled"}>Héros…</button><button type="button" data-techopen="${esc(f)}" ${MAXON || (f && D.facInfo[f] && !techSets(f).length) ? `disabled title="${MAXON ? "Option Max active : décoche-la pour régler une faction" : "Pas d'arbre technologique pour cette faction"}"` : ""}><img src="${TUI_IMG}skins/default/icon_tech.png" alt="">Technologies…</button></div><small>${txt}</small><small class="duelst">${esc(PROFILE.duelSt || "")}</small>`; });
+    document.querySelectorAll(".techbox").forEach(b => { b.innerHTML = `<label class="chk maxsw" title="Seigneurs et héros au niveau 50 avec leurs compétences au mieux, et toutes les technologies de la faction qui renforce le plus chaque unité (meilleur cas), pour toutes les factions"><input type="checkbox" data-maxmode ${MAXON ? "checked" : ""}> Max : niveau 50 et toutes les technologies</label><div class="tbb"><button type="button" data-skopen="lord:${esc(f)}" ${one ? "" : "disabled"}${MAXON ? ' title="Max actif : le seigneur choisi ici est pris au niveau 50, compétences au mieux"' : ""}>Seigneur…</button><button type="button" data-skopen="hero:${esc(f)}" ${one && !MAXON ? "" : "disabled"}>Héros…</button><button type="button" data-techopen="${esc(f)}" ${MAXON || (SK_LOADED && f && D.facInfo[f] && !techSets(f).length) ? `disabled title="${MAXON ? "Option Max active : décoche-la pour régler une faction" : "Pas d'arbre technologique pour cette faction"}"` : ""}><img src="${TUI_IMG}skins/default/icon_tech.png" alt="">Technologies…</button></div><small>${txt}</small><small class="duelst">${esc(PROFILE.duelSt || "")}</small>`; });
   }
   window.SiteBox = drawTechBtn;   // utilisé par comps.js (même encadré dans l'onglet Compositions)
   // « Unités par faction » recopie son choix dans #faction (événement change) : une seule écoute suffit pour les deux onglets
-  document.addEventListener("change", e => { if ("maxmode" in e.target.dataset) { MAXON = e.target.checked; try { PREF.set("maxmode", MAXON); } catch (x) { /* ignoré */ } apply(); drawTechBtn(); drawBar(); if (typeof CampDuels !== "undefined") CampDuels.schedule(); document.dispatchEvent(new Event("rorchange")); } });
+  const onSkillsReady = () => { apply(); drawTechBtn(); drawBar(); if (typeof CampDuels !== "undefined") CampDuels.schedule(); document.dispatchEvent(new Event("rorchange")); };
+  document.addEventListener("change", e => { if ("maxmode" in e.target.dataset) { MAXON = e.target.checked; try { PREF.set("maxmode", MAXON); } catch (x) { /* ignoré */ } if (MAXON && !SK_LOADED) { drawTechBtn(); window.loadSkills().then(onSkillsReady); return; } onSkillsReady(); } });
   document.addEventListener("change", e => { if (e.target.id === "faction") { apply(); drawTechBtn(); drawBar(); if (typeof CampDuels !== "undefined") CampDuels.schedule(); } }, true);
   apply(); drawBar();
+  const needsSkills = () => MAXON || !!PROFILE.sv
+    || Object.values(LORDST).some(s => s && (s.lv > PVP_LV || s.m === "custom"))
+    || Object.values(TECHST).some(s => s && s.m && s.m !== "auto" && s.m !== "none")
+    || Object.keys(PREF.get("heroes", null) || {}).length > 0;
   // profile.js est chargé AVANT app.js / browse.js : boutons et 1er calcul une fois tous les scripts exécutés (sélecteurs construits, faction mémorisée restaurée)
   setTimeout(() => {
     for (const id of ["faction", "bfac"]) {
@@ -690,5 +727,6 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
     }
     apply(); drawTechBtn();
     if (TECHVIEW.n) { document.dispatchEvent(new Event("rorchange")); if (typeof CampDuels !== "undefined") CampDuels.schedule(); }   // technologies de la faction affichée : redessin et duels recalculés
+    if (!SK_LOADED && needsSkills()) window.loadSkills().then(onSkillsReady);
   }, 0);
 })();

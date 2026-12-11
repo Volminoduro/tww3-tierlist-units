@@ -90,18 +90,26 @@
     sw.onclick = e => { const b = e.target.closest("button[data-l]"); if (b && b.dataset.l !== I18N.lang) I18N.set(b.dataset.l); };
     (document.querySelector("header") || document.body).appendChild(sw);
     if (I18N.lang !== "en") return;
-    document.title = I18N.tr(document.title) || document.title;
-    walk(document.body);
-    const obs = new MutationObserver(muts => {
-      obs.disconnect();
-      for (const m of muts) {
-        if (m.type === "childList") m.addedNodes.forEach(walk);
-        else if (m.type === "characterData") doText(m.target);
-        else if (m.type === "attributes") doEl(m.target);
-      }
+    const go = () => {
+      exact = null; tpls = null;
+      document.title = I18N.tr(document.title) || document.title;
+      walk(document.body);
+      const obs = new MutationObserver(muts => {
+        obs.disconnect();
+        for (const m of muts) {
+          if (m.type === "childList") m.addedNodes.forEach(walk);
+          else if (m.type === "characterData") doText(m.target);
+          else if (m.type === "attributes") doEl(m.target);
+        }
+        obs.observe(document.body, cfg);
+      });
+      const cfg = {childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTRS};
       obs.observe(document.body, cfg);
-    });
-    const cfg = {childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTRS};
-    obs.observe(document.body, cfg);
+    };
+    if (Object.keys(I18N.dict).length) go();
+    else {
+      const l = document.getElementById("i18nensrc"), s = document.createElement("script");
+      s.src = l ? l.getAttribute("href") : "i18n_en.js"; s.onload = go; document.head.appendChild(s);
+    }
   };
 })();

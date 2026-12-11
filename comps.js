@@ -27,7 +27,8 @@
       <label class="cp-l" title="Rapide : exploration (les deux camps chargent, la moitié des factions) puis reclassement ; précis : toute la recherche en stratégie automatique (celle de la note affichée), 3 à 4 fois plus long mais des compositions bien meilleures et plus stables"><span>Précision</span><select id="cpq"><option value="fast">Rapide</option><option value="precise">Précise</option></select></label>
       <label class="cp-l cp-ck" title="Un héros occupe une des 20 places et son coût est payé sur le budget (plusieurs du même type permis, tous avec la configuration du type ; un héros légendaire n'existe qu'en un exemplaire)"><input type="checkbox" id="cphero"><span>Héros</span></label>
       <button type="button" id="cpgo" class="cp-go">Chercher les meilleures compositions</button><span id="cpst" class="cp-st"></span></div>
-    <details class="cp-how"><summary>Comment ça marche ?</summary><p>Recherche guidée (algorithme évolutionnaire) parmi les unités de la faction (héros compris si la case est cochée). <b>Adversaires</b> : jusqu'à trois armées de chaque faction du classement Elo (section « Classement Elo des factions » plus bas ; le champion et deux armées du top de composition différente, cadre PvP à 12 000 or ou illimité si « Sans budget »), avec leur seigneur. Chaque composition est jouée en <b>bataille complète</b> (même simulateur que « Combat d'armées ») : <b>Précision</b> : en mode rapide la recherche fait charger les deux camps contre la moitié des factions, puis reclasse les meilleures en stratégie automatique ; en mode précis toute la recherche se fait en stratégie automatique (celle de la note affichée) contre une faction sur quatre (3 à 4 fois plus long, compositions meilleures et plus stables). Dans les deux cas, les quatre meilleures compositions sont enfin rejouées contre toutes ces armées ; la note est la marge moyenne (part du coût encore en vie, la sienne moins celle de l'adversaire) et « ≈ Elo » situe l'armée dans ce classement. <b>Avec seigneur</b> : il occupe une des 20 places, son coût entre dans le budget, il combat et ses compétences s'appliquent à ses unités. Le simulateur n'a ni flanquement, ni ciblage, ni terrain : c'est un classement indicatif, à tester en jeu.</p></details>
+    <div id="cpprog" class="cp-prog" hidden><div class="cp-pbar"><i id="cppfill"></i></div><span id="cpptxt" class="cp-ptxt"></span></div>
+    <details class="cp-how"><summary>Comment ça marche ?</summary><p>Recherche guidée (algorithme évolutionnaire) parmi les unités de la faction (héros compris si la case est cochée). <b>Adversaires</b> : jusqu'à trois armées de chaque faction du classement Elo (section « Classement Elo des factions » plus bas ; le champion et deux armées du top de composition différente, cadre PvP à 12 000 or ou illimité si « Sans budget »), avec leur seigneur. Chaque composition est jouée en <b>bataille complète</b> (même simulateur que « Combat d'armées ») : <b>Précision</b> : en mode rapide la recherche fait charger les deux camps contre la moitié des factions, puis reclasse les meilleures en stratégie automatique ; en mode précis toute la recherche se fait en stratégie automatique (celle de la note affichée) contre une faction sur quatre (3 à 4 fois plus long, compositions meilleures et plus stables). Un pré-filtrage rapide écarte tôt les compositions nettement en retrait sur un échantillon réparti sur tout le classement Elo. Dans les deux cas, les quatre meilleures compositions sont enfin rejouées contre toutes ces armées ; la note est la marge moyenne (part du coût encore en vie, la sienne moins celle de l'adversaire) et « ≈ Elo » situe l'armée dans ce classement. <b>Avec seigneur</b> : il occupe une des 20 places, son coût entre dans le budget, il combat et ses compétences s'appliquent à ses unités. Le simulateur n'a ni flanquement, ni ciblage, ni terrain : c'est un classement indicatif, à tester en jeu.</p></details>
     <div id="cpres"></div>`;
   $c("#tab-method").before(tab);
   const nb = document.createElement("button"); nb.dataset.tab = "comps"; nb.textContent = "Compositions";
@@ -35,7 +36,7 @@
   nb.onclick = () => { PREF.set("tab", "comps"); /* faction du site -> ici ; si le site n'en a pas une seule (toutes, race, sélection), la nôtre -> site */ try { fromSite(); toSite(); } catch (e) { /* sélecteur pas encore prêt */ }
     document.querySelectorAll("#nav button").forEach(x => x.classList.toggle("on", x === nb));
     document.querySelectorAll("[id^=tab-]").forEach(e => e.hidden = e.id !== "tab-comps"); $c("#detail").hidden = true; auto(); };
-  const facEl = $c("#cpfac"), budEl = $c("#cpbud"), lordEl = $c("#cplord"), heroEl = $c("#cphero"), qEl = $c("#cpq"), goEl = $c("#cpgo"), stEl = $c("#cpst"), resEl = $c("#cpres");
+  const facEl = $c("#cpfac"), budEl = $c("#cpbud"), lordEl = $c("#cplord"), heroEl = $c("#cphero"), qEl = $c("#cpq"), goEl = $c("#cpgo"), stEl = $c("#cpst"), resEl = $c("#cpres"), progEl = $c("#cpprog"), pfillEl = $c("#cppfill"), ptxtEl = $c("#cpptxt");
   const f0 = PREF.get("cp.fac", $c("#faction").value);
   initPicker(facEl, okFacKey(f0) && f0 !== ALL && !isMulti(f0) ? f0 : (() => { const g = $c("#faction").value; return okFacKey(g) && g !== ALL && !isMulti(g) ? g : (typeof PROFILE !== "undefined" && PROFILE.fac && D.facInfo[PROFILE.fac] ? PROFILE.fac : "wh_main_emp_empire"); })());   // faction du site, sinon celle de la sauvegarde importée, sinon l'Empire
   const BMAX = 21000, bset = v => { budEl.value = String(v ? Math.min(+v, BMAX) : BMAX); }, bget = () => +budEl.value >= BMAX ? 0 : +budEl.value;
@@ -117,13 +118,21 @@
 
   /* ---------- Workers ---------- */
   let ctl = null;
-  function stop() { if (ctl) { ctl.cancelled = true; ctl.workers.forEach(w => w.terminate()); ctl = null; } goEl.textContent = "Chercher les meilleures compositions"; }
+  const setProg = (pct, txt) => { if (!progEl) return; if (pct == null) { progEl.hidden = true; return; } progEl.hidden = false; pfillEl.style.width = Math.max(0, Math.min(100, pct)).toFixed(1) + "%"; if (txt !== undefined) ptxtEl.textContent = txt; };
+  const fmtEta = sec => { sec = Math.max(0, Math.round(sec)); return sec >= 60 ? `${Math.floor(sec / 60)} min ${String(sec % 60).padStart(2, "0")} s` : `${sec} s`; };
+  function stop() { if (ctl) { ctl.cancelled = true; ctl.workers.forEach(w => w.terminate()); ctl = null; } setProg(null); goEl.textContent = "Chercher les meilleures compositions"; }
   function pool(U, panel, lordA) {
     const P = panel.length, wp = new WorkerPool(workerUrl("compworker.js", {sim: "sim.js"}), hwThreads(), {type: "init", units: U, panel, lordA});
-    /* Évalue une liste de compositions : renvoie pour chacune les marges contre chaque armée du panel (répartition dynamique : un worker prend la composition suivante dès qu'il a fini) */
-    const evalAll = async (comps, auto) => { const out = new Array(comps.length);
-      await wp.run(comps.length, i => ({msg: {type: "eval", comps: [comps[i]], auto}}), (i, d) => { out[i] = Array.from(d.out.slice(0, P)); });
-      return out; };
+    /* Évalue une liste de compositions : renvoie pour chacune les marges contre chaque armée du panel (répartition dynamique, pré-filtrage optionnel cutoff/minN) */
+    const evalAll = async (comps, auto, opt) => {
+      const out = new Array(comps.length), {cutoff, minN, onItem} = opt || {};
+      let played = 0, pruned = 0, done = 0;
+      await wp.run(comps.length, i => ({msg: {type: "eval", comps: [comps[i]], auto, cutoff, minN}}), (i, d) => {
+        out[i] = Array.from(d.out.slice(0, P)); played += d.played || P; pruned += d.pruned || 0; done++;
+        if (onItem) onItem(done, comps.length, played, pruned);
+      });
+      return {out, played, pruned};
+    };
     return {W: wp.W, workers: wp.workers, evalAll};
   }
 
@@ -149,15 +158,25 @@
     return Math.round((lo + hi) / 2); }
   /* Colonnes de marges -> classes d'adversaires : ctx = {cls: [{f, name, elo, ix: colonnes}], ae: Elo de chaque colonne, at: type dominant de chaque colonne} */
   const mkCtx = (classes, items) => ({cls: classes.map((o, k) => ({f: o.f, name: o.name, elo: o.elo, ix: items.map((it, i) => it.k === k ? i : -1).filter(i => i >= 0)})).filter(c => c.ix.length), ae: items.map(it => it.elo), at: items.map(it => it.ty)});
+  /* Ordre stratifié sur l'échelle Elo : les premiers adversaires du panel couvrent déjà le haut, le milieu et le bas du classement (indispensable pour un pré-filtrage non biaisé) */
+  const stratify = arr => { const out = [], used = new Set(), n = arr.length;
+    for (let step = n; step >= 1; step = Math.floor(step / 2)) {
+      for (let i = Math.floor(step / 2); i < n; i += step) if (!used.has(i)) { used.add(i); out.push(arr[i]); }
+      if (step === 1) break;
+    }
+    for (let i = 0; i < n; i++) if (!used.has(i)) out.push(arr[i]);
+    return out; };
 
   /* ---------- Recherche ---------- */
   async function search() {
     stop();
     const fk = facEl.value, B = bget();
     if (fk === ALL || isMulti(fk)) { stEl.textContent = "Choisis une faction ou une race."; return; }
+    const lm = lordEl.value;
+    if ((lm !== "none" || heroEl.checked) && window.loadSkills && !window.TWW3_SKILLS) { stEl.textContent = "Chargement des compétences et technologies…"; await window.loadSkills(); }
     /* Tables d'unités envoyées aux workers (UW) : copies aux stats d'origine, modifiées par le seigneur de chaque camp (ArmyFX, profile.js) ; une même unité
        peut donc y figurer deux fois (dans la composition avec les bonus de son seigneur, dans une armée de référence avec ceux d'un autre). UL : mêmes copies + _wr. */
-    const lm = lordEl.value, FX0 = window.ArmyFX(null, "none"), own = window.ArmyFX(ownFac(fk), lm), UW = [], UL = [];
+    const FX0 = window.ArmyFX(null, "none"), own = window.ArmyFX(ownFac(fk), lm), UW = [], UL = [];
     const add = (c, wr) => { UW.push(c); UL.push({...c, _wr: wr}); return UW.length - 1; };
     const withLord = lm !== "none" && !!own.lord;
     MAXN = withLord ? MAXARMY - 1 : MAXARMY;
@@ -167,24 +186,27 @@
     const Bc = B ? Math.max(0, B - lordCost) : 0;                                   // budget des unités (le seigneur est payé d'abord)
     /* Adversaires : le champion (meilleure armée) de chaque classe de factions du classement Elo des factions (data/comps_pool*.json), avec les effets non conditionnels de son seigneur,
        comme dans le calcul de ce classement. Cadre de budget : 12 000 (PvP) ou illimité si « Sans budget ». */
-    stEl.textContent = "Chargement du classement Elo…"; const my0 = ctl = {cancelled: false, workers: []};
-    const opps = await loadPool(B); if (ctl !== my0) return; if (!opps) { ctl = null; stEl.textContent = "Classement Elo indisponible (data/comps_pool*.json)."; return; }
+    stEl.textContent = "Chargement du classement Elo…"; setProg(2, "Chargement du classement Elo…"); const my0 = ctl = {cancelled: false, workers: []};
+    const opps = await loadPool(B); if (ctl !== my0) return; if (!opps) { ctl = null; setProg(null); stEl.textContent = "Classement Elo indisponible (data/comps_pool*.json)."; return; }
     const LF = (window.TWW3_EFFECTS || {}).lords || {}, STOF = {}; for (const [st, l] of Object.entries(LF)) STOF[l.unit] ??= st;
     const armyOf = c => { const ids = c.filter(([id]) => UNIT_BY_ID[id]), lid = (ids.find(([id]) => UNIT_BY_ID[id].role === "lord") || [])[0], lf = lid && LF[STOF[lid]], eff = lf ? lf.effects.filter(e => e.stat && !e.cond) : [];
       return ids.map(([id, n]) => { const u = FX0.copy(UNIT_BY_ID[id], true), m = {};
         for (const x of eff) if (x.units == null || (x.units === "lord" ? id === lf.unit : x.units.includes(id))) addEffect(m, x, u);
         return [add(u, 0), n, Object.keys(m).length ? m : undefined]; }); };
-    /* Panel complet (note finale) : toutes les armées retenues de chaque classe. Panel de recherche : le champion d'une classe sur deux (la moitié des batailles pour un classement qui reste représentatif) */
+    /* Panel complet (note finale) : toutes les armées retenues de chaque classe. Panel de recherche : stratifié sur l'échelle Elo pour un pré-filtrage rapide non biaisé */
     const fast = qEl.value === "fast", stride = fast ? 2 : 4, flat = []; opps.forEach((o, k) => o.arms.forEach((a, j) => flat.push({k, j, elo: a.elo, ty: a.ty, c: a.c})));
-    const panelF = flat.map(f => armyOf(f.c)), sidx = flat.map((f, i) => i).filter(i => flat[i].j === 0 && flat[i].k % stride === 0), panelL = sidx.map(i => panelF[i]);
+    const panelF = flat.map(f => armyOf(f.c)), sidx = stratify(flat.map((f, i) => i).filter(i => flat[i].j === 0 && flat[i].k % stride === 0)), panelL = sidx.map(i => panelF[i]);
     const ctxF = mkCtx(opps, flat), ctxS = mkCtx(opps, sidx.map(i => flat[i]));
     let my = ctl = {cancelled: false, workers: []}, P0 = pool(UW, panelL, lordA); my.workers = P0.workers;
     goEl.textContent = "Arrêter"; const t0 = Date.now(), rnd = mulberry(Date.now() & 0xffff);
     const seen = new Map();   // clé -> {c, m (marges), s (note)}
-    const score = async cs => { const todo = []; const ks = new Set();
+    let totalBattles = 0, totalPruned = 0;
+    const minN = Math.max(5, Math.min(8, Math.floor(panelL.length * 0.4)));
+    const score = async (cs, cutoff, onItem) => { const todo = []; const ks = new Set();
       for (const c of cs) { const k = ckey(c); if (!seen.has(k) && !ks.has(k)) { ks.add(k); todo.push(c); } }
-      if (todo.length) { const res = await P0.evalAll(todo, !fast); if (my.cancelled) throw new Error("annulé");
-        todo.forEach((c, q) => { const m = res[q]; seen.set(ckey(c), {c: canon(c), m, s: m.reduce((a, b) => a + b, 0) / m.length}); }); }
+      if (todo.length) { const {out, played, pruned} = await P0.evalAll(todo, !fast, {cutoff: panelL.length >= 10 ? cutoff : null, minN, onItem}); if (my.cancelled) throw new Error("annulé");
+        totalBattles += played; totalPruned += pruned;
+        todo.forEach((c, q) => { const m = out[q]; seen.set(ckey(c), {c: canon(c), m, s: m.reduce((a, b) => a + b, 0) / m.length}); }); }
       return cs.map(c => seen.get(ckey(c))); };
     const randomComp = () => { const ws = Object.keys(GROUPS).map(() => rnd() + 0.05), sw = ws.reduce((a, b) => a + b, 0);
       let c = []; Object.keys(GROUPS).forEach((g, k) => { const cg = candL.filter(i => grp(UL[i]) === g); if (!cg.length) return;
@@ -200,18 +222,28 @@
       ids.forEach(i => { const n = rnd() < 0.5 ? mx.get(i) || 0 : my2.get(i) || 0; if (n) c.push([i, n]); });
       return fill(trim(canon(c), UL, Bc, rnd), candL, UL, Bc, rnd, 2); };
     const say = t => { stEl.textContent = t; };
+    const maxStall = fast ? STALL : STALL + 2;
+    const updProg = (frac, label) => {
+      const pct = Math.max(2, Math.min(99, frac * 100)), elap = (Date.now() - t0) / 1000;
+      const eta = frac > 0.04 ? ` · reste ≈ ${fmtEta(elap * (1 - frac) / frac)}` : "";
+      setProg(pct, `${Math.round(pct)} % — ${label}${eta}`);
+    };
     try {
       say(`Préparation : ${candL.length} unités candidates${withLord ? ` + ${own.name} (niveau ${own.level})` : ""}, ${panelL.length} adversaires (sur ${panelF.length} en note finale), ${P0.W} thread${P0.W > 1 ? "s" : ""}…`);
       let popc = [reference(candL, UL, Bc)]; while (popc.length < POP) popc.push(randomComp());
-      let pop = await score(popc), best = -Infinity, stall = 0;
-      for (let g = 1; g <= GENS && stall < (fast ? STALL : STALL + 2); g++) {
+      let pop = await score(popc, null, (d, tot) => updProg(0.05 + 0.05 * d / Math.max(1, tot), `Génération 1/${GENS} (${d}/${tot})`)), best = -Infinity, stall = 0;
+      for (let g = 1; g <= GENS && stall < maxStall; g++) {
         pop.sort((a, b) => b.s - a.s);
         if (pop[0].s > best + 0.002) { best = pop[0].s; stall = 0; } else stall++;
-        say(`Génération ${g} / ${GENS} · meilleure note ${fmt(pop[0].s)} · ${seen.size} compositions jouées (${(seen.size * panelL.length).toLocaleString("fr-FR")} batailles) · ${Math.round((Date.now() - t0) / 1000)} s`);
+        const estG = Math.min(GENS, g + Math.max(1, maxStall - stall));
+        const gFrac = 0.1 + 0.65 * (g / estG);
+        updProg(gFrac, `Génération ${g}/${GENS} · meilleure note ${fmt(pop[0].s)}`);
+        say(`Génération ${g} / ${GENS} · meilleure note ${fmt(pop[0].s)} · ${seen.size} compositions (${totalBattles.toLocaleString("fr-FR")} batailles${totalPruned ? `, ${totalPruned} écartées tôt` : ""}) · ${Math.round((Date.now() - t0) / 1000)} s`);
         draw(results(seen, UL, B), UW, ctxS, B, false, withLord ? {u: UW[lordA], lv: own.level} : null);
         const elite = pop.slice(0, 4), pick = () => { const a = pop[Math.floor(rnd() * pop.length)], b = pop[Math.floor(rnd() * pop.length)]; return a.s > b.s ? a : b; };
         const kids = []; while (kids.length < POP - elite.length) { const r = rnd(); kids.push(r < 0.5 ? cross(pick().c, pick().c) : r < 0.85 ? mutate(pick().c) : randomComp()); }
-        pop = elite.concat(await score(kids));
+        const cutoff = g >= 2 && pop.length >= 8 ? pop[Math.min(7, pop.length - 1)].s - 0.16 : null;
+        pop = elite.concat(await score(kids, cutoff, (d, tot) => updProg(0.1 + 0.65 * ((g + d / Math.max(1, tot)) / Math.max(estG, g + 1)), `Génération ${g + 1}/${GENS} (${d}/${tot})`)));
       }
       /* Note finale en deux temps (la recherche fait charger les deux camps : 4 à 8 fois plus rapide, mais pas la même stratégie que la note affichée) :
          1. les FINAL meilleures compositions (différentes, un de chaque style d'abord) sont rejouées avec la stratégie automatique des deux camps contre le panel de recherche, puis reclassées ;
@@ -223,21 +255,26 @@
       for (const [, , ok] of STYLES) { const b = all.find(x => ok(rangedShare(x.c, UL, B))); if (b && !top0.includes(b)) top0.push(b); }
       for (const x of all) { if (top0.length >= FINAL) break; if (!top0.includes(x)) top0.push(x); }
       say(`Reclassement : ${top0.length} compositions rejouées avec la stratégie automatique des deux camps…`);
-      const fin0 = await P0.evalAll(top0.map(x => x.c), true); if (my.cancelled) throw new Error("annulé");
+      updProg(0.76, `Reclassement (${top0.length} compositions)…`);
+      const {out: fin0, played: p0} = await P0.evalAll(top0.map(x => x.c), true, {onItem: (d, tot) => updProg(0.76 + 0.10 * d / Math.max(1, tot), `Reclassement (${d}/${tot})`)}); if (my.cancelled) throw new Error("annulé");
+      totalBattles += p0;
       top = results(new Map(top0.map((x, q) => [ckey(x.c), {c: x.c, m: fin0[q], s: fin0[q].reduce((a, b) => a + b, 0) / fin0[q].length}])), UL, B).slice(0, FINALF);
       }
       say(`Note finale : ${top.length} compositions contre les ${panelF.length} armées du panel complet…`);
+      updProg(0.86, `Note finale (${top.length} × ${panelF.length} armées)…`);
       P0.workers.forEach(w => w.terminate()); const P1 = pool(UW, panelF, lordA); my.workers = P1.workers;   // panel complet : nouveaux workers
-      const fin = await P1.evalAll(top.map(x => x.c), true); if (my.cancelled) throw new Error("annulé");
+      const {out: fin, played: p1} = await P1.evalAll(top.map(x => x.c), true, {onItem: (d, tot) => updProg(0.86 + 0.13 * d / Math.max(1, tot), `Note finale (${d}/${tot})`)}); if (my.cancelled) throw new Error("annulé");
+      totalBattles += p1;
       const seenF = new Map(top.map((x, q) => [ckey(x.c), {c: x.c, m: fin[q], s: fin[q].reduce((a, b) => a + b, 0) / fin[q].length}]));
       const res = results(seenF, UL, B), secs = Math.round((Date.now() - t0) / 1000);
       const store = {ver: VER, secs, n: seen.size, ctx: ctxF, nsearch: panelL.length, lord: withLord ? {id: own.lord.id, lv: own.level} : null, nolord: lm !== "none" && !withLord, res: res.map(x => ({c: x.c.map(([i, n]) => [UW[i].id, n]), m: x.m.map(v => Math.round(v * 1000) / 1000), s: x.s, st: x.st})),
         champ: opps.map(o => o.arms[0].c)};
       PREF.set("cp:" + key(), store);
-      say(`Terminé : ${seen.size} compositions jouées (${(seen.size * panelL.length).toLocaleString("fr-FR")} batailles) en ${secs} s, puis ${top.length} rejouées contre ${panelF.length} armées.`);
+      setProg(null);
+      say(`Terminé : ${seen.size} compositions jouées (${totalBattles.toLocaleString("fr-FR")} batailles${totalPruned ? `, ${totalPruned} écartées tôt` : ""}) en ${secs} s, puis ${top.length} rejouées contre ${panelF.length} armées.`);
       my.done = true;
-    } catch (err) { if (!(err && err.message === "annulé")) { say("Échec : " + (err && err.message || err)); console.error(err); } }
-    finally { if (ctl === my) { my.workers.forEach(w => w.terminate()); ctl = null; goEl.textContent = "Relancer la recherche"; if (my.done) show(); } }
+    } catch (err) { setProg(null); if (!(err && err.message === "annulé")) { say("Échec : " + (err && err.message || err)); console.error(err); } }
+    finally { if (ctl === my) { my.workers.forEach(w => w.terminate()); ctl = null; setProg(null); goEl.textContent = "Relancer la recherche"; if (my.done) show(); } }
   }
   /* Meilleure composition de chaque style, puis les suivantes (5 au plus, différentes d'au moins 4 exemplaires) */
   function results(seen, U, B) {

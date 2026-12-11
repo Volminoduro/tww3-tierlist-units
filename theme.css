@@ -199,4 +199,10 @@ button,nav button,.cp-go{transition:filter .12s,color .12s,background-color .12s
 .lv50-chk:hover{border-color:var(--gold)}.lv50-chk input{margin:0;accent-color:var(--gold)}
 .cp-wkbtn{display:inline-flex;align-items:center;gap:4px;margin:2px 4px 2px 0;padding:2px 8px;border:1px solid #8f1f1f99;border-image:none;border-radius:3px;background:#1a100d;color:var(--t);font:500 12px var(--sans);cursor:pointer;text-shadow:none;vertical-align:middle}
 .cp-wkbtn:hover{border-color:var(--gold);background:#2a1712;color:#fff}.cp-wkbtn i{color:#ff9d80;font-style:normal;font-weight:700}.cp-wkbtn small{color:var(--m)}
+/* Barre de progression + ETA (Compositions) */
+.cp-prog{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:6px 16px 8px;padding:7px 12px;border:1px solid var(--gold3);border-radius:3px;background:linear-gradient(#1a140e,#100c08)}
+.cp-pbar{flex:1 1 220px;height:10px;border:1px solid var(--b);border-radius:5px;background:#090705;overflow:hidden;box-shadow:inset 0 1px 3px #000}
+.cp-pbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#8a6a2c,#e8cd8a);transition:width .25s ease}
+.cp-ptxt{font-size:12px;color:var(--gold2);white-space:nowrap}
+
 
