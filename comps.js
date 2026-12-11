@@ -254,8 +254,10 @@
   const avg = (m, ix) => ix.reduce((a, i) => a + m[i], 0) / ix.length;
   /* Tuile d'unité : l'icône entière (format du jeu), quantité en haut à droite, nom et coût par-dessus avec un contour noir */
   const tile = (u, k, cap) => `<div class="rt on${u.ror ? " ror" : ""}" tabindex="0" data-id="${E(u.id)}" title="${E(u.name)}"><span class="rpic">${portrait(u, "tile")}${k ? `<b class="rn">×${k}</b>` : ""}</span><span class="rcap"><em>${cap || E(u.name)}</em><i>${u.cost.toLocaleString("fr-FR")}</i></span></div>`;
+  let lastView = null;
   function draw(res, U, ctx, B, final, lord) {
     const {cls, ae, at} = ctx, N = ae.length;
+    lastView = {res, U, ctx, B, lord};
     resEl.innerHTML = res.map((x, r) => {
       const n = countOf(x.c) + (lord ? 1 : 0), cost = costOf(x.c, U) + (lord ? lord.u.cost : 0), wins = x.m.filter(v => v > 0).length;
       const rows = x.c.slice().sort((a, b) => b[1] - a[1] || (U[b[0]].cost - U[a[0]].cost)).map(([i, k]) => tile(U[i], k)).join("");
@@ -264,13 +266,31 @@
       const vs = cls.map((c, j) => { const v = cm[j]; return `<span class="cp-vs ${v > 0 ? "w" : "l"}" title="${E(c.name)} : ${c.ix.map(i => `Elo ${ae[i]} ${fmt(x.m[i])}`).join(" · ")}">${crest(c.f, "xs", c.name)}<i>${fmt(v)}</i></span>`; }).join("");
       const st = STYLES.find(s => s[0] === x.st);
       const worst = cm.map((v, j) => [v, j]).filter(([v]) => v < 0.1).sort((p, q) => p[0] - q[0]).slice(0, 3);
-      const weak = worst.length ? `<p class="cp-weak"><b>Point faible :</b> ${worst.map(([v, j]) => { const c = cls[j], w = c.ix.reduce((a, i) => x.m[i] < x.m[a] ? i : a, c.ix[0]), t = TYPE[at[w]];
-        return `${crest(c.f, "xs", c.name)} ${E(c.name)} <small>Elo ${ae[w]}</small>${t ? ` (armée à dominante ${t})` : ""} <i>${fmt(x.m[w])}</i>`; }).join(" · ")}</p>` : `<p class="cp-weak"><b>Point faible :</b> aucun, elle l'emporte en moyenne contre toutes les classes d'adversaires.</p>`;
+      const weak = worst.length ? `<p class="cp-weak"><b>Point faible :</b> ${worst.map(([v, j]) => { const c = cls[j], w = c.ix.reduce((a, i) => x.m[i] < x.m[a] ? i : a, c.ix[0]), ai = c.ix.indexOf(w), t = TYPE[at[w]];
+        return `<button type="button" class="cp-wkbtn" data-ci="${r}" data-wf="${E(c.f)}" data-wai="${ai}" title="Tester ce duel dans « Combat d'armées » (ta composition en A contre cet adversaire en B)">${crest(c.f, "xs", c.name)} ${E(c.name)} <small>Elo ${ae[w]}</small>${t ? ` (armée à dominante ${t})` : ""} <i>${fmt(x.m[w])}</i> ⚔</button>`; }).join(" ")}</p>` : `<p class="cp-weak"><b>Point faible :</b> aucun, elle l'emporte en moyenne contre toutes les classes d'adversaires.</p>`;
       return `<article class="cp-card st-${x.st}"><header><b class="cp-rank">${r + 1}</b><span class="cp-style ${x.st}">${st ? st[1] : ""}</span><span class="cp-score" title="Marge moyenne contre les ${N} armées du panel (sur 100)">Note ${fmt(x.s)}</span><span class="cp-elo" title="Position estimée dans le classement Elo des factions (moyenne du pool = 1 500)">≈ Elo ${eloOf(x.m, ae)}</span>
-        <span class="cp-meta">${wins} victoire${wins > 1 ? "s" : ""} sur ${N} armées · ${n} unité${n > 1 ? "s" : ""} · ${cost.toLocaleString("fr-FR")} or${B ? ` sur ${B.toLocaleString("fr-FR")}` : ""}</span></header>
+        <span class="cp-meta">${wins} victoire${wins > 1 ? "s" : ""} sur ${N} armées · ${n} unité${n > 1 ? "s" : ""} · ${cost.toLocaleString("fr-FR")} or${B ? ` sur ${B.toLocaleString("fr-FR")}` : ""}</span>
+        <button type="button" class="mgo cp-bat" data-ci="${r}" title="Charger cette armée dans « Combat d'armées » (armée A)">⚔ Combat</button></header>
         <div class="cp-units">${lrow}${rows}</div><div class="cp-vsl"><small>Contre (moyenne par faction) :</small>${vs}</div>${weak}</article>`;
     }).join("") || (final ? `<p class="cp-empty">Aucune composition trouvée.</p>` : "");
   }
+  async function sendToCombat(ci, foeFac, foeArmIdx) {
+    if (!lastView || !lastView.res[ci] || !window.loadBattleArmy) return;
+    const {res, U, B, lord} = lastView, x = res[ci];
+    const pairs = (lord ? [[lord.u.id, 1]] : []).concat(x.c.map(([i, n]) => [U[i].id, n]));
+    const lv50 = !!(lord && lord.lv >= 50);
+    window.loadBattleArmy("A", facEl.value, pairs, lord ? null : "none", lv50);
+    if (foeFac) {
+      const opps = await loadPool(B), cls = opps && opps.find(o => o.f === foeFac), arm = cls && (cls.arms[foeArmIdx] || cls.arms[0]);
+      if (arm) window.loadBattleArmy("B", foeFac, arm.c, null, false);
+    }
+    document.querySelector('#nav [data-tab="battle"]').click();
+    if (foeFac) { const sim = document.getElementById("sim"); if (sim) sim.click(); }
+  }
+  resEl.addEventListener("click", e => {
+    const b = e.target.closest(".cp-bat"); if (b) { sendToCombat(+b.dataset.ci, null, 0); return; }
+    const w = e.target.closest(".cp-wkbtn"); if (w) { sendToCombat(+w.dataset.ci, w.dataset.wf, +w.dataset.wai || 0); }
+  });
   const facLabel = () => { const fk = facEl.value; return fk === ALL || isMulti(fk) ? "" : isRace(fk) ? D.cultures[fk.slice(RACE.length)] : D.factions[fk]; };
   /* Résultat mémorisé pour les réglages actuels (s'il a été calculé avec les mêmes données et le même simulateur) */
   function show() {

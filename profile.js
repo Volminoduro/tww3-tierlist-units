@@ -263,6 +263,13 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
     const lu = L && UN[L.unit];
     return {st, level, name: st ? lordLabel(st) : "", lord: lu ? copy(lu, true) : null, copy, sig: (st ? st + ":" + level + ":" + lv.join("") + ":" + tech.length + ":" + tech.reduce((h, e) => (h * 31 + String(e.stat + e.v).split("").reduce((a, c) => (a * 31 + c.charCodeAt(0)) | 0, 7)) | 0, 0) : "-") + "/" + mode + (mode === "mine" ? "|" + Object.keys(HEROST).map(h => h + heroLv(h).join("")).join(",") : "")};
   };
+  /* Compétences optimales d'un seigneur à un niveau donné (utilisé par le bouton « Niv. 50 » de l'onglet Combat) */
+  const _LSE = {};
+  window.lordSkillEffects = (st, lvl, fac) => {
+    if (!st || !(lvl > 1) || !(SK.lords && SK.lords[st])) return [];
+    const k = `${st}|${lvl}|${fac || ""}`;
+    return _LSE[k] ??= allocList(st, allocateLv(st, lvl - 1, fac || null, false)).flatMap(x => x.effs.map(e => toEff(e, "compétence", x.n)));
+  };
   const spent = () => { const st = PROFILE.st, tree = SK.lords[st] || []; return st ? skSpent(tree, PROFILE.lv || []) : 0; };
 
   /* ---------- Option « Max » : seigneurs et héros au niveau 50 (compétences au mieux) et TOUTES les technologies, pour toutes les factions à la fois (réglage de la tier list, indépendant des boutons par faction) ----------
