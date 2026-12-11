@@ -519,11 +519,18 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
   }
   const showFaction = f => { const el = document.getElementById("faction"); if (!el || typeof setFac !== "function" || el.value === f) return; setFac(el, f); el.dispatchEvent(new Event("change")); };
   function drawImport() {
-    const v = PROFILE.sv, lords = v ? Object.keys(v.lords).sort((a, b) => v.lords[b].rank - v.lords[a].rank) : [];
+    const v = PROFILE.sv, lords = v ? Object.keys(v.lords).sort((a, b) => v.lords[b].rank - v.lords[a].rank) : [], armies = (v && v.armies) || [];
+    const armyTxt = a => {
+      const tot = a.units.reduce((s, [, n]) => s + n, 0), ld = a.units.find(([id]) => UN[id] && UN[id].role === "lord");
+      const lbl = a.name || (ld && UN[ld[0]] ? UN[ld[0]].name : "Armée");
+      const prev = a.units.slice(0, 4).map(([id, n]) => `${n > 1 ? n + "× " : ""}${UN[id] ? UN[id].name : id}`).join(", ") + (a.units.length > 4 ? "…" : "");
+      return `<b>${esc(lbl)}</b> (${tot} unité${tot > 1 ? "s" : ""}) <small>${esc(prev)}</small>`;
+    };
     dlg.innerHTML = `<div class="dlch"><h2>Ma sauvegarde</h2><button class="x" type="button" data-close>✕</button></div>
-      <p class="dlcp">Importe une sauvegarde (.save) : elle est lue dans ton navigateur, rien n'est envoyé. Elle remplit, pour la faction jouée, <b>son seigneur</b> (niveau et compétences réellement prises) et <b>ses technologies recherchées</b>, puis la tier list affiche cette faction. Tout reste modifiable ensuite avec les boutons « Seigneur… », « Héros… » et « Technologies… » sous le choix de faction.</p>
-      <div class="profsv"><input type="file" id="profsave" accept=".save,*/*" hidden><button type="button" data-svbtn>${v ? "Importer une autre sauvegarde…" : "Importer ma sauvegarde (.save)…"}</button><button type="button" data-svpath title="%AppData%\\The Creative Assembly\\Warhammer3\\save_games">Copier le dossier des sauvegardes</button><small data-svmsg>${v ? `${esc(v.name || "Sauvegarde")} · ${esc(D.factions[v.fac] || v.fac)} · ${lords.length} seigneur${lords.length > 1 ? "s" : ""}, ${v.techs.length} technologie${v.techs.length > 1 ? "s" : ""} recherchée${v.techs.length > 1 ? "s" : ""}` : ""}</small></div>
+      <p class="dlcp">Importe une sauvegarde (.save) : elle est lue dans ton navigateur, rien n'est envoyé. Elle remplit, pour la faction jouée, <b>son seigneur</b> (niveau et compétences réellement prises), <b>ses technologies recherchées</b> et <b>ses armées</b> (chargeables dans « Combat d'armées »), puis la tier list affiche cette faction.</p>
+      <div class="profsv"><input type="file" id="profsave" accept=".save,*/*" hidden><button type="button" data-svbtn>${v ? "Importer une autre sauvegarde…" : "Importer ma sauvegarde (.save)…"}</button><button type="button" data-svpath title="%AppData%\\The Creative Assembly\\Warhammer3\\save_games">Copier le dossier des sauvegardes</button><small data-svmsg>${v ? `${esc(v.name || "Sauvegarde")} · ${esc(D.factions[v.fac] || v.fac)} · ${lords.length} seigneur${lords.length > 1 ? "s" : ""}, ${v.techs.length} technologie${v.techs.length > 1 ? "s" : ""}${armies.length ? `, ${armies.length} armée${armies.length > 1 ? "s" : ""}` : ""}` : ""}</small></div>
       ${v && D.facInfo[v.fac] ? `<h3>Seigneurs de la sauvegarde</h3><ul class="proflist">${lords.map(st => `<li>${lordIcon(st)} ${esc(lordLabel(st))} — niv. ${v.lords[st].rank}${lState(v.fac).st === st && lState(v.fac).m === "custom" ? " · <b>utilisé</b>" : ""} <button type="button" data-svlord="${esc(st)}">Utiliser pour ${esc(D.factions[v.fac])}</button></li>`).join("") || `<li class="none">Aucun seigneur reconnu.</li>`}</ul>
+        ${armies.length ? `<h3>Armées de la sauvegarde</h3><ul class="proflist">${armies.map((a, i) => `<li>${armyTxt(a)} <span class="sva-act"><button type="button" data-svarmy="A:${i}">⚔ Armée A</button><button type="button" data-svarmy="B:${i}">⚔ Armée B</button></span></li>`).join("")}</ul>` : ""}
         <p class="dlcp"><button type="button" data-svshow>Afficher ${esc(D.factions[v.fac])} dans la tier list</button></p>` : v ? `<p class="dlcp">Faction « ${esc(v.fac)} » inconnue du site.</p>` : ""}`;
   }
   async function importSave(file) {
@@ -538,10 +545,12 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
       if (!hk) { msg("Aucune faction jouée par un joueur dans cette sauvegarde."); return; }
       const f = res.factions[hk], lords = {};
       for (const c of f.chars) if (c.type === "general" && FX.lords[c.st] && !lords[c.st]) lords[c.st] = {rank: c.rank, xp: c.xp, unspent: c.unspent, skills: c.skills};
+      const armies = (f.armies || []).map(a => ({name: a.name || "", units: a.units.filter(([id]) => UN[id])})).filter(a => a.units.length);
       const best = Object.keys(lords).sort((a, b) => lords[b].rank - lords[a].rank)[0];
-      PROFILE.sv = {name: file.name.replace(/\.save$/i, "").replace(/_/g, " "), fac: hk, techs: f.techs, lords};
+      PROFILE.sv = {name: file.name.replace(/\.save$/i, "").replace(/_/g, " "), fac: hk, techs: f.techs, lords, armies};
       { const sf = Object.keys(D.facInfo).filter(k => k === hk || k.startsWith(hk + "__")).find(k => (FX.leaders[k] || []).includes(best)); if (sf) PROFILE.sv.fac = sf; }   // faction à plusieurs chefs (Sylvanie) : l'entrée du chef de la sauvegarde
       save();
+      document.dispatchEvent(new Event("savechange"));
       if (D.facInfo[PROFILE.sv.fac]) { if (best) useSaveLord(best); else { tState(PROFILE.sv.fac).m = "save"; saveTechs(); showFaction(PROFILE.sv.fac); changed(); } }
       drawImport(); drawBar();
     } catch (e) { msg("Échec de lecture : " + (e && e.message || e)); console.error(e); }
@@ -558,6 +567,10 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
     if (e.target.closest("[data-svpath]")) { const p = "%AppData%\\The Creative Assembly\\Warhammer3\\save_games", m = dlg.querySelector("[data-svmsg]");
       (navigator.clipboard ? navigator.clipboard.writeText(p) : Promise.reject()).then(() => { m.textContent = "Chemin copié : colle-le dans la barre d'adresse de la fenêtre de sélection."; }, () => { m.textContent = "Chemin : " + p; }); }
     const sl = e.target.closest("[data-svlord]"); if (sl) { useSaveLord(sl.dataset.svlord); drawImport(); }
+    const sa = e.target.closest("[data-svarmy]"); if (sa && PROFILE.sv && PROFILE.sv.armies) {
+      const [sd, idx] = sa.dataset.svarmy.split(":"), a = PROFILE.sv.armies[+idx];
+      if (a && window.loadBattleArmy) { window.loadBattleArmy(sd, PROFILE.sv.fac, a.units, null, false); dlg.close(); const b = document.querySelector('#nav [data-tab="battle"]'); if (b) b.click(); }
+    }
     if (e.target.closest("[data-svshow]") && PROFILE.sv) { showFaction(PROFILE.sv.fac); dlg.close(); }
   });
   dlg.addEventListener("change", e => { if (e.target.id === "profsave" && e.target.files[0]) importSave(e.target.files[0]); });

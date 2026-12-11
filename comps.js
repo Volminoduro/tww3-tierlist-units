@@ -26,17 +26,19 @@
       <label class="cp-l"><span>Seigneur</span><select id="cplord"><option value="none">Sans seigneur</option><option value="site">Réglages du site (seigneur, niveau, technologies)</option><option value="max">Niveau 50 au mieux, sans technologies</option><option value="maxtech">Niveau 50 au mieux, toutes les technologies</option></select></label>
       <label class="cp-l" title="Rapide : exploration (les deux camps chargent, la moitié des factions) puis reclassement ; précis : toute la recherche en stratégie automatique (celle de la note affichée), 3 à 4 fois plus long mais des compositions bien meilleures et plus stables"><span>Précision</span><select id="cpq"><option value="fast">Rapide</option><option value="precise">Précise</option></select></label>
       <label class="cp-l cp-ck" title="Un héros occupe une des 20 places et son coût est payé sur le budget (plusieurs du même type permis, tous avec la configuration du type ; un héros légendaire n'existe qu'en un exemplaire)"><input type="checkbox" id="cphero"><span>Héros</span></label>
-      <button type="button" id="cpgo" class="cp-go">Chercher les meilleures compositions</button><span id="cpst" class="cp-st"></span></div>
+      <button type="button" id="cpgo" class="cp-go">Chercher les meilleures compositions</button><button type="button" id="cpcntgo" class="cp-cntbtn" title="Chercher une composition qui bat l'armée B actuellement configurée dans « Combat d'armées »">🎯 Contrer l'armée B</button><span id="cpst" class="cp-st"></span></div>
+    <div id="cpcnt" class="cp-cnt" hidden></div>
     <div id="cpprog" class="cp-prog" hidden><div class="cp-pbar"><i id="cppfill"></i></div><span id="cpptxt" class="cp-ptxt"></span></div>
-    <details class="cp-how"><summary>Comment ça marche ?</summary><p>Recherche guidée (algorithme évolutionnaire) parmi les unités de la faction (héros compris si la case est cochée). <b>Adversaires</b> : jusqu'à trois armées de chaque faction du classement Elo (section « Classement Elo des factions » plus bas ; le champion et deux armées du top de composition différente, cadre PvP à 12 000 or ou illimité si « Sans budget »), avec leur seigneur. Chaque composition est jouée en <b>bataille complète</b> (même simulateur que « Combat d'armées ») : <b>Précision</b> : en mode rapide la recherche fait charger les deux camps contre la moitié des factions, puis reclasse les meilleures en stratégie automatique ; en mode précis toute la recherche se fait en stratégie automatique (celle de la note affichée) contre une faction sur quatre (3 à 4 fois plus long, compositions meilleures et plus stables). Un pré-filtrage rapide écarte tôt les compositions nettement en retrait sur un échantillon réparti sur tout le classement Elo. Dans les deux cas, les quatre meilleures compositions sont enfin rejouées contre toutes ces armées ; la note est la marge moyenne (part du coût encore en vie, la sienne moins celle de l'adversaire) et « ≈ Elo » situe l'armée dans ce classement. <b>Avec seigneur</b> : il occupe une des 20 places, son coût entre dans le budget, il combat et ses compétences s'appliquent à ses unités. Le simulateur n'a ni flanquement, ni ciblage, ni terrain : c'est un classement indicatif, à tester en jeu.</p></details>
+    <details class="cp-how"><summary>Comment ça marche ?</summary><p>Recherche guidée (algorithme évolutionnaire) parmi les unités de la faction (héros compris si la case est cochée). <b>Adversaires</b> : jusqu'à trois armées de chaque faction du classement Elo (section « Classement Elo des factions » plus bas ; le champion et deux armées du top de composition différente, cadre PvP à 12 000 or ou illimité si « Sans budget »), avec leur seigneur. Chaque composition est jouée en <b>bataille complète</b> (même simulateur que « Combat d'armées ») : <b>Précision</b> : en mode rapide la recherche fait charger les deux camps contre la moitié des factions, puis reclasse les meilleures en stratégie automatique ; en mode précis toute la recherche se fait en stratégie automatique (celle de la note affichée) contre une faction sur quatre (3 à 4 fois plus long, compositions meilleures et plus stables). Un pré-filtrage rapide écarte tôt les compositions nettement en retrait sur un échantillon réparti sur tout le classement Elo. Dans les deux cas, les quatre meilleures compositions sont enfin rejouées contre toutes ces armées ; la note est la marge moyenne (part du coût encore en vie, la sienne moins celle de l'adversaire) et « ≈ Elo » situe l'armée dans ce classement. <b>Mode Contre-armée</b> : clique « 🎯 Contrer l'armée B » (ou « 🎯 Trouver un contre » depuis Combat d'armées) pour chercher la meilleure composition contre une armée précise. <b>Avec seigneur</b> : il occupe une des 20 places, son coût entre dans le budget, il combat et ses compétences s'appliquent à ses unités. Le simulateur n'a ni flanquement, ni ciblage, ni terrain : c'est un classement indicatif, à tester en jeu.</p></details>
     <div id="cpres"></div>`;
   $c("#tab-method").before(tab);
   const nb = document.createElement("button"); nb.dataset.tab = "comps"; nb.textContent = "Compositions";
   $c('#nav [data-tab="method"]').before(nb);
   nb.onclick = () => { PREF.set("tab", "comps"); /* faction du site -> ici ; si le site n'en a pas une seule (toutes, race, sélection), la nôtre -> site */ try { fromSite(); toSite(); } catch (e) { /* sélecteur pas encore prêt */ }
     document.querySelectorAll("#nav button").forEach(x => x.classList.toggle("on", x === nb));
-    document.querySelectorAll("[id^=tab-]").forEach(e => e.hidden = e.id !== "tab-comps"); $c("#detail").hidden = true; auto(); };
-  const facEl = $c("#cpfac"), budEl = $c("#cpbud"), lordEl = $c("#cplord"), heroEl = $c("#cphero"), qEl = $c("#cpq"), goEl = $c("#cpgo"), stEl = $c("#cpst"), resEl = $c("#cpres"), progEl = $c("#cpprog"), pfillEl = $c("#cppfill"), ptxtEl = $c("#cpptxt");
+    document.querySelectorAll("[id^=tab-]").forEach(e => e.hidden = e.id !== "tab-comps"); $c("#detail").hidden = true; if (!COUNTER) auto(); };
+  const facEl = $c("#cpfac"), budEl = $c("#cpbud"), lordEl = $c("#cplord"), heroEl = $c("#cphero"), qEl = $c("#cpq"), goEl = $c("#cpgo"), cntGoEl = $c("#cpcntgo"), cntEl = $c("#cpcnt"), stEl = $c("#cpst"), resEl = $c("#cpres"), progEl = $c("#cpprog"), pfillEl = $c("#cppfill"), ptxtEl = $c("#cpptxt");
+  let COUNTER = null;   // mode Contre-armée : {fac, name, cost, units: [{id, count, mods}], lord, bon} ou null (classement général Elo)
   const f0 = PREF.get("cp.fac", $c("#faction").value);
   initPicker(facEl, okFacKey(f0) && f0 !== ALL && !isMulti(f0) ? f0 : (() => { const g = $c("#faction").value; return okFacKey(g) && g !== ALL && !isMulti(g) ? g : (typeof PROFILE !== "undefined" && PROFILE.fac && D.facInfo[PROFILE.fac] ? PROFILE.fac : "wh_main_emp_empire"); })());   // faction du site, sinon celle de la sauvegarde importée, sinon l'Empire
   const BMAX = 21000, bset = v => { budEl.value = String(v ? Math.min(+v, BMAX) : BMAX); }, bget = () => +budEl.value >= BMAX ? 0 : +budEl.value;
@@ -62,7 +64,7 @@
 
   /* Relance automatique : à chaque changement de réglage, résultat mémorisé s'il existe, sinon recherche (après une courte pause, pour enchaîner plusieurs changements) */
   let autoT = 0;
-  const auto = () => { clearTimeout(autoT); show(); document.dispatchEvent(new Event("cpsync")); if (tab.hidden) return; const s = PREF.get("cp:" + key(), null); if (s && s.ver === VER) return;
+  const auto = () => { clearTimeout(autoT); if (COUNTER) { drawCounterBanner(); if (!tab.hidden) { stEl.textContent = "Recherche du contre dans un instant…"; autoT = setTimeout(() => { if (!tab.hidden && !ctl && COUNTER) searchCounter(); }, 600); } return; } show(); document.dispatchEvent(new Event("cpsync")); if (tab.hidden) return; const s = PREF.get("cp:" + key(), null); if (s && s.ver === VER) return;
     stEl.textContent = "Recherche dans un instant…"; autoT = setTimeout(() => { if (!tab.hidden && !ctl) search(); }, 600); };
 
   /* ---------- Données ---------- */
@@ -311,18 +313,116 @@
         <div class="cp-units">${lrow}${rows}</div><div class="cp-vsl"><small>Contre (moyenne par faction) :</small>${vs}</div>${weak}</article>`;
     }).join("") || (final ? `<p class="cp-empty">Aucune composition trouvée.</p>` : "");
   }
+  function drawCounterBanner() {
+    if (!COUNTER) { cntEl.hidden = true; return; }
+    cntEl.hidden = false;
+    const tot = COUNTER.units.reduce((s, e) => s + e.count, 0);
+    const list = COUNTER.units.map(e => { const u = UNIT_BY_ID[e.id]; return u ? `${e.count > 1 ? e.count + "× " : ""}${E(u.name)}` : ""; }).filter(Boolean).join(", ");
+    cntEl.innerHTML = `<div class="cp-cnth"><b>🎯 Mode Contre-armée</b> — cible : ${crest(COUNTER.fac === ALL || isMulti(COUNTER.fac) ? ALL : isRace(COUNTER.fac) ? mainFacOf(COUNTER.fac.slice(RACE.length)) : COUNTER.fac, "xs")} <b>${E(COUNTER.name)}</b> (${tot} unité${tot > 1 ? "s" : ""} · ${Math.round(COUNTER.cost).toLocaleString("fr-FR")} or)<button type="button" id="cpcntx" class="cp-cntx">✕ Revenir au classement général</button></div><small class="cp-cntl">${list}</small>`;
+    cntEl.querySelector("#cpcntx").onclick = () => { COUNTER = null; stop(); drawCounterBanner(); auto(); };
+  }
+  async function searchCounter() {
+    stop();
+    const fk = facEl.value, B = bget(), T = COUNTER;
+    if (!T || !T.units.length) return;
+    if (fk === ALL || isMulti(fk)) { stEl.textContent = "Choisis une faction ou une race."; return; }
+    const lm = lordEl.value;
+    if ((lm !== "none" || heroEl.checked) && window.loadSkills && !window.TWW3_SKILLS) { stEl.textContent = "Chargement des compétences et technologies…"; await window.loadSkills(); }
+    const FX0 = window.ArmyFX(null, "none"), own = window.ArmyFX(ownFac(fk), lm), UW = [], UL = [];
+    const add = (c, wr) => { UW.push(c); UL.push({...c, _wr: wr}); return UW.length - 1; };
+    const withLord = lm !== "none" && !!own.lord;
+    MAXN = withLord ? MAXARMY - 1 : MAXARMY;
+    const candL = D.units.filter(u => (usable(u) || (heroEl.checked && isHero(u))) && inScope(u, fk)).map(u => add(own.copy(u, true), wrOf(u, B)));
+    if (!candL.length) { stEl.textContent = "Aucune unité disponible avec tes filtres."; return; }
+    const lordA = withLord ? add(own.lord, 0) : -1, lordCost = withLord ? own.lord.cost : 0;
+    const Bc = B ? Math.max(0, B - lordCost) : 0;
+    const targetSpec = T.units.filter(e => UNIT_BY_ID[e.id]).map(e => [add(FX0.copy(UNIT_BY_ID[e.id], true), 0), e.count, e.mods]);
+    if (!targetSpec.length) { stEl.textContent = "Armée cible vide."; return; }
+    let my = ctl = {cancelled: false, workers: []}, P0 = pool(UW, [targetSpec], lordA); my.workers = P0.workers;
+    goEl.textContent = "Arrêter"; const t0 = Date.now(), rnd = mulberry(Date.now() & 0xffff);
+    const seen = new Map();
+    const score = async cs => { const todo = []; const ks = new Set();
+      for (const c of cs) { const k = ckey(c); if (!seen.has(k) && !ks.has(k)) { ks.add(k); todo.push(c); } }
+      if (todo.length) { const {out} = await P0.evalAll(todo, true); if (my.cancelled) throw new Error("annulé");
+        todo.forEach((c, q) => { const m = out[q]; seen.set(ckey(c), {c: canon(c), m, s: m[0]}); }); }
+      return cs.map(c => seen.get(ckey(c))); };
+    const randomComp = () => { const ws = Object.keys(GROUPS).map(() => rnd() + 0.05), sw = ws.reduce((a, b) => a + b, 0);
+      let c = []; Object.keys(GROUPS).forEach((g, k) => { const cg = candL.filter(i => grp(UL[i]) === g); if (!cg.length) return;
+        const sub = fill([], cg, UL, Bc ? Bc * ws[k] / sw : 0, rnd, 2); c = c.concat(B ? sub : sub.slice(0, Math.max(1, Math.round(MAXN * ws[k] / sw)))); });
+      return fill(trim(canon(c), UL, Bc, rnd), candL, UL, Bc, rnd, 2); };
+    const mutate = c => { const a = c.map(x => x.slice()), r = rnd();
+      if (r < 0.4) { for (let k = 0, n = 1 + Math.floor(rnd() * 3); k < n && a.length; k++) { const j = Math.floor(rnd() * a.length); if (--a[j][1] <= 0) a.splice(j, 1); } }
+      else if (r < 0.75 && a.length) { const j = Math.floor(rnd() * a.length), g = grp(UL[a[j][0]]), alt = candL.filter(i => grp(UL[i]) === g && i !== a[j][0]);
+        if (alt.length) { const i = alt[Math.floor(rnd() * alt.length)], n = a[j][1]; a.splice(j, 1); const e = a.find(x => x[0] === i); if (e) e[1] += n; else a.push([i, n]); } }
+      else { const j = Math.floor(rnd() * a.length); if (a.length) a.splice(j, 1); }
+      return fill(trim(canon(a), UL, Bc, rnd), candL, UL, Bc, rnd, 2); };
+    const cross = (x, y) => { const ids = new Set([...x, ...y].map(([i]) => i)), mx = new Map(x), my2 = new Map(y), c = [];
+      ids.forEach(i => { const n = rnd() < 0.5 ? mx.get(i) || 0 : my2.get(i) || 0; if (n) c.push([i, n]); });
+      return fill(trim(canon(c), UL, Bc, rnd), candL, UL, Bc, rnd, 2); };
+    const CGENS = 16, CSTALL = 5;
+    try {
+      setProg(4, `Recherche d'un contre contre ${T.name}…`);
+      let popc = [reference(candL, UL, Bc)]; while (popc.length < POP) popc.push(randomComp());
+      let pop = await score(popc), best = -Infinity, stall = 0;
+      for (let g = 1; g <= CGENS && stall < CSTALL; g++) {
+        pop.sort((a, b) => b.s - a.s);
+        if (pop[0].s > best + 0.002) { best = pop[0].s; stall = 0; } else stall++;
+        const frac = g / Math.min(CGENS, g + Math.max(1, CSTALL - stall)), elap = (Date.now() - t0) / 1000;
+        setProg(frac * 100, `${Math.round(frac * 100)} % — Contre-armée : gén. ${g}/${CGENS} · marge ${fmt(pop[0].s)} · reste ≈ ${fmtEta(elap * (1 - frac) / Math.max(0.05, frac))}`);
+        stEl.textContent = `Contre-armée : génération ${g}/${CGENS} · meilleure marge ${fmt(pop[0].s)} · ${seen.size} compositions (${Math.round(elap)} s)`;
+        drawCounterRes(results(seen, UL, B), UW, B, withLord ? {u: UW[lordA], lv: own.level} : null);
+        const elite = pop.slice(0, 4), pick = () => { const a = pop[Math.floor(rnd() * pop.length)], b = pop[Math.floor(rnd() * pop.length)]; return a.s > b.s ? a : b; };
+        const kids = []; while (kids.length < POP - elite.length) { const r = rnd(); kids.push(r < 0.5 ? cross(pick().c, pick().c) : r < 0.85 ? mutate(pick().c) : randomComp()); }
+        pop = elite.concat(await score(kids));
+      }
+      const res = results(seen, UL, B), secs = Math.round((Date.now() - t0) / 1000);
+      drawCounterRes(res, UW, B, withLord ? {u: UW[lordA], lv: own.level} : null);
+      stEl.textContent = `Contre-armée trouvée : ${seen.size} compositions testées en ${secs} s (meilleure marge ${res[0] ? fmt(res[0].s) : "—"}).`;
+    } catch (err) { if (!(err && err.message === "annulé")) { stEl.textContent = "Échec : " + (err && err.message || err); console.error(err); } }
+    finally { if (ctl === my) { my.workers.forEach(w => w.terminate()); ctl = null; setProg(null); goEl.textContent = "Relancer la recherche"; } }
+  }
+  function drawCounterRes(res, U, B, lord) {
+    lastView = {res, U, B, lord, counter: COUNTER};
+    resEl.innerHTML = res.map((x, r) => {
+      const n = countOf(x.c) + (lord ? 1 : 0), cost = costOf(x.c, U) + (lord ? lord.u.cost : 0);
+      const rows = x.c.slice().sort((a, b) => b[1] - a[1] || (U[b[0]].cost - U[a[0]].cost)).map(([i, k]) => tile(U[i], k)).join("");
+      const lrow = lord ? tile(lord.u, 0, `<b>Seigneur</b> ${E(lord.u.name)}`).replace('class="rt on', 'class="rt on lord') : "";
+      const st = STYLES.find(s => s[0] === x.st);
+      const verdict = x.s > 0 ? "Victoire" : x.s < 0 ? "Défaite" : "Égalité";
+      return `<article class="cp-card st-${x.st}"><header><b class="cp-rank">${r + 1}</b><span class="cp-style ${x.st}">${st ? st[1] : ""}</span><span class="cp-score" title="Marge contre l'armée cible (sur 100)">${verdict} ${fmt(x.s)}</span>
+        <span class="cp-meta">${n} unité${n > 1 ? "s" : ""} · ${cost.toLocaleString("fr-FR")} or${B ? ` sur ${B.toLocaleString("fr-FR")}` : ""}</span>
+        <button type="button" class="mgo cp-bat" data-ci="${r}" title="Charger ce contre en Armée A face à l'armée cible en B et simuler">⚔ Tester ce contre</button></header>
+        <div class="cp-units">${lrow}${rows}</div></article>`;
+    }).join("") || `<p class="cp-empty">Aucune composition trouvée.</p>`;
+  }
+  window.startCounterSearch = (target, myFac) => {
+    if (!target || !target.units || !target.units.length) return;
+    COUNTER = target;
+    if (myFac && okFacKey(myFac) && myFac !== ALL && !isMulti(myFac)) { syncing = true; try { setFac(facEl, myFac); PREF.set("cp.fac", myFac); } finally { syncing = false; } }
+    if (target.cost > 0) { const b = target.cost > 20500 ? 0 : Math.max(4000, Math.min(20500, Math.round(target.cost / 500) * 500)); bset(b); blab(); PREF.set("cp.bud", bget()); }
+    drawCounterBanner();
+    nb.click();
+    searchCounter();
+  };
+  cntGoEl.onclick = () => {
+    const t = window.getBattleArmy && window.getBattleArmy("B");
+    if (!t || !t.units.length) { stEl.textContent = "Ajoute d'abord une armée B dans l'onglet « Combat d'armées »."; return; }
+    COUNTER = t; drawCounterBanner(); searchCounter();
+  };
   async function sendToCombat(ci, foeFac, foeArmIdx) {
     if (!lastView || !lastView.res[ci] || !window.loadBattleArmy) return;
-    const {res, U, B, lord} = lastView, x = res[ci];
+    const {res, U, B, lord, counter} = lastView, x = res[ci];
     const pairs = (lord ? [[lord.u.id, 1]] : []).concat(x.c.map(([i, n]) => [U[i].id, n]));
     const lv50 = !!(lord && lord.lv >= 50);
     window.loadBattleArmy("A", facEl.value, pairs, lord ? null : "none", lv50);
-    if (foeFac) {
+    if (counter) {
+      window.loadBattleArmy("B", counter.fac, counter.units.map(e => [e.id, e.count]), counter.lord.sel, counter.lord.lv50);
+    } else if (foeFac) {
       const opps = await loadPool(B), cls = opps && opps.find(o => o.f === foeFac), arm = cls && (cls.arms[foeArmIdx] || cls.arms[0]);
       if (arm) window.loadBattleArmy("B", foeFac, arm.c, null, false);
     }
     document.querySelector('#nav [data-tab="battle"]').click();
-    if (foeFac) { const sim = document.getElementById("sim"); if (sim) sim.click(); }
+    if (foeFac || counter) { const sim = document.getElementById("sim"); if (sim) sim.click(); }
   }
   resEl.addEventListener("click", e => {
     const b = e.target.closest(".cp-bat"); if (b) { sendToCombat(+b.dataset.ci, null, 0); return; }
@@ -332,6 +432,7 @@
   /* Résultat mémorisé pour les réglages actuels (s'il a été calculé avec les mêmes données et le même simulateur) */
   function show() {
     if (ctl) return;
+    if (COUNTER) { drawCounterBanner(); return; }
     const s = PREF.get("cp:" + key(), null), fk = facEl.value;
     if (!s || s.ver !== VER || !s.ctx) { if (window.EloView) window.EloView.mine(null); resEl.innerHTML = `<p class="cp-empty">Lance la recherche pour ${E(fk === ALL || isMulti(fk) ? "une faction" : isRace(fk) ? D.cultures[fk.slice(RACE.length)] : D.factions[fk])} (de 10 à 60 s selon le processeur).</p>`;
       stEl.textContent = s ? "Les données ont changé depuis le dernier calcul : à relancer." : ""; goEl.textContent = "Chercher les meilleures compositions"; return; }
@@ -345,6 +446,6 @@
       return `<li>${crest(c.f, "xs", c.name)}<b>${E(c.name)}</b> <small>Elo ${c.elo}</small> : ${a.map(([id, n]) => { const u = byId.get(id); return u.role === "lord" ? `seigneur ${E(u.name)}` : `${n} × ${E(u.name)}`; }).join(", ")}</li>`; }).join("")}</ul></details>`);
     stEl.textContent = `Calcul mémorisé : ${s.n} compositions jouées en ${s.secs} s.`; goEl.textContent = "Relancer la recherche";
   }
-  goEl.onclick = () => { if (ctl) { stop(); stEl.textContent = "Recherche arrêtée."; show(); } else search(); };
+  goEl.onclick = () => { if (ctl) { stop(); stEl.textContent = "Recherche arrêtée."; show(); } else if (COUNTER) searchCounter(); else search(); };
   if (["comps", "meta"].includes(PREF.get("tab", "tier"))) nb.click();   // « meta » : ancien onglet « Duels d'armées », fusionné ici
 })();

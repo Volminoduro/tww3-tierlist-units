@@ -176,10 +176,14 @@ document.querySelectorAll(".army").forEach(el => {
   const mb = $$(".match", el), other = side === "A" ? "B" : "A";
   const actBar = document.createElement("div"); actBar.className = "army-act";
   mb.before(actBar); actBar.appendChild(mb);
-  actBar.insertAdjacentHTML("beforeend", `<button type="button" class="acopy" title="Copier cette armée vers l'armée ${other} (match miroir)">Copier → ${other}</button><button type="button" class="aclr" title="Retirer toutes les unités de cette armée">Vider</button>`);
+  actBar.insertAdjacentHTML("beforeend", `<button type="button" class="acopy" title="Copier cette armée vers l'armée ${other} (match miroir)">Copier → ${other}</button><button type="button" class="aclr" title="Retirer toutes les unités de cette armée">Vider</button>${side === "B" ? `<button type="button" class="acnt" title="Chercher la meilleure composition de la faction de l'armée A pour battre cette armée B">🎯 Trouver un contre</button>` : ""}`);
   mb.onclick = () => { const target = ARMY[other].reduce((a,e) => a + upk(other,e)*e.count, 0), cur = ARMY[side].reduce((a,e) => a + upk(side,e)*e.count, 0);
     if (!cur || !target) return; const f = target/cur; ARMY[side].forEach(e => e.count = Math.max(1, Math.round(e.count*f))); capArmy(side); draw(side); };
   $$(".aclr", actBar).onclick = () => { if (!ARMY[side].length) return; ARMY[side] = []; draw(side); };
+  if (side === "B") $$(".acnt", actBar).onclick = () => {
+    if (!ARMY.B.length) { $("#result").innerHTML = '<div class="res">Ajoute au moins une unité dans l\'armée B pour chercher un contre.</div>'; return; }
+    if (window.startCounterSearch) window.startCounterSearch(window.getBattleArmy("B"), scopeOf("A"));
+  };
   $$(".acopy", actBar).onclick = () => {
     const oEl = document.querySelector(`.army[data-side=${other}]`), oFs = oEl.querySelector(".fac");
     setFac(oFs, fs.value); oFs.dispatchEvent(new Event("change"));
@@ -214,6 +218,35 @@ document.querySelectorAll(".army").forEach(el => {
     draw("A"); draw("B");
   };
 } }
+/* Accès lecture à une armée du Combat (utilisé par le mode Contre-armée de comps.js) */
+window.getBattleArmy = side => {
+  applyMods();
+  const fac = scopeOf(side), cost = ARMY[side].reduce((s, e) => s + upk(side, e) * e.count, 0);
+  const name = fac === ALL ? "Toutes les factions" : isMulti(fac) ? "Sélection" : isRace(fac) ? D.cultures[cultOf(fac)] : (D.factions[fac] || fac);
+  return {fac, name, cost, lord: {...LORD[side]}, bon: {...BON[side]}, units: ARMY[side].map(e => ({id: e.u.id, count: e.count, mods: e.mods ? {...e.mods} : undefined}))};
+};
+/* Bandeau « Armées de ma sauvegarde » (si un .save contenant des armées a été importé) */
+{ const tabB = document.getElementById("tab-battle"), svBar = document.createElement("div");
+  svBar.id = "bsvbar"; svBar.className = "svbar"; svBar.hidden = true;
+  if (tabB) tabB.insertBefore(svBar, tabB.firstChild);
+  function drawSaveBar() {
+    const v = typeof PROFILE !== "undefined" && PROFILE.sv, list = (v && v.armies) || [];
+    if (!list.length) { svBar.hidden = true; return; }
+    svBar.hidden = false;
+    svBar.innerHTML = `<span class="svb-t">Armées de « ${htmlEsc(v.name || "Ma sauvegarde")} » :</span>` + list.map((a, i) => {
+      const tot = a.units.reduce((s, [, n]) => s + n, 0), ld = a.units.find(([id]) => UNIT[id] && UNIT[id].role === "lord");
+      const nm = a.name || (ld && UNIT[ld[0]] ? UNIT[ld[0]].name : `Armée ${i + 1}`);
+      return `<span class="svb-it"><b>${htmlEsc(nm)}</b> <small>(${tot})</small><button type="button" data-bsva="A:${i}" title="Charger cette armée de sauvegarde en Armée A">→ A</button><button type="button" data-bsva="B:${i}" title="Charger cette armée de sauvegarde en Armée B">→ B</button></span>`;
+    }).join("");
+  }
+  svBar.addEventListener("click", e => {
+    const b = e.target.closest("[data-bsva]"); if (!b || !PROFILE.sv || !PROFILE.sv.armies) return;
+    const [sd, idx] = b.dataset.bsva.split(":"), a = PROFILE.sv.armies[+idx];
+    if (a) window.loadBattleArmy(sd, PROFILE.sv.fac, a.units, null, false);
+  });
+  document.addEventListener("savechange", drawSaveBar);
+  setTimeout(drawSaveBar, 0);
+}
 /* Helper partagé pour charger une armée (depuis Compositions, Classement Elo, sauvegarde…) */
 window.loadBattleArmy = (side, facKey, pairs, lordSel, lv50) => {
   const el = document.querySelector(`.army[data-side=${side}]`), s = el && el.querySelector(".fac");
@@ -270,17 +303,26 @@ function runSim(scroll) {
   const effTxt = eq.edge === "high" ? "&lt; 1/40" : eq.edge === "low" ? "&gt; 40" : (eff >= 1 ? `A ×${eff.toFixed(2)}` : `B ×${(1/eff).toFixed(2)}`);
   const pct = (v, t) => t ? Math.round(v/t*100) : 0;
   const bc = battleChart(r);
-  const rows = ["A","B"].flatMap(s => r.S[s].map(x => `<tr class="brow-u" data-id="${htmlEsc(x.u.id)}" tabindex="0"><td>${s}</td><td>${x.u.name}</td><td>${fmt(x.cnt*x.u.men*(x.pool/x.pool0))} / ${fmt(x.cnt*x.u.men)}</td><td>${pct(x.pool,x.pool0)} %</td><td>${x.routed ? "en déroute" : x.out ? "détruite" : "debout"}</td><td>${fmt(x.up)}</td></tr>`)).join("");
+  /* MVP par camp : unité ayant détruit la plus grande valeur adverse (puis meilleur rendement) */
+  const mvpOf = s => { const list = r.S[s].filter(x => x.valOut > 0); if (!list.length) return null; return list.reduce((b, x) => x.valOut > b.valOut || (x.valOut === b.valOut && (x.valOut / (x.up || 1)) > (b.valOut / (b.up || 1))) ? x : b); };
+  const mvp = {A: mvpOf("A"), B: mvpOf("B")};
+  const mvpTxt = s => { const x = mvp[s]; if (!x) return `${s} —`; const rd = x.up > 0 ? x.valOut / x.up : 0; return `${s} : ${htmlEsc(x.u.name)} (${fmt(x.valOut)} or · ×${rd.toFixed(2)})`; };
+  const rows = ["A","B"].flatMap(s => r.S[s].map(x => {
+    const rd = x.up > 0 ? x.valOut / x.up : 0, isMvp = mvp[s] === x;
+    const rdCls = rd >= 1.1 ? "rd-hi" : rd < 0.7 ? "rd-lo" : "";
+    return `<tr class="brow-u${isMvp ? " mvp-row" : ""}" data-id="${htmlEsc(x.u.id)}" tabindex="0"><td>${s}</td><td>${htmlEsc(x.u.name)}${x.cnt > 1 ? ` <small>×${Math.round(x.cnt * 100) / 100}</small>` : ""}${isMvp ? ` <span class="mvp-tag" title="Meilleure valeur adverse détruite dans son armée">★ MVP</span>` : ""}</td><td>${fmt(x.cnt*x.u.men*(x.pool/x.pool0))} / ${fmt(x.cnt*x.u.men)}</td><td>${pct(x.pool,x.pool0)} %</td><td>${x.routed ? "en déroute" : x.out ? "détruite" : "debout"}</td><td>${fmt(x.dmgOut)}</td><td>${fmt(x.valOut)} or</td><td class="${rdCls}">×${rd.toFixed(2)}</td><td>${fmt(x.up)}</td></tr>`;
+  })).join("");
   $("#result").innerHTML = `<div class="res"><div class="verdict ${win||""}">${win ? `Victoire de l'armée ${win}` : "Match nul"} <small style="font-weight:400;color:var(--m)">— après ${r.time} s (contact à ${Math.round(r.T0)} s)</small></div>
    <small style="color:var(--m)">${r.impasse ? "Impasse : aucune des deux armées n'a intérêt à attaquer (les deux tiennent leur position) ; résultat affiché = bataille forcée au contact, sans charge. " : ""}Choix retenus : armée A ${CHOICE_TXT[r.choice.A]}${r.auto.A ? " (auto)" : ""}, armée B ${CHOICE_TXT[r.choice.B]}${r.auto.B ? " (auto)" : ""}.${modesTxt(r)}</small>
    <div class="kpis"><div class="kpi"><small>Coût survivant A</small><b>${fmt(r.sA)} / ${fmt(r.tot.A)} or</b></div><div class="kpi"><small>Coût survivant B</small><b>${fmt(r.sB)} / ${fmt(r.tot.B)} or</b></div>
    <div class="kpi"><small>Rendement : coût adverse détruit ÷ coût propre</small><b>A ${rdA.toFixed(2)} · B ${rdB.toFixed(2)}</b></div>
-   <div class="kpi"><small>Armée la plus efficace par or dépensé</small><b>${effTxt}</b></div></div>
+   <div class="kpi"><small>Armée la plus efficace par or dépensé</small><b>${effTxt}</b></div>
+   <div class="kpi kpi-mvp"><small>★ MVP (valeur adverse détruite)</small><b>${mvpTxt("A")}</b><small>${mvpTxt("B")}</small></div></div>
    <small style="color:var(--m)">Efficacité : l'armée A devrait être multipliée par ×${eq.k.toFixed(2)} (coût ${fmt(eq.k*r.tot.A)} or) pour faire jeu égal avec B (${fmt(r.tot.B)} or).</small>
    ${!BON.A.prot || !BON.B.prot ? `<small style="color:var(--m)">Priorité de cible désactivée pour ${["A", "B"].filter(x => !BON[x].prot).join(" et ")} (coups répartis au prorata des hommes).</small>` : ""}
    ${["A","B"].some(s => effectsOf(s).eff.some(e => !e.cond)) ? `<small style="color:var(--m)">Effets par défaut du seigneur appliqués : ${["A","B"].map(s => { const {st, eff} = effectsOf(s), n = eff.filter(e => !e.cond).length; return `${s} ${st && n ? lordLabel(st) + " (" + n + " effet" + (n > 1 ? "s" : "") + ")" : "aucun"}`; }).join(" · ")}.</small>` : ""}
    ${bc.html}
-   <table><tr><th>Camp</th><th>Unité</th><th>Hommes</th><th>PV restants</th><th>État</th><th>Coût</th></tr>${rows}</table></div>`;
+   <table><tr><th>Camp</th><th>Unité</th><th>Hommes</th><th>PV restants</th><th>État</th><th title="Total des PV infligés à l'adversaire">Dégâts</th><th title="Part du coût de recrutement adverse détruite par cette unité">Valeur détruite</th><th title="Valeur adverse détruite ÷ coût de cette unité (≥ 1 = rentabilisée)">Rendement</th><th>Coût</th></tr>${rows}</table></div>`;
   bc.init($("#result .bchart"));
   /* Verdict dans la barre ancrée (cliquable) et défilement jusqu'au résultat : on lance depuis le haut et on arrive sur le détail */
   const bres = document.querySelector("#bstick .bres");

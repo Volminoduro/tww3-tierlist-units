@@ -204,5 +204,18 @@ button,nav button,.cp-go{transition:filter .12s,color .12s,background-color .12s
 .cp-pbar{flex:1 1 220px;height:10px;border:1px solid var(--b);border-radius:5px;background:#090705;overflow:hidden;box-shadow:inset 0 1px 3px #000}
 .cp-pbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#8a6a2c,#e8cd8a);transition:width .25s ease}
 .cp-ptxt{font-size:12px;color:var(--gold2);white-space:nowrap}
+/* Lot 4A : MVP Combat, Contre-armée, Armées de sauvegarde */
+.mvp-tag{display:inline-block;margin-left:5px;padding:0 5px;border-radius:3px;background:linear-gradient(#e0bf6e,#9a7a35);color:#140e06;font:900 10px/16px var(--serif);letter-spacing:.04em;vertical-align:middle}
+.mvp-row td{background:#c9a45a14}
+.rd-hi{color:#8ce08a;font-weight:700}.rd-lo{color:#ff9d80}
+.kpi-mvp b{font-size:13px;line-height:1.3}.kpi-mvp small:last-child{margin-top:2px;color:var(--t);font-size:12px}
+.acnt,.cp-cntbtn{font-size:12px;padding:5px 10px}
+.cp-cnt{margin:6px 16px 8px;padding:9px 12px;border:1px solid var(--gold);border-radius:3px;background:linear-gradient(90deg,#2b1c12,#16110c);box-shadow:inset 0 0 0 1px #000}
+.cp-cnth{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:13px}.cp-cnth .crest{width:18px;height:21px}.cp-cntx{margin-left:auto;font-size:12px;padding:3px 9px}
+.cp-cntl{display:block;margin-top:4px;color:var(--m);font-size:12px}
+.svbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:7px 12px;border:1px solid var(--gold3);border-radius:3px;background:linear-gradient(#1e1710,#120e0a);font-size:12px}
+.svb-t{font:700 12px var(--serif);color:var(--gold2)}.svb-it{display:inline-flex;align-items:center;gap:5px;padding:2px 6px;border:1px solid var(--b);border-radius:3px;background:#0d0a07}
+.svb-it button{padding:1px 6px;font-size:11px}.sva-act{display:inline-flex;gap:4px;margin-left:6px}
+
 
 
