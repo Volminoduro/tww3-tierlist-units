@@ -4,12 +4,12 @@
   "source": "Shazbot/wh3-dump",
   "sourceUrl": "https://github.com/Shazbot/wh3-dump",
   "units": 2328,
-  "commit": "773b6d85b429c2b4b48e235ec8c3d33b273af5cf",
-  "commitDate": "2026-11-04T18:28:08+01:00",
-  "commitSubject": "9.0.5 hotfix",
+  "commit": "ca81f8b34baa6d0ae277197497ec29162ac58b41",
+  "commitDate": "2026-12-09T19:08:57+01:00",
+  "commitSubject": "9.0.6 hotfix",
   "patch": "Patch_9_0",
-  "build": "4399233",
-  "buildDate": "28/10/2026 23:34"
+  "build": "4447449",
+  "buildDate": "03/12/2026 23:38"
  },
  "cultures": {
   "wh_dlc03_bst_beastmen": "Hommes-Bêtes",
@@ -8859,8 +8859,8 @@
    "hp": 46.0,
    "armour": 0.0,
    "ma": 20.0,
-   "md": 8.0,
-   "charge": 10.0,
+   "md": 10.0,
+   "charge": 12.0,
    "ld": 45.0,
    "speed": 48.0,
    "acc": 10.0,
@@ -28368,7 +28368,7 @@
    "hp": 102.0,
    "armour": 75.0,
    "ma": 31.0,
-   "md": 48.0,
+   "md": 50.0,
    "charge": 10.0,
    "ld": 85.0,
    "speed": 31.0,
@@ -28381,8 +28381,8 @@
    "cat": "inf_melee",
    "cls": "inf_mel",
    "melee": {
-    "dmg": 29.0,
-    "ap": 13.0,
+    "dmg": 31.0,
+    "ap": 14.0,
     "interval": 4.1,
     "bvi": 0.0,
     "bvl": 16.0,
@@ -28664,7 +28664,7 @@
    "men": 100.0,
    "hp": 107.0,
    "armour": 85.0,
-   "ma": 39.0,
+   "ma": 42.0,
    "md": 48.0,
    "charge": 14.0,
    "ld": 95.0,
@@ -28673,13 +28673,13 @@
    "rd": 5.0,
    "rw": 0.72,
    "per": 4.524,
-   "mass": 210.0,
+   "mass": 250.0,
    "caste": "melee_infantry",
    "cat": "inf_melee",
    "cls": "inf_mel",
    "melee": {
-    "dmg": 13.0,
-    "ap": 29.0,
+    "dmg": 14.0,
+    "ap": 32.0,
     "interval": 4.0,
     "bvi": 0.0,
     "bvl": 16.0,
@@ -34155,7 +34155,7 @@
    "men": 1.0,
    "hp": 6368.0,
    "armour": 120.0,
-   "ma": 49.0,
+   "ma": 50.0,
    "md": 32.0,
    "charge": 24.0,
    "ld": 70.0,
@@ -34230,12 +34230,12 @@
      "e": [
       [
        "stat_melee_damage_ap",
-       1.1,
+       1.15,
        "m"
       ],
       [
        "stat_melee_damage_base",
-       1.1,
+       1.15,
        "m"
       ]
      ],
@@ -34351,12 +34351,12 @@
      "e": [
       [
        "stat_melee_damage_ap",
-       1.1,
+       1.15,
        "m"
       ],
       [
        "stat_melee_damage_base",
-       1.1,
+       1.15,
        "m"
       ]
      ],
@@ -35544,7 +35544,7 @@
    "men": 16.0,
    "hp": 562.0,
    "armour": 100.0,
-   "ma": 38.0,
+   "ma": 40.0,
    "md": 32.0,
    "charge": 26.0,
    "ld": 75.0,
@@ -35621,12 +35621,12 @@
      "e": [
       [
        "stat_melee_damage_ap",
-       1.1,
+       1.15,
        "m"
       ],
       [
        "stat_melee_damage_base",
-       1.1,
+       1.15,
        "m"
       ]
      ],
@@ -35643,7 +35643,7 @@
    "men": 16.0,
    "hp": 645.0,
    "armour": 140.0,
-   "ma": 38.0,
+   "ma": 40.0,
    "md": 32.0,
    "charge": 26.0,
    "ld": 75.0,
@@ -35720,12 +35720,12 @@
      "e": [
       [
        "stat_melee_damage_ap",
-       1.1,
+       1.15,
        "m"
       ],
       [
        "stat_melee_damage_base",
-       1.1,
+       1.15,
        "m"
       ]
      ],
@@ -35742,7 +35742,7 @@
    "men": 16.0,
    "hp": 562.0,
    "armour": 100.0,
-   "ma": 47.0,
+   "ma": 50.0,
    "md": 41.0,
    "charge": 26.0,
    "ld": 85.0,
@@ -35819,12 +35819,12 @@
      "e": [
       [
        "stat_melee_damage_ap",
-       1.1,
+       1.15,
        "m"
       ],
       [
        "stat_melee_damage_base",
-       1.1,
+       1.15,
        "m"
       ]
      ],
@@ -70928,7 +70928,7 @@
    "hp": 102.0,
    "armour": 60.0,
    "ma": 24.0,
-   "md": 32.0,
+   "md": 34.0,
    "charge": 10.0,
    "ld": 75.0,
    "speed": 31.0,
@@ -70941,8 +70941,8 @@
    "cat": "inf_melee",
    "cls": "inf_mel",
    "melee": {
-    "dmg": 29.0,
-    "ap": 13.0,
+    "dmg": 31.0,
+    "ap": 14.0,
     "interval": 4.1,
     "bvi": 0.0,
     "bvl": 16.0,
@@ -71012,7 +71012,7 @@
    "hp": 102.0,
    "armour": 60.0,
    "ma": 24.0,
-   "md": 38.0,
+   "md": 40.0,
    "charge": 10.0,
    "ld": 75.0,
    "speed": 31.0,
@@ -71025,8 +71025,8 @@
    "cat": "inf_melee",
    "cls": "inf_mel",
    "melee": {
-    "dmg": 29.0,
-    "ap": 13.0,
+    "dmg": 31.0,
+    "ap": 14.0,
     "interval": 4.1,
     "bvi": 0.0,
     "bvl": 16.0,
@@ -71096,7 +71096,7 @@
    "hp": 115.0,
    "armour": 70.0,
    "ma": 24.0,
-   "md": 46.0,
+   "md": 48.0,
    "charge": 10.0,
    "ld": 75.0,
    "speed": 31.0,
@@ -71109,8 +71109,8 @@
    "cat": "inf_melee",
    "cls": "inf_mel",
    "melee": {
-    "dmg": 29.0,
-    "ap": 13.0,
+    "dmg": 31.0,
+    "ap": 14.0,
     "interval": 4.1,
     "bvi": 0.0,
     "bvl": 16.0,
@@ -71180,8 +71180,8 @@
    "hp": 102.0,
    "armour": 60.0,
    "ma": 32.0,
-   "md": 28.0,
-   "charge": 16.0,
+   "md": 30.0,
+   "charge": 22.0,
    "ld": 75.0,
    "speed": 31.0,
    "acc": 0.0,
@@ -71260,8 +71260,8 @@
    "hp": 102.0,
    "armour": 60.0,
    "ma": 32.0,
-   "md": 34.0,
-   "charge": 16.0,
+   "md": 36.0,
+   "charge": 22.0,
    "ld": 75.0,
    "speed": 31.0,
    "acc": 0.0,
@@ -71340,8 +71340,8 @@
    "hp": 115.0,
    "armour": 60.0,
    "ma": 40.0,
-   "md": 34.0,
-   "charge": 24.0,
+   "md": 36.0,
+   "charge": 32.0,
    "ld": 75.0,
    "speed": 31.0,
    "acc": 0.0,
@@ -71868,7 +71868,7 @@
    "men": 100.0,
    "hp": 107.0,
    "armour": 85.0,
-   "ma": 31.0,
+   "ma": 34.0,
    "md": 38.0,
    "charge": 14.0,
    "ld": 85.0,
@@ -71877,13 +71877,13 @@
    "rd": 5.0,
    "rw": 0.72,
    "per": 4.524,
-   "mass": 210.0,
+   "mass": 250.0,
    "caste": "melee_infantry",
    "cat": "inf_melee",
    "cls": "inf_mel",
    "melee": {
-    "dmg": 13.0,
-    "ap": 29.0,
+    "dmg": 14.0,
+    "ap": 32.0,
     "interval": 4.0,
     "bvi": 0.0,
     "bvl": 16.0,
@@ -71963,7 +71963,7 @@
    "men": 100.0,
    "hp": 120.0,
    "armour": 95.0,
-   "ma": 31.0,
+   "ma": 34.0,
    "md": 46.0,
    "charge": 28.0,
    "ld": 85.0,
@@ -71972,13 +71972,13 @@
    "rd": 5.0,
    "rw": 0.72,
    "per": 4.524,
-   "mass": 210.0,
+   "mass": 250.0,
    "caste": "melee_infantry",
    "cat": "inf_melee",
    "cls": "inf_mel",
    "melee": {
-    "dmg": 13.0,
-    "ap": 29.0,
+    "dmg": 14.0,
+    "ap": 32.0,
     "interval": 4.0,
     "bvi": 0.0,
     "bvl": 16.0,
@@ -73000,7 +73000,7 @@
    "men": 16.0,
    "hp": 510.0,
    "armour": 100.0,
-   "ma": 30.0,
+   "ma": 32.0,
    "md": 32.0,
    "charge": 22.0,
    "ld": 70.0,
@@ -73077,12 +73077,12 @@
      "e": [
       [
        "stat_melee_damage_ap",
-       1.1,
+       1.15,
        "m"
       ],
       [
        "stat_melee_damage_base",
-       1.1,
+       1.15,
        "m"
       ]
      ],
@@ -73099,7 +73099,7 @@
    "men": 16.0,
    "hp": 574.0,
    "armour": 100.0,
-   "ma": 30.0,
+   "ma": 32.0,
    "md": 32.0,
    "charge": 50.0,
    "ld": 70.0,
@@ -73177,12 +73177,12 @@
      "e": [
       [
        "stat_melee_damage_ap",
-       1.1,
+       1.15,
        "m"
       ],
       [
        "stat_melee_damage_base",
-       1.1,
+       1.15,
        "m"
       ]
      ],
@@ -92382,12 +92382,12 @@
      "e": [
       [
        "stat_melee_attack",
-       -10.0,
+       -9.0,
        "a"
       ],
       [
        "stat_melee_defence",
-       -10.0,
+       -9.0,
        "a"
       ]
      ],
@@ -92395,7 +92395,7 @@
      "i": [
       "enemy_in_range_low_morale",
       "linear_multiplier",
-      5.0,
+      3.0,
       0.0
      ]
     },
@@ -93898,7 +93898,7 @@
    "role": "hero",
    "group": "wizard_death",
    "men": 1.0,
-   "hp": 6056.0,
+   "hp": 6356.0,
    "armour": 60.0,
    "ma": 40.0,
    "md": 48.0,
@@ -94396,7 +94396,7 @@
    "role": "hero",
    "group": "wizard_fire",
    "men": 1.0,
-   "hp": 6056.0,
+   "hp": 6356.0,
    "armour": 60.0,
    "ma": 40.0,
    "md": 48.0,
@@ -94894,7 +94894,7 @@
    "role": "hero",
    "group": "wizard_hashut",
    "men": 1.0,
-   "hp": 6056.0,
+   "hp": 6356.0,
    "armour": 60.0,
    "ma": 40.0,
    "md": 48.0,
@@ -95392,7 +95392,7 @@
    "role": "hero",
    "group": "wizard_metal",
    "men": 1.0,
-   "hp": 6056.0,
+   "hp": 6356.0,
    "armour": 60.0,
    "ma": 40.0,
    "md": 48.0,
@@ -96200,7 +96200,7 @@
    "role": "lord",
    "group": "lord",
    "men": 1.0,
-   "hp": 6056.0,
+   "hp": 6356.0,
    "armour": 60.0,
    "ma": 54.0,
    "md": 34.0,
@@ -96668,7 +96668,7 @@
    "role": "lord",
    "group": "lord_wizard_death",
    "men": 1.0,
-   "hp": 6056.0,
+   "hp": 6356.0,
    "armour": 60.0,
    "ma": 40.0,
    "md": 48.0,
@@ -97166,7 +97166,7 @@
    "role": "lord",
    "group": "lord_wizard_fire",
    "men": 1.0,
-   "hp": 6056.0,
+   "hp": 6356.0,
    "armour": 60.0,
    "ma": 40.0,
    "md": 48.0,
@@ -97664,7 +97664,7 @@
    "role": "lord",
    "group": "lord_wizard_hashut",
    "men": 1.0,
-   "hp": 6056.0,
+   "hp": 6356.0,
    "armour": 60.0,
    "ma": 40.0,
    "md": 48.0,
@@ -98161,7 +98161,7 @@
    "role": "lord",
    "group": "lord_wizard_metal",
    "men": 1.0,
-   "hp": 6056.0,
+   "hp": 6356.0,
    "armour": 60.0,
    "ma": 40.0,
    "md": 48.0,
@@ -98497,7 +98497,7 @@
    "role": "lord",
    "group": "lord",
    "men": 1.0,
-   "hp": 6856.0,
+   "hp": 7156.0,
    "armour": 60.0,
    "ma": 44.0,
    "md": 52.0,
@@ -98681,8 +98681,8 @@
    "cat": "inf_ranged",
    "cls": "inf_mis",
    "melee": {
-    "dmg": 12.0,
-    "ap": 34.0,
+    "dmg": 13.0,
+    "ap": 35.0,
     "interval": 4.3,
     "bvi": 0.0,
     "bvl": 0.0,
@@ -98756,7 +98756,7 @@
    "men": 100.0,
    "hp": 82.0,
    "armour": 85.0,
-   "ma": 30.0,
+   "ma": 32.0,
    "md": 44.0,
    "charge": 12.0,
    "ld": 70.0,
@@ -98816,7 +98816,7 @@
    "men": 100.0,
    "hp": 82.0,
    "armour": 85.0,
-   "ma": 30.0,
+   "ma": 32.0,
    "md": 34.0,
    "charge": 18.0,
    "ld": 70.0,
@@ -98873,7 +98873,7 @@
    "men": 100.0,
    "hp": 82.0,
    "armour": 85.0,
-   "ma": 38.0,
+   "ma": 40.0,
    "md": 54.0,
    "charge": 12.0,
    "ld": 80.0,
@@ -99326,7 +99326,7 @@
    "men": 100.0,
    "hp": 90.0,
    "armour": 100.0,
-   "ma": 32.0,
+   "ma": 35.0,
    "md": 56.0,
    "charge": 12.0,
    "ld": 80.0,
@@ -99458,9 +99458,9 @@
    "men": 100.0,
    "hp": 90.0,
    "armour": 100.0,
-   "ma": 32.0,
+   "ma": 38.0,
    "md": 46.0,
-   "charge": 18.0,
+   "charge": 22.0,
    "ld": 80.0,
    "speed": 26.0,
    "acc": 10.0,
@@ -99472,8 +99472,8 @@
    "cat": "inf_melee",
    "cls": "inf_mel",
    "melee": {
-    "dmg": 12.0,
-    "ap": 34.0,
+    "dmg": 13.0,
+    "ap": 35.0,
     "interval": 4.3,
     "bvi": 0.0,
     "bvl": 0.0,
@@ -100149,7 +100149,7 @@
    "role": "monster",
    "group": "chd_lammasu",
    "men": 1.0,
-   "hp": 6048.0,
+   "hp": 6348.0,
    "armour": 45.0,
    "ma": 36.0,
    "md": 44.0,
@@ -103567,8 +103567,8 @@
    "hp": 8424.0,
    "armour": 100.0,
    "ma": 60.0,
-   "md": 40.0,
-   "charge": 40.0,
+   "md": 45.0,
+   "charge": 50.0,
    "ld": 90.0,
    "speed": 90.0,
    "acc": 10.0,
@@ -113340,7 +113340,7 @@
    "role": "chariot",
    "group": "emp_marienburg_land_ship",
    "men": 22.0,
-   "hp": 463.72727272727275,
+   "hp": 464.09090909090907,
    "armour": 90.0,
    "ma": 31.0,
    "md": 24.0,
@@ -117239,7 +117239,7 @@
    "role": "monster",
    "group": "wh3_dlc26_grn_mon_mangler_squig",
    "men": 4.0,
-   "hp": 1538.0,
+   "hp": 1598.0,
    "armour": 40.0,
    "ma": 40.0,
    "md": 22.0,
@@ -117572,9 +117572,9 @@
    "role": "hero",
    "group": "wh3_dlc26_grn_char_night_goblin_big_boss",
    "men": 1.0,
-   "hp": 4052.0,
+   "hp": 4252.0,
    "armour": 55.0,
-   "ma": 35.0,
+   "ma": 40.0,
    "md": 45.0,
    "charge": 35.0,
    "ld": 45.0,
@@ -130694,7 +130694,7 @@
      "i": [
       "enemy_in_range_low_morale",
       "linear_multiplier",
-      5.0,
+      4.0,
       0.0
      ]
     }
@@ -130767,7 +130767,7 @@
      "i": [
       "enemy_in_range_low_morale",
       "linear_multiplier",
-      5.0,
+      4.0,
       0.0
      ]
     }
@@ -132632,7 +132632,7 @@
    "cls": "inf_mel",
    "melee": {
     "dmg": 125.0,
-    "ap": 375.0,
+    "ap": 400.0,
     "interval": 4.0,
     "bvi": 0.0,
     "bvl": 0.0,
@@ -132653,7 +132653,7 @@
    ],
    "regen": 0,
    "res": {
-    "ph": 20.0,
+    "ph": 25.0,
     "mi": 0.0,
     "ma": 0.0,
     "fl": 0.0,
@@ -132678,6 +132678,18 @@
       ]
      ],
      "t": "e"
+    },
+    {
+     "k": "wh3_main_unit_passive_feasting_on_fear",
+     "e": [],
+     "t": "s",
+     "h": 0.004,
+     "i": [
+      "enemy_in_range_low_morale",
+      "linear_multiplier",
+      4.0,
+      0.0
+     ]
     },
     {
      "k": "wh3_main_unit_passive_single_entity",
@@ -133106,7 +133118,7 @@
      "i": [
       "enemy_in_range_low_morale",
       "linear_multiplier",
-      5.0,
+      4.0,
       0.0
      ]
     },
@@ -133209,7 +133221,7 @@
      "i": [
       "enemy_in_range_low_morale",
       "linear_multiplier",
-      5.0,
+      4.0,
       0.0
      ]
     }
@@ -142763,7 +142775,7 @@
    },
    "ranged": null,
    "cost": 400.0,
-   "upkeep": 300.0,
+   "upkeep": 0.0,
    "mpCost": 400.0,
    "recruitTurns": 1.0,
    "tier": 0.0,
@@ -142867,7 +142879,7 @@
    },
    "ranged": null,
    "cost": 1000.0,
-   "upkeep": 250.0,
+   "upkeep": 0.0,
    "mpCost": 1000.0,
    "recruitTurns": 1.0,
    "tier": 0.0,
@@ -146066,7 +146078,7 @@
    },
    "ranged": null,
    "cost": 1000.0,
-   "upkeep": 250.0,
+   "upkeep": 0.0,
    "mpCost": 1000.0,
    "recruitTurns": 1.0,
    "tier": 0.0,
@@ -146185,7 +146197,7 @@
    },
    "ranged": null,
    "cost": 1250.0,
-   "upkeep": 315.0,
+   "upkeep": 0.0,
    "mpCost": 1250.0,
    "recruitTurns": 1.0,
    "tier": 0.0,
@@ -148599,7 +148611,7 @@
    "armour": 100.0,
    "ma": 50.0,
    "md": 50.0,
-   "charge": 35.0,
+   "charge": 45.0,
    "ld": 90.0,
    "speed": 90.0,
    "acc": 10.0,
@@ -149250,9 +149262,9 @@
    "men": 1.0,
    "hp": 8424.0,
    "armour": 100.0,
-   "ma": 60.0,
+   "ma": 65.0,
    "md": 45.0,
-   "charge": 50.0,
+   "charge": 55.0,
    "ld": 90.0,
    "speed": 90.0,
    "acc": 10.0,
@@ -151949,7 +151961,7 @@
    "ma": 60.0,
    "md": 50.0,
    "charge": 20.0,
-   "ld": 80.0,
+   "ld": 85.0,
    "speed": 36.0,
    "acc": 10.0,
    "rd": 1.0,
@@ -151981,7 +151993,7 @@
    ],
    "regen": 0,
    "res": {
-    "ph": 20.0,
+    "ph": 25.0,
     "mi": 0.0,
     "ma": 0.0,
     "fl": 0.0,
@@ -153014,7 +153026,7 @@
    "role": "lord",
    "group": "lord",
    "men": 1.0,
-   "hp": 8588.0,
+   "hp": 8988.0,
    "armour": 90.0,
    "ma": 70.0,
    "md": 46.0,
@@ -153030,8 +153042,8 @@
    "cat": "inf_melee",
    "cls": "com",
    "melee": {
-    "dmg": 175.0,
-    "ap": 405.0,
+    "dmg": 155.0,
+    "ap": 425.0,
     "interval": 4.0,
     "bvi": 0.0,
     "bvl": 0.0,
@@ -153051,7 +153063,7 @@
    ],
    "regen": 0,
    "res": {
-    "ph": 20.0,
+    "ph": 25.0,
     "mi": 0.0,
     "ma": 35.0,
     "fl": 0.0,
@@ -153501,7 +153513,7 @@
    ],
    "regen": 0,
    "res": {
-    "ph": 20.0,
+    "ph": 25.0,
     "mi": 0.0,
     "ma": 35.0,
     "fl": 0.0,
@@ -154171,7 +154183,7 @@
    "role": "monster",
    "group": "wh3_main_kho_bloodthirster",
    "men": 1.0,
-   "hp": 7732.0,
+   "hp": 8132.0,
    "armour": 70.0,
    "ma": 60.0,
    "md": 44.0,
@@ -154187,8 +154199,8 @@
    "cat": "inf_melee",
    "cls": "inf_mel",
    "melee": {
-    "dmg": 160.0,
-    "ap": 380.0,
+    "dmg": 140.0,
+    "ap": 400.0,
     "interval": 4.0,
     "bvi": 0.0,
     "bvl": 35.0,
@@ -154208,7 +154220,7 @@
    ],
    "regen": 0,
    "res": {
-    "ph": 20.0,
+    "ph": 25.0,
     "mi": 0.0,
     "ma": 35.0,
     "fl": 0.0,
@@ -154528,9 +154540,9 @@
     "fl": 0,
     "mg": 0
    },
-   "cost": 1700.0,
-   "upkeep": 425.0,
-   "mpCost": 1700.0,
+   "cost": 1900.0,
+   "upkeep": 475.0,
+   "mpCost": 1750.0,
    "recruitTurns": 2.0,
    "tier": 4.0,
    "mount": "",
@@ -155145,7 +155157,7 @@
     "ap": 117.0,
     "range": 90.0,
     "shots": 1.0,
-    "reload": 4.0,
+    "reload": 9.0,
     "ammo": 20.0,
     "share": 1,
     "fl": 0,
@@ -159310,7 +159322,7 @@
    "ma": 60.0,
    "md": 50.0,
    "charge": 20.0,
-   "ld": 80.0,
+   "ld": 85.0,
    "speed": 36.0,
    "acc": 10.0,
    "rd": 1.0,
@@ -159342,7 +159354,7 @@
    ],
    "regen": 0,
    "res": {
-    "ph": 20.0,
+    "ph": 25.0,
     "mi": 0.0,
     "ma": 0.0,
     "fl": 0.0,
@@ -159428,7 +159440,7 @@
    "ma": 60.0,
    "md": 50.0,
    "charge": 20.0,
-   "ld": 80.0,
+   "ld": 85.0,
    "speed": 36.0,
    "acc": 10.0,
    "rd": 1.0,
@@ -159460,7 +159472,7 @@
    ],
    "regen": 0,
    "res": {
-    "ph": 20.0,
+    "ph": 25.0,
     "mi": 0.0,
     "ma": 0.0,
     "fl": 0.0,
@@ -160174,7 +160186,7 @@
    ],
    "regen": 0,
    "res": {
-    "ph": 20.0,
+    "ph": 25.0,
     "mi": 0.0,
     "ma": 0.0,
     "fl": 0.0,
@@ -161403,7 +161415,7 @@
    "ma": 55.0,
    "md": 45.0,
    "charge": 20.0,
-   "ld": 75.0,
+   "ld": 80.0,
    "speed": 36.0,
    "acc": 10.0,
    "rd": 1.0,
@@ -161435,7 +161447,7 @@
    ],
    "regen": 0,
    "res": {
-    "ph": 20.0,
+    "ph": 25.0,
     "mi": 0.0,
     "ma": 0.0,
     "fl": 0.0,
@@ -164963,7 +164975,7 @@
      "i": [
       "enemy_in_range_low_morale",
       "linear_multiplier",
-      5.0,
+      4.0,
       0.0
      ]
     },
@@ -165321,7 +165333,7 @@
      "i": [
       "enemy_in_range_low_morale",
       "linear_multiplier",
-      5.0,
+      4.0,
       0.0
      ]
     },
@@ -165530,7 +165542,7 @@
    "ma": 50.0,
    "md": 60.0,
    "charge": 70.0,
-   "ld": 80.0,
+   "ld": 85.0,
    "speed": 80.0,
    "acc": 10.0,
    "rd": 1.0,
@@ -165542,7 +165554,7 @@
    "cls": "com",
    "melee": {
     "dmg": 135.0,
-    "ap": 395.0,
+    "ap": 420.0,
     "interval": 4.0,
     "bvi": 0.0,
     "bvl": 25.0,
@@ -165563,7 +165575,7 @@
    ],
    "regen": 0,
    "res": {
-    "ph": 20.0,
+    "ph": 25.0,
     "mi": 0.0,
     "ma": 0.0,
     "fl": 0.0,
@@ -165590,7 +165602,7 @@
      "i": [
       "enemy_in_range_low_morale",
       "linear_multiplier",
-      5.0,
+      4.0,
       0.0
      ]
     },
@@ -165649,7 +165661,7 @@
    "ma": 50.0,
    "md": 60.0,
    "charge": 70.0,
-   "ld": 80.0,
+   "ld": 85.0,
    "speed": 80.0,
    "acc": 10.0,
    "rd": 1.0,
@@ -165661,7 +165673,7 @@
    "cls": "com",
    "melee": {
     "dmg": 135.0,
-    "ap": 395.0,
+    "ap": 420.0,
     "interval": 4.0,
     "bvi": 0.0,
     "bvl": 25.0,
@@ -165682,7 +165694,7 @@
    ],
    "regen": 0,
    "res": {
-    "ph": 20.0,
+    "ph": 25.0,
     "mi": 0.0,
     "ma": 0.0,
     "fl": 0.0,
@@ -165709,7 +165721,7 @@
      "i": [
       "enemy_in_range_low_morale",
       "linear_multiplier",
-      5.0,
+      4.0,
       0.0
      ]
     },
@@ -166114,7 +166126,7 @@
      "i": [
       "enemy_in_range_low_morale",
       "linear_multiplier",
-      5.0,
+      4.0,
       0.0
      ]
     },
@@ -166508,7 +166520,7 @@
      "i": [
       "enemy_in_range_low_morale",
       "linear_multiplier",
-      5.0,
+      4.0,
       0.0
      ]
     },
@@ -166589,7 +166601,7 @@
    ],
    "regen": 0,
    "res": {
-    "ph": 20.0,
+    "ph": 25.0,
     "mi": 0.0,
     "ma": 0.0,
     "fl": 0.0,
@@ -167088,7 +167100,7 @@
    "cls": "inf_mel",
    "melee": {
     "dmg": 125.0,
-    "ap": 375.0,
+    "ap": 400.0,
     "interval": 4.0,
     "bvi": 0.0,
     "bvl": 0.0,
@@ -167109,7 +167121,7 @@
    ],
    "regen": 0,
    "res": {
-    "ph": 20.0,
+    "ph": 25.0,
     "mi": 0.0,
     "ma": 0.0,
     "fl": 0.0,
@@ -167142,6 +167154,18 @@
       ]
      ],
      "t": "e"
+    },
+    {
+     "k": "wh3_main_unit_passive_feasting_on_fear",
+     "e": [],
+     "t": "s",
+     "h": 0.004,
+     "i": [
+      "enemy_in_range_low_morale",
+      "linear_multiplier",
+      4.0,
+      0.0
+     ]
     },
     {
      "k": "wh3_main_unit_passive_single_entity",
@@ -167328,7 +167352,7 @@
      "i": [
       "enemy_in_range_low_morale",
       "linear_multiplier",
-      5.0,
+      4.0,
       0.0
      ]
     },
@@ -167814,12 +167838,12 @@
    "ma": 50.0,
    "md": 50.0,
    "charge": 40.0,
-   "ld": 80.0,
+   "ld": 85.0,
    "speed": 90.0,
    "acc": 10.0,
    "rd": 1.0,
-   "rw": 1.6,
-   "per": 10.053,
+   "rw": 1.8,
+   "per": 11.31,
    "mass": 3500.0,
    "caste": "lord",
    "cat": "inf_melee",
@@ -167846,7 +167870,7 @@
    ],
    "regen": 0,
    "res": {
-    "ph": 20.0,
+    "ph": 25.0,
     "mi": 0.0,
     "ma": 0.0,
     "fl": 0.0,
@@ -167911,12 +167935,12 @@
    "ma": 50.0,
    "md": 50.0,
    "charge": 40.0,
-   "ld": 80.0,
+   "ld": 85.0,
    "speed": 90.0,
    "acc": 10.0,
    "rd": 1.0,
-   "rw": 1.6,
-   "per": 10.053,
+   "rw": 1.8,
+   "per": 11.31,
    "mass": 3500.0,
    "caste": "lord",
    "cat": "inf_melee",
@@ -167943,7 +167967,7 @@
    ],
    "regen": 0,
    "res": {
-    "ph": 20.0,
+    "ph": 25.0,
     "mi": 0.0,
     "ma": 0.0,
     "fl": 0.0,
@@ -169192,7 +169216,7 @@
    ],
    "regen": 0,
    "res": {
-    "ph": 20.0,
+    "ph": 25.0,
     "mi": 0.0,
     "ma": 0.0,
     "fl": 0.0,
@@ -169816,12 +169840,12 @@
    "ma": 45.0,
    "md": 45.0,
    "charge": 35.0,
-   "ld": 75.0,
+   "ld": 80.0,
    "speed": 90.0,
    "acc": 10.0,
    "rd": 1.0,
-   "rw": 1.6,
-   "per": 10.053,
+   "rw": 1.7,
+   "per": 10.681,
    "mass": 3500.0,
    "caste": "monster",
    "cat": "inf_melee",
@@ -169848,7 +169872,7 @@
    ],
    "regen": 0,
    "res": {
-    "ph": 20.0,
+    "ph": 25.0,
     "mi": 0.0,
     "ma": 0.0,
     "fl": 0.0,
@@ -171861,7 +171885,7 @@
    "role": "monster",
    "group": "wh3_main_kho_bloodthirster",
    "men": 1.0,
-   "hp": 7732.0,
+   "hp": 8132.0,
    "armour": 70.0,
    "ma": 73.0,
    "md": 54.0,
@@ -171877,8 +171901,8 @@
    "cat": "inf_melee",
    "cls": "inf_mel",
    "melee": {
-    "dmg": 160.0,
-    "ap": 380.0,
+    "dmg": 140.0,
+    "ap": 400.0,
     "interval": 4.0,
     "bvi": 0.0,
     "bvl": 35.0,
@@ -171899,7 +171923,7 @@
    "ror": 1,
    "regen": 0,
    "res": {
-    "ph": 20.0,
+    "ph": 25.0,
     "mi": 0.0,
     "ma": 35.0,
     "fl": 0.0,
@@ -172062,7 +172086,7 @@
    "ma": 67.0,
    "md": 56.0,
    "charge": 20.0,
-   "ld": 85.0,
+   "ld": 90.0,
    "speed": 36.0,
    "acc": 10.0,
    "rd": 1.0,
@@ -172095,7 +172119,7 @@
    "ror": 1,
    "regen": 0,
    "res": {
-    "ph": 20.0,
+    "ph": 25.0,
     "mi": 0.0,
     "ma": 0.0,
     "fl": 0.0,
@@ -172271,7 +172295,7 @@
    "cls": "inf_mel",
    "melee": {
     "dmg": 125.0,
-    "ap": 375.0,
+    "ap": 400.0,
     "interval": 4.0,
     "bvi": 0.0,
     "bvl": 0.0,
@@ -172288,12 +172312,13 @@
    "at": [
     "causes_fear",
     "causes_terror",
-    "devastating_flanker"
+    "devastating_flanker",
+    "unyielding_assault"
    ],
    "ror": 1,
    "regen": 0,
    "res": {
-    "ph": 20.0,
+    "ph": 25.0,
     "mi": 0.0,
     "ma": 0.0,
     "fl": 0.0,
@@ -172333,7 +172358,7 @@
      "i": [
       "enemy_in_range_low_morale",
       "linear_multiplier",
-      5.0,
+      4.0,
       0.0
      ]
     },
@@ -172372,12 +172397,12 @@
    "ma": 56.0,
    "md": 56.0,
    "charge": 35.0,
-   "ld": 85.0,
+   "ld": 90.0,
    "speed": 90.0,
    "acc": 10.0,
    "rd": 1.0,
-   "rw": 1.6,
-   "per": 10.053,
+   "rw": 1.7,
+   "per": 10.681,
    "mass": 3500.0,
    "caste": "monster",
    "cat": "inf_melee",
@@ -172405,7 +172430,7 @@
    "ror": 1,
    "regen": 0,
    "res": {
-    "ph": 20.0,
+    "ph": 25.0,
     "mi": 0.0,
     "ma": 0.0,
     "fl": 0.0,
@@ -175829,12 +175854,12 @@
    "ma": 45.0,
    "md": 45.0,
    "charge": 35.0,
-   "ld": 75.0,
+   "ld": 80.0,
    "speed": 90.0,
    "acc": 10.0,
    "rd": 1.0,
-   "rw": 1.6,
-   "per": 10.053,
+   "rw": 1.7,
+   "per": 10.681,
    "mass": 3500.0,
    "caste": "lord",
    "cat": "inf_melee",
@@ -175861,7 +175886,7 @@
    ],
    "regen": 0,
    "res": {
-    "ph": 20.0,
+    "ph": 25.0,
     "mi": 0.0,
     "ma": 0.0,
     "fl": 0.0,
@@ -191417,7 +191442,7 @@
    "role": "cav_melee",
    "group": "wh_dlc06_grn_squig_sword",
    "men": 40.0,
-   "hp": 102.0,
+   "hp": 105.0,
    "armour": 25.0,
    "ma": 36.0,
    "md": 28.0,
@@ -191605,11 +191630,11 @@
    "role": "cav_melee",
    "group": "wh_dlc06_grn_squig_sword",
    "men": 40.0,
-   "hp": 102.0,
+   "hp": 105.0,
    "armour": 25.0,
    "ma": 28.0,
    "md": 20.0,
-   "charge": 32.0,
+   "charge": 35.0,
    "ld": 60.0,
    "speed": 82.0,
    "acc": 10.0,
@@ -191812,9 +191837,9 @@
    "role": "lord",
    "group": "lord",
    "men": 1.0,
-   "hp": 4420.0,
+   "hp": 4620.0,
    "armour": 55.0,
-   "ma": 45.0,
+   "ma": 50.0,
    "md": 53.0,
    "charge": 65.0,
    "ld": 60.0,
@@ -192613,7 +192638,7 @@
    "role": "beast",
    "group": "wh_dlc06_grn_squig",
    "men": 40.0,
-   "hp": 133.0,
+   "hp": 138.0,
    "armour": 50.0,
    "ma": 26.0,
    "md": 20.0,
@@ -196783,8 +196808,8 @@
    "speed": 90.0,
    "acc": 10.0,
    "rd": 1.0,
-   "rw": 1.6,
-   "per": 10.053,
+   "rw": 1.7,
+   "per": 10.681,
    "mass": 3500.0,
    "caste": "lord",
    "cat": "inf_melee",
@@ -196812,7 +196837,7 @@
    ],
    "regen": 0,
    "res": {
-    "ph": 20.0,
+    "ph": 25.0,
     "mi": 40.0,
     "ma": 25.0,
     "fl": 0.0,
@@ -205368,8 +205393,8 @@
    "speed": 90.0,
    "acc": 10.0,
    "rd": 1.0,
-   "rw": 1.6,
-   "per": 10.053,
+   "rw": 1.7,
+   "per": 10.681,
    "mass": 3500.0,
    "caste": "lord",
    "cat": "inf_melee",
@@ -205396,7 +205421,7 @@
    ],
    "regen": 0,
    "res": {
-    "ph": 20.0,
+    "ph": 25.0,
     "mi": 0.0,
     "ma": 0.0,
     "fl": 0.0,
