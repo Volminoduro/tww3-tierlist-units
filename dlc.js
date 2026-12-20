@@ -13,6 +13,8 @@
   let okPack = [];
   const recalc = () => { okPack = DLC.packs.map(sets => sets.some(ps => ps.every(owned))); };
   DLCX.ok = u => !DLCX.on || !u.pk || u.pk.some(i => okPack[i]);
+  DLCX.owned = owned;
+  DLCX.hasMissing = () => keys.some(k => !owned(k));
   recalc();
   const jeu = k => /^TW_WH1_/.test(k) ? 1 : /^TW_WH2_/.test(k) ? 2 : /^TW_WH3_/.test(k) ? 3 : 0;
   const GROUPS = {3: "Total War: Warhammer III", 2: "Total War: Warhammer II", 1: "Total War: Warhammer", 0: "Autres contenus"};

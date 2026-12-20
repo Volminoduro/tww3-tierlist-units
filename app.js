@@ -422,6 +422,43 @@ function facBlock(u){
  const fl=facsInScope(u,k); if(!fl.length) return "";
  return `<div class="dfac"><small>Disponible chez</small><div class="fis">${facIcons(u,k)}</div></div>`;
 }
+/* Origine DLC de l'unité dans la fiche : jeux/DLC qui la débloquent (dédoublonnés, triés par jeu puis ordre de sortie, facteur commun extrait si présent, liens Steam). */
+function dlcBlock(u){
+ const DLC=D.dlc, P=DLC&&DLC.products;
+ if(!P||!Object.keys(P).length) return "";
+ if(!u.pk||!u.pk.length) return `<div class="ddlc"><small>Origine (DLC)</small><div class="ddlc-list"><span class="ddlc-it free">Inclus (aucun DLC requis)</span></div></div>`;
+ const jeu=k=>/^TW_WH1_/.test(k)?1:/^TW_WH2_/.test(k)?2:/^TW_WH3_/.test(k)?3:4;
+ const cmpP=(a,b)=>jeu(a)-jeu(b)||((P[a].o||0)-(P[b].o||0))||P[a].n.localeCompare(P[b].n);
+ const raw=[], seen=new Set();
+ for(const i of u.pk) for(const ps of (DLC.packs[i]||[])){
+  const clean=[...new Set(ps.filter(k=>P[k]))].sort(cmpP);
+  if(!clean.length) continue;
+  const key=clean.join("|");
+  if(!seen.has(key)){ seen.add(key); raw.push(clean); }
+ }
+ if(!raw.length) return "";
+ const min=raw.filter(a=>!raw.some(b=>b.length<a.length&&b.every(x=>a.includes(x))));
+ const common=min.length>1?min[0].filter(k=>min.every(s=>s.includes(k))):[];
+ const rest=(common.length?min.map(s=>s.filter(k=>!common.includes(k))):min).filter(s=>s.length);
+ rest.sort((a,b)=>a.length-b.length||cmpP(a[0],b[0]));
+ const hasMiss=!!(DLCX.hasMissing&&DLCX.hasMissing());
+ const pill=k=>{
+  const p=P[k], g=/^TW_WH([123])_/.exec(k);
+  const tag=g&&!/^Total War:\s*WARHAMMER/i.test(p.n)?`<i class="ddlc-g">WH${g[1]}</i>`:"";
+  const fr=p.free?`<em class="ddlc-f">gratuit</em>`:"";
+  const miss=hasMiss&&DLCX.owned&&!DLCX.owned(k);
+  const cls=`ddlc-it${p.free?" free":""}${miss?" miss":""}`;
+  const tip=miss?(p.sid?"Non possédé dans « Mes DLC » — voir sur Steam":"Non possédé dans « Mes DLC »"):(p.sid?"Voir sur Steam":"");
+  const body=`${tag}<span>${htmlEsc(p.n)}</span>${fr}`;
+  return p.sid?`<a class="${cls}" href="https://store.steampowered.com/app/${p.sid}" target="_blank" rel="noopener" title="${tip}">${body}</a>`:`<span class="${cls}"${tip?` title="${tip}"`:""}>${body}</span>`;
+ };
+ const grp=s=>s.length===1?pill(s[0]):`<span class="ddlc-grp">${s.map(pill).join(`<b class="ddlc-plus">+</b>`)}</span>`;
+ const shown=rest.length>5?rest.slice(0,4):rest, extra=rest.length>5?rest.slice(4):[];
+ const head=common.length?`${common.map(pill).join(`<b class="ddlc-plus">+</b>`)}<span class="ddlc-sep">+ un au choix :</span>`:"";
+ const more=extra.length?`<details class="ddlc-more"><summary>+ ${extra.length} autres</summary><div class="ddlc-list">${extra.map(grp).join("")}</div></details>`:"";
+ const lbl=rest.length>1&&!common.length?"Origine (DLC — un au choix)":"Origine (DLC)";
+ return `<div class="ddlc"><small>${lbl}</small><div class="ddlc-list">${head}${shown.map(grp).join("")}</div>${more}</div>`;
+}
 function usageBlock(x){
  const ks=ARCHK.slice().sort((a,b)=>x.pct[b]-x.pct[a]), top=ks.slice(0,3), rest=ks.slice(3);
  const px=CMP?pinnedX():null, row=k=>srow("u_"+k,ARCH[k],x.pct[k],x.pct[k],x.pct[k],"Percentile parmi les unités affichées",false,px?ptag(x.pct[k],px.pct[k]):"");
@@ -454,6 +491,7 @@ function detail(x){const u=x.u,m=u.melee,r=u.ranged;
  <div class="dbrief">${fullPic(u)}${briefTiles(list)}</div></div>
  ${compareHead(u)}
  ${facBlock(u)}
+ ${dlcBlock(u)}
  ${usageBlock(x)}
  ${duelPanel(u)}
  ${abilBlock(u)}

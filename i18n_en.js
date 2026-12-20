@@ -455,5 +455,13 @@ Object.assign(I18N.dict, {
   "Contact mêlée à # s": "Melee contact at # s",
   "Hors mêlée (à distance)": "Out of melee (ranged)",
   " · à distance": " · ranged",
-  " · approche": " · approaching"
+  " · approche": " · approaching",
+  "Origine (DLC)": "Origin (DLC)",
+  "Origine (DLC — un au choix)": "Origin (DLC — any of)",
+  "Inclus (aucun DLC requis)": "Included (no DLC required)",
+  "+ un au choix :": "+ any of:",
+  "gratuit": "free",
+  "+ # autres": "+ # more",
+  "Non possédé dans « Mes DLC » — voir sur Steam": "Not owned in \"My DLC\" — view on Steam",
+  "Non possédé dans « Mes DLC »": "Not owned in \"My DLC\""
 });
