@@ -216,6 +216,21 @@ button,nav button,.cp-go{transition:filter .12s,color .12s,background-color .12s
 .svbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:7px 12px;border:1px solid var(--gold3);border-radius:3px;background:linear-gradient(#1e1710,#120e0a);font-size:12px}
 .svb-t{font:700 12px var(--serif);color:var(--gold2)}.svb-it{display:inline-flex;align-items:center;gap:5px;padding:2px 6px;border:1px solid var(--b);border-radius:3px;background:#0d0a07}
 .svb-it button{padding:1px 6px;font-size:11px}.sva-act{display:inline-flex;gap:4px;margin-left:6px}
+/* Origine DLC dans la fiche d'unité */
+#detail .ddlc{margin:8px 0 6px}#detail .ddlc>small{color:var(--m);font-size:11px;display:block}
+.ddlc-list{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:4px}
+.ddlc-it{display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border:1px solid var(--gold3);border-radius:3px;background:#16110c;color:var(--t);font-size:11.5px;line-height:1.35;text-decoration:none}
+a.ddlc-it:hover{border-color:var(--gold);color:#fff;background:#241b12}
+.ddlc-it.free{border-color:#3a6b48;background:#111d15;color:#cfead6}
+a.ddlc-it.free:hover{border-color:#5fa874;color:#fff}
+.ddlc-it.miss{opacity:.58;border-style:dashed;border-color:#8a4538}
+.ddlc-g{font:700 9.5px/1 var(--serif);padding:1px 4px;border-radius:2px;background:#c9a45a22;color:var(--gold2);letter-spacing:.04em}
+.ddlc-f{font:600 10px/1 var(--sans);font-style:normal;padding:1px 4px;border-radius:2px;background:#3a6b4844;color:#8ce08a}
+.ddlc-grp{display:inline-flex;flex-wrap:wrap;align-items:center;gap:3px;padding:2px 4px;border:1px solid #ffffff14;border-radius:4px;background:#0b090766}
+.ddlc-plus{color:var(--gold);font-size:11px;padding:0 1px}
+.ddlc-sep{color:var(--m);font-size:11px;padding:0 2px}
+.ddlc-more{margin-top:4px}.ddlc-more>summary{cursor:pointer;color:var(--gold);font-size:11px;user-select:none;width:fit-content}
+.ddlc-more>summary:hover{color:var(--gold2)}
 
 
 
