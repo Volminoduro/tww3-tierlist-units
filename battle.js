@@ -159,18 +159,18 @@ document.querySelectorAll(".army").forEach(el => {
   ROSTER[side] = {mark, del: delOne};
   fs.onchange = () => { fill(); saveArmy(); }; fill(); document.addEventListener("rorchange", fill);
   // Protection de l'arrière (tireurs, artillerie) : réglage manuel ou automatique selon la composition
-  $$("details", el).insertAdjacentHTML("beforebegin", `<div class="prot"><label class="sl ck"><input type="checkbox" id="pr${side}" checked><span title="Chaque unité adverse au contact n'attaque qu'UNE de vos unités : d'abord votre ligne de front, puis vos tireurs, puis votre artillerie, seulement quand la couche précédente est détruite ou que sa surface de contact (largeur du front, rangs) est saturée. Décochée : les coups sont répartis au prorata des hommes de chaque unité.">Priorité de cible : mêlée, puis tireurs, puis artillerie</span></label>
+  $$(".bonbox", el).insertAdjacentHTML("beforebegin", `<div class="prot"><label class="sl ck"><input type="checkbox" id="pr${side}" checked><span title="Chaque unité adverse au contact n'attaque qu'UNE de vos unités : d'abord votre ligne de front, puis vos tireurs, puis votre artillerie, seulement quand la couche précédente est détruite ou que sa surface de contact (largeur du front, rangs) est saturée. Décochée : les coups sont répartis au prorata des hommes de chaque unité.">Priorité de cible : mêlée, puis tireurs, puis artillerie</span></label>
     <div class="ph"><small id="pr${side}h"></small></div></div>`);
-  $$(".prot", el).insertAdjacentHTML("beforebegin", `<div class="lordbox"><div class="lbl-row"><div class="lbl">Seigneur (effets par défaut)</div><label class="lv50-chk" title="Appliquer automatiquement les compétences optimales de ce seigneur au niveau 50"><input type="checkbox" class="lv50"> Niv. 50</label></div><div class="lpick" role="group" aria-label="Seigneur"></div><ul class="lfxl"></ul></div>`);
+  $$(".advbox", el).insertAdjacentHTML("beforebegin", `<div class="lordbox"><div class="lbl-row"><div class="lbl">Seigneur (effets par défaut)</div><label class="lv50-chk" title="Appliquer automatiquement les compétences optimales de ce seigneur au niveau 50"><input type="checkbox" class="lv50"> Niv. 50</label></div><div class="lpick" role="group" aria-label="Seigneur"></div><ul class="lfxl"></ul></div>`);
   $$(".lpick", el).addEventListener("mouseover", e => { const t = e.target.closest(".rt"), box = $$(".lpick", el).nextElementSibling; if (t && box && box.classList.contains("rinfo")) box.textContent = t.dataset.tip; });
   $$(".lpick", el).onclick = e => { const b = e.target.closest("button[data-lv]"); if (!b) return; LORD[side].sel = b.dataset.lv; renderLordOptions(side); saveArmy(); scheduleAuto(); };
   $$(".lv50", el).onchange = e => { LORD[side].lv50 = e.target.checked; if (e.target.checked && window.loadSkills && !window.TWW3_SKILLS) { window.loadSkills().then(() => { renderLordList(side); scheduleAuto(); }); } renderLordList(side); saveArmy(); scheduleAuto(); };
   /* Conditions de bataille : n'activent QUE les bonus de stats conditionnels du seigneur et des compétences (« +X en attaque pendant une embuscade »…) ; le simulateur ne modélise pas la situation elle-même (embuscade, siège, terrain, nuit) */
-  $$(".lordbox", el).insertAdjacentHTML("afterend", `<details class="ctxbox"><summary>Conditions de bataille (bonus conditionnels du seigneur)</summary><p class="ctxnote">Ces cases n'activent que les <b>bonus de stats conditionnels du seigneur</b> et de ses compétences ; le simulateur ne modélise pas la situation elle-même (embuscade, siège, terrain, nuit : aucun effet sur le déroulement).</p><div class="ctxg">${CTX_BOX.map(([k, l]) => `<label class="chk"><input type="checkbox" data-c="${k}"> ${l}</label>`).join("")}
-    <label class="lab"><select data-c="terrain">${Object.entries(CTX_TERRAIN).map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select></label></div></details>`);
-  const cb = $$(".ctxbox", el); cb.onchange = e => { const k = e.target.dataset.c; if (!k) return; CTX[side][k] = e.target.type === "checkbox" ? e.target.checked : e.target.value; renderLordList("A"); renderLordList("B"); saveArmy(); scheduleAuto(); };
+  $$(".prot", el).insertAdjacentHTML("beforebegin", `<div class="ctxbox"><div class="lbl">Conditions de bataille (bonus conditionnels du seigneur)</div><p class="ctxnote">Ces cases n'activent que les <b>bonus de stats conditionnels du seigneur</b> et de ses compétences ; le simulateur ne modélise pas la situation elle-même (embuscade, siège, terrain, nuit : aucun effet sur le déroulement).</p><div class="ctxg">${CTX_BOX.map(([k, l]) => `<label class="chk"><input type="checkbox" data-c="${k}"> ${l}</label>`).join("")}
+    <label class="lab"><select data-c="terrain">${Object.entries(CTX_TERRAIN).map(([k, l]) => `<option value="${k}">${l}</option>`).join("")}</select></label></div></div>`);
+  const cb = $$(".ctxbox", el); cb.onchange = e => { const k = e.target.dataset.c; if (!k) return; CTX[side][k] = e.target.type === "checkbox" ? e.target.checked : e.target.value; markAdv(side); renderLordList("A"); renderLordList("B"); saveArmy(); scheduleAuto(); };
   fs.addEventListener("change", () => { renderLordOptions(side); updateSum(side, SUMV[side].n, SUMV[side].up); }); renderLordOptions(side);
-  $$(`#pr${side}`, el).onchange = e => { BON[side].prot = e.target.checked ? 100 : 0; scheduleAuto(); };
+  $$(`#pr${side}`, el).onchange = e => { BON[side].prot = e.target.checked ? 100 : 0; markAdv(side); scheduleAuto(); };
   $$(".bon", el).innerHTML = Object.entries(BONLAB).map(([k,l]) => `<label class="sl"><span>${l}</span><b id="b${side}${k}">0</b><input type="range" min="0" max="50" value="0" data-k="${k}"></label>`).join("");
   $$(".bon", el).oninput = e => { const k = e.target.dataset.k; BON[side][k] = +e.target.value; $("#b"+side+k).textContent = e.target.value; draw(side); };
   const mb = $$(".match", el), other = side === "A" ? "B" : "A";
@@ -263,7 +263,13 @@ window.loadBattleArmy = (side, facKey, pairs, lordSel, lv50) => {
   if (LORD[side].lv50 && window.loadSkills && !window.TWW3_SKILLS) window.loadSkills().then(() => { renderLordList(side); scheduleAuto(); });
   draw(side); renderLordOptions(side);
 };
+/* « Réglages avancés » (replié par défaut) : le titre signale qu'au moins un réglage diffère du défaut (condition ou terrain, priorité de cible décochée, bonus) */
+function markAdv(side) {
+  const on = Object.values(CTX[side] || {}).some(Boolean) || !BON[side].prot || Object.keys(BONLAB).some(k => BON[side][k] > 0);
+  $$(`.army[data-side=${side}] .advmod`).hidden = !on;
+}
 function draw(side) {
+  markAdv(side);
   const el = $$(`.army[data-side=${side}]`), a = ARMY[side];
   $$(".list", el).innerHTML = a.map((e,i) => `<div class="it"><span class="nm">${portrait(e.u,"s")}<span>${roricon(e.u)}${e.u.name} ${gtier(e.u)}<br><small>${ROLES[e.u.role]||e.u.role}</small></span></span>
     <input type="number" min="1" max="${MAX_ARMY - (countOf(side) - e.count)}" value="${e.count}" data-i="${i}"><span class="up" title="Coût de recrutement par unité">${Math.round(upk(side,e))} or<br><small>= ${fmt(upk(side,e)*e.count)}</small></span><button type="button" class="rinf-l" data-id="${htmlEsc(e.u.id)}" title="Voir la fiche de l'unité">i</button><button class="x" data-i="${i}">✕</button></div>`).join("") || "<small>Ajoute des unités ci-dessus.</small>";

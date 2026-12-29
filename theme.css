@@ -79,7 +79,7 @@ button,nav button,.cp-go{transition:filter .12s,color .12s,background-color .12s
 :is(.army,.mtab,.cp-units) .rt .rcap em{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font:600 9px/1.08 var(--sans);font-style:normal;color:#f4e9d0;text-shadow:0 1px 1px #000}
 :is(.army,.mtab,.cp-units) .rt .rcap i{font:700 10px var(--sans);font-style:normal;color:var(--gold2)}
 :is(.army,.mtab,.cp-units) .rt .lnone{position:absolute;inset:0 0 34px;display:grid;place-items:center;font:700 26px var(--serif);color:var(--gold3)}
-.lordbox .lbl{font:700 11px var(--serif);letter-spacing:.12em;text-transform:uppercase;color:#d9c48f;margin-bottom:6px}
+:is(.lordbox,.army) .lbl{font:700 11px var(--serif);letter-spacing:.12em;text-transform:uppercase;color:#d9c48f;margin-bottom:6px}
 .lpick{display:flex;flex-wrap:wrap;gap:6px;max-height:200px;overflow:auto;padding:6px;border:1px solid var(--b);border-radius:3px;background:linear-gradient(#0d0a07dd,#14100bdd);box-shadow:inset 0 0 14px #000a;margin-bottom:6px}
 :is(.army,.mtab,.cp-units) .rt.lt.on{border-color:var(--gold2);box-shadow:0 0 0 1px var(--gold2),0 0 12px #e8cd8a77}
 :is(.army,.mtab,.cp-units) .rt .rn{position:absolute;top:3px;right:3px;z-index:3;display:none;min-width:22px;padding:0 5px;border-radius:10px;background:var(--blood);border:1px solid var(--gold2);color:#fff;font:700 12px/18px var(--serif);text-align:center}
@@ -231,6 +231,10 @@ a.ddlc-it.free:hover{border-color:#5fa874;color:#fff}
 .ddlc-sep{color:var(--m);font-size:11px;padding:0 2px}
 .ddlc-more{margin-top:4px}.ddlc-more>summary{cursor:pointer;color:var(--gold);font-size:11px;user-select:none;width:fit-content}
 .ddlc-more>summary:hover{color:var(--gold2)}
-
-
-
+/* Combat d'armées : titres de section et réglages avancés */
+.army>.lbl{margin:6px 0 -2px}
+.advbox{border:1px solid var(--gold3);border-radius:3px;background:#0b090766}.advbox>summary{padding:8px 12px}.advmod{color:var(--gold2)}
+.advbox>:not(summary){margin:0;padding:10px 12px;border:0;border-top:1px solid var(--gold3);border-radius:0;background:none}
+.ctxbox .ctxnote{margin:0 0 6px;padding:0}.ctxbox .ctxg{padding:0}
+.prot .sl.ck{display:flex;gap:8px;align-items:flex-start;margin:0;cursor:pointer}.prot .sl.ck input{flex:none;width:auto;margin:2px 0 0}
+@media (min-width:1280px){#bstick{grid-template-columns:minmax(150px,1fr) auto minmax(150px,1fr)}#bstick #bparams{gap:6px 9px}#bstick #bparams select{width:170px}}

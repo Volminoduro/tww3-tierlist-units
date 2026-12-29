@@ -2,12 +2,18 @@
 /* Banc d'essai de NON-RÉGRESSION du simulateur (sim.js) : rejoue un jeu fixe de duels (coût équivalent, 20 contre 20) et de batailles d'armées, mesure le temps et
    compare chaque valeur à la référence tools/simbench_ref.json (marges et survies, bit pour bit). Les matrices précalculées data/duels_matrix*.bin sont mélangées aux duels recalculés dans le navigateur :
    une optimisation de sim.js ne doit donc changer AUCUN résultat.
-   Usage : node tools/simbench.js check    (défaut : compare à la référence)
+   Données : « check » rejoue les unités (data/units.json) du commit où la référence a été enregistrée, pas celles du moment : la régénération hebdomadaire des données ne fait donc pas échouer le contrôle, seul un changement
+   du CODE le fait. Avec --data courant : unités actuelles. Si la référence a été modifiée sans être commitée, ou sans historique Git complet : unités actuelles (indiqué à l'écran).
+   Usage : node tools/simbench.js check [--data courant]    (défaut : compare à la référence)
            node tools/simbench.js save     (réenregistre la référence : seulement après un changement VOULU du modèle, puis relancer tools/build_duels.js) */
 const fs = require("fs"), path = require("path");
 const R = path.resolve(__dirname, ".."), MODE = process.argv[2] || "check";
 const Sim = require(path.join(R, "sim.js")), DuelCalc = require(path.join(R, "duelcalc.js"));
-const D = JSON.parse(fs.readFileSync(path.join(R, "data", "units.json"), "utf8"));
+const REF = "tools/simbench_ref.json", git = (...a) => require("child_process").execFileSync("git", a, {cwd: R, encoding: "utf8", maxBuffer: 1 << 28, stdio: ["ignore", "pipe", "ignore"]});
+const refUnits = () => { if (MODE === "save" || process.argv.includes("courant")) return null;
+  try { if (git("status", "--porcelain", "--", REF).trim()) return null; const c = git("log", "-1", "--format=%h", "--", REF).trim(); return c ? {c, t: git("show", `${c}:data/units.json`)} : null; } catch (e) { return null; } };
+const RU = refUnits(), D = JSON.parse(RU ? RU.t : fs.readFileSync(path.join(R, "data", "units.json"), "utf8"));
+console.log(RU ? `unités du commit de la référence (${RU.c})` : "unités actuelles (data/units.json)");
 const units = D.units.filter(u => u.cost > 0 && u.men > 0 && u.hp > 0);
 const DC = DuelCalc.make(Sim, units), n = units.length;
 let seed = 12345; const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
