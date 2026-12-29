@@ -240,7 +240,9 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
      "mine" : réglages de la faction (seigneur, niveau, répartition à la main, technologies) ; "start" : seigneur de DÉPART au niveau lvl, sans technologies (armées de référence).
      Héros (unités de rôle « hero ») : en plus, leurs propres compétences (niveau 50 au mieux en « max », leurs réglages en « mine »).
      Renvoie {st, name, level, sig, lord : copie de l'unité du seigneur avec ses propres effets (ou null), copy(u, force) : copie de u avec les effets d'armée
-     (u de la faction, ou force = true pour toute une race)}. Effets conditionnels (race adverse, terrain…) non appliqués, comme dans la tier list. */
+     (u de la faction, ou force = true pour toute une race), vs(c, tags) : modificateurs (mods de sim.js) que les effets conditionnels « race adverse » (étiquettes « vs:… ») du seigneur,
+     de ses compétences et des technologies donnent à la copie c contre un adversaire portant les étiquettes tags (undefined : aucun), comme dans l'onglet Combat}.
+     copy, lord et sig n'appliquent aucun effet conditionnel, comme la tier list ; les autres conditions (embuscade, terrain, siège, attaque, nuit…) ne sont jamais appliquées ; héros : pas d'effet conditionnel. */
   window.ArmyFX = (f, mode, lvl) => {
     if (mode === "site") mode = MAXON ? "maxtech" : "mine";                                         // « réglages du site » : l'option Max si elle est cochée, sinon les réglages de la faction (seigneur, niveau, technologies)
     const top = mode === "max" || mode === "maxtech";
@@ -249,7 +251,10 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
     const lv = !st ? [] : mode === "mine" ? lordLv(f) : allocateLv(st, level - 1, f, false);
     const tech = mode === "mine" && f ? techEffs(f)
       : mode === "maxtech" && f && techSets(f).length ? techClosure(f, n => !EXCL.has(n.k)).filter(n => n.e.length).flatMap(n => n.e.map(e => toEff(e, "technologie", techName(n)))) : [];   // maxtech : toute l'arbre (exclusives laissées de côté), comme l'option Max
-    const eff = (st ? effOf(st).concat(allocList(st, lv).flatMap(x => x.effs.map(e => toEff(e)))) : []).concat(tech).filter(e => !e.cond);
+    const all = (st ? effOf(st).concat(allocList(st, lv).flatMap(x => x.effs.map(e => toEff(e)))) : []).concat(tech);
+    const eff = all.filter(e => !e.cond);
+    const vsE = (st ? FX.lords[st].effects.filter(e => e.stat && e.cond) : []).concat(all.filter(e => e.cond))             // effets conditionnels « race adverse » (effOf les écarte : repris du seigneur)
+      .filter(e => e.c && !e.c.includes("?") && e.c.some(g => g.startsWith("vs:")));
     const L = st ? FX.lords[st] : null;
     /* Héros : leurs compétences ne modifient que leurs propres stats ; niveau 50 au mieux (« max »), au niveau lvl au mieux (« start » : armées de référence),
        réglages du héros (« mine »), sinon aucune */
@@ -263,7 +268,9 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
       if (Object.keys(m).length) modify(c, m);
       return c; };
     const lu = L && UN[L.unit];
-    return {st, level, name: st ? lordLabel(st) : "", lord: lu ? copy(lu, true) : null, copy, sig: (st ? st + ":" + level + ":" + lv.join("") + ":" + tech.length + ":" + tech.reduce((h, e) => (h * 31 + String(e.stat + e.v).split("").reduce((a, c) => (a * 31 + c.charCodeAt(0)) | 0, 7)) | 0, 0) : "-") + "/" + mode + (mode === "mine" ? "|" + Object.keys(HEROST).map(h => h + heroLv(h).join("")).join(",") : "")};
+    const vs = (c, tags) => { const on = vsE.filter(e => e.c.some(g => tags.has(g))); if (!on.length) return undefined;
+      const m = modsFor(c, L, on); return Object.keys(m).length ? m : undefined; };
+    return {vs, st, level, name: st ? lordLabel(st) : "", lord: lu ? copy(lu, true) : null, copy, sig: (st ? st + ":" + level + ":" + lv.join("") + ":" + tech.length + ":" + tech.reduce((h, e) => (h * 31 + String(e.stat + e.v).split("").reduce((a, c) => (a * 31 + c.charCodeAt(0)) | 0, 7)) | 0, 0) : "-") + "/" + mode + (mode === "mine" ? "|" + Object.keys(HEROST).map(h => h + heroLv(h).join("")).join(",") : "")};
   };
   /* Compétences optimales d'un seigneur à un niveau donné (utilisé par le bouton « Niv. 50 » de l'onglet Combat) */
   const _LSE = {};

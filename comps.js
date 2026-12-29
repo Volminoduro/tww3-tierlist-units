@@ -29,7 +29,7 @@
       <button type="button" id="cpgo" class="cp-go">Chercher les meilleures compositions</button><button type="button" id="cpcntgo" class="cp-cntbtn" title="Chercher une composition qui bat l'armée B actuellement configurée dans « Combat d'armées »">🎯 Contrer l'armée B</button><span id="cpst" class="cp-st"></span></div>
     <div id="cpcnt" class="cp-cnt" hidden></div>
     <div id="cpprog" class="cp-prog" hidden><div class="cp-pbar"><i id="cppfill"></i></div><span id="cpptxt" class="cp-ptxt"></span></div>
-    <details class="cp-how"><summary>Comment ça marche ?</summary><p>Recherche guidée (algorithme évolutionnaire) parmi les unités de la faction (héros compris si la case est cochée). <b>Adversaires</b> : jusqu'à trois armées de chaque faction du classement Elo (section « Classement Elo des factions » plus bas ; le champion et deux armées du top de composition différente, cadre PvP à 12 000 or ou illimité si « Sans budget »), avec leur seigneur. Chaque composition est jouée en <b>bataille complète</b> (même simulateur que « Combat d'armées ») : <b>Précision</b> : en mode rapide la recherche fait charger les deux camps contre la moitié des factions, puis reclasse les meilleures en stratégie automatique ; en mode précis toute la recherche se fait en stratégie automatique (celle de la note affichée) contre une faction sur quatre (3 à 4 fois plus long, compositions meilleures et plus stables). Un pré-filtrage rapide écarte tôt les compositions nettement en retrait sur un échantillon réparti sur tout le classement Elo. Dans les deux cas, les quatre meilleures compositions sont enfin rejouées contre toutes ces armées ; la note est la marge moyenne (part du coût encore en vie, la sienne moins celle de l'adversaire) et « ≈ Elo » situe l'armée dans ce classement. <b>Mode Contre-armée</b> : clique « 🎯 Contrer l'armée B » (ou « 🎯 Trouver un contre » depuis Combat d'armées) pour chercher la meilleure composition contre une armée précise. <b>Avec seigneur</b> : il occupe une des 20 places, son coût entre dans le budget, il combat et ses compétences s'appliquent à ses unités. Le simulateur n'a ni flanquement, ni ciblage, ni terrain : c'est un classement indicatif, à tester en jeu.</p></details>
+    <details class="cp-how"><summary>Comment ça marche ?</summary><p>Recherche guidée (algorithme évolutionnaire) parmi les unités de la faction (héros compris si la case est cochée). <b>Adversaires</b> : jusqu'à trois armées de chaque faction du classement Elo (section « Classement Elo des factions » plus bas ; le champion et deux armées du top de composition différente, cadre PvP à 12 000 or ou illimité si « Sans budget »), avec leur seigneur. Chaque composition est jouée en <b>bataille complète</b> (même simulateur que « Combat d'armées ») : <b>Précision</b> : en mode rapide la recherche fait charger les deux camps contre la moitié des factions, puis reclasse les meilleures en stratégie automatique ; en mode précis toute la recherche se fait en stratégie automatique (celle de la note affichée) contre une faction sur quatre (3 à 4 fois plus long, compositions meilleures et plus stables). Un pré-filtrage rapide écarte tôt les compositions nettement en retrait sur un échantillon réparti sur tout le classement Elo. Dans les deux cas, les quatre meilleures compositions sont enfin rejouées contre toutes ces armées ; la note est la marge moyenne (part du coût encore en vie, la sienne moins celle de l'adversaire) et « ≈ Elo » situe l'armée dans ce classement. <b>Mode Contre-armée</b> : clique « 🎯 Contrer l'armée B » (ou « 🎯 Trouver un contre » depuis Combat d'armées) pour chercher la meilleure composition contre une armée précise. <b>Avec seigneur</b> : il occupe une des 20 places, son coût entre dans le budget, il combat et ses compétences s'appliquent à ses unités. Les effets « contre telle race » (seigneurs des deux camps, compétences et technologies du camp cherché) sont appliqués selon l'adversaire ; les autres conditions (embuscade, terrain, siège, nuit…) ne le sont pas, et le « Classement Elo des factions » garde ses règles, sans effet conditionnel. Le simulateur n'a ni flanquement, ni ciblage, ni terrain : c'est un classement indicatif, à tester en jeu.</p></details>
     <div id="cpres"></div>`;
   $c("#tab-method").before(tab);
   const nb = document.createElement("button"); nb.dataset.tab = "comps"; nb.textContent = "Compositions";
@@ -123,8 +123,8 @@
   const setProg = (pct, txt) => { if (!progEl) return; if (pct == null) { progEl.hidden = true; return; } progEl.hidden = false; pfillEl.style.width = Math.max(0, Math.min(100, pct)).toFixed(1) + "%"; if (txt !== undefined) ptxtEl.textContent = txt; };
   const fmtEta = sec => { sec = Math.max(0, Math.round(sec)); return sec >= 60 ? `${Math.floor(sec / 60)} min ${String(sec % 60).padStart(2, "0")} s` : `${sec} s`; };
   function stop() { if (ctl) { ctl.cancelled = true; ctl.workers.forEach(w => w.terminate()); ctl = null; } setProg(null); goEl.textContent = "Chercher les meilleures compositions"; }
-  function pool(U, panel, lordA) {
-    const P = panel.length, wp = new WorkerPool(workerUrl("compworker.js", {sim: "sim.js"}), hwThreads(), {type: "init", units: U, panel, lordA});
+  function pool(U, panel, lordA, vs) {
+    const P = panel.length, wp = new WorkerPool(workerUrl("compworker.js", {sim: "sim.js"}), hwThreads(), {type: "init", units: U, panel, lordA, ...vs});
     /* Évalue une liste de compositions : renvoie pour chacune les marges contre chaque armée du panel (répartition dynamique, pré-filtrage optionnel cutoff/minN) */
     const evalAll = async (comps, auto, opt) => {
       const out = new Array(comps.length), {cutoff, minN, onItem} = opt || {};
@@ -137,6 +137,39 @@
     };
     return {W: wp.W, workers: wp.workers, evalAll};
   }
+
+  /* Effets « race adverse » (étiquettes « vs:… ») : ceux du camp cherché dépendent de l'armée d'en face (étiquettes de ses unités, comme dans l'onglet Combat) ; une table de mods par signature
+     d'étiquettes, envoyée aux workers. ids : indices (dans UW) des unités cherchées et du seigneur. Renvoie undefined si aucun effet ne s'applique. */
+  const tagsOf = us => { const t = new Set(); for (const u of us) for (const g of window.DuelCalc.raceTags(u)) t.add(g); return t; };
+  const facTags = fk => tagsOf([{cultures: [(D.facInfo[ownFac(fk)] || {}).culture || ""]}]);
+  function vsTables(own, U, ids, panel) {
+    const vsA = [], sigs = new Map(), vsOf = panel.map(spec => { const tags = tagsOf(spec.map(([i]) => U[i])), sig = [...tags].sort().join();
+      if (!sigs.has(sig)) { const t = {}; for (const i of ids) { const m = i < 0 ? undefined : own.vs(U[i], tags); if (m) t[i] = m; }
+        sigs.set(sig, Object.keys(t).length ? vsA.push(t) - 1 : -1); }
+      return sigs.get(sig); });
+    return vsA.length ? {vsA, vsOf} : undefined;
+  }
+  /* Mode Contre-armée : les mods de l'armée cible viennent de l'onglet Combat, qui a évalué les effets « vs:… » de son seigneur contre l'armée A du moment. On les retire ici (à la réception de la cible)
+     et on garde dans e.vs les effets « race adverse » seuls, à réévaluer contre la faction cherchée (cibleMods). Les effets à condition mixte (race ou contexte) restent ceux du Combat. */
+  function prepareTarget(t) {
+    if (!t || !t.units) return t;
+    const sc = t.fac, fac = sc === ALL || isMulti(sc) ? null : isRace(sc) ? mainFacOf(sc.slice(RACE.length)) : sc;
+    const FX = window.TWW3_EFFECTS || {leaders: {}, lords: {}}, sel = t.lord && t.lord.sel, lv50 = !!(t.lord && t.lord.lv50);
+    const st = sel === "auto" ? (FX.leaders[fac] || [])[0] : sel === "none" ? null : sel, lord = st && FX.lords[st];
+    if (!lord) return t;
+    const inProf = PROFILE.on && PROFILE.st === st, sk = inProf ? PROFILE.condEff || [] : lv50 && window.lordSkillEffects ? window.lordSkillEffects(st, 50, fac) : [];
+    const eff = lord.effects.concat(sk).filter(e => e.stat && e.cond && e.c && e.c.length && !e.c.includes("?") && e.c.every(g => g.startsWith("vs:")));
+    const a = window.getBattleArmy && window.getBattleArmy("A"), was = tagsOf((a ? a.units : []).map(e => UNIT_BY_ID[e.id]).filter(Boolean));
+    return {...t, units: t.units.map(e => { const u = UNIT_BY_ID[e.id];
+      if (!u || (u._lm && u.id === lord.unit && !u._pm && !lv50)) return e;                                    // même règle que le Combat : seigneur au niveau PvP, rien à ajouter
+      const vs = eff.filter(x => x.units == null || (x.units === "lord" ? u.id === lord.unit : x.units instanceof Set ? x.units.has(u.id) : x.units.includes(u.id)));
+      if (!vs.length) return e;
+      const base = {ma: u.ma, md: u.md, armour: u.armour, ld: u.ld, charge: u.charge}, m = {...e.mods};
+      for (const x of vs) if (x.c.some(g => was.has(g))) addEffect(m, {...x, v: -x.v}, base);
+      return {...e, mods: m, vs, base}; })};
+  }
+  const targetMods = (e, tags) => { const on = (e.vs || []).filter(x => x.c.some(g => tags.has(g))); if (!on.length) return e.mods;
+    const m = {...e.mods}; for (const x of on) addEffect(m, x, e.base); return m; };
 
   /* Classement Elo des armées (section « Classement Elo des factions ») : par classe de factions, du meilleur au moins bon, le champion et jusqu'à NARM-1 autres armées du top, choisies pour leur composition différente
      (parts du coût par type), de sorte que le panel d'adversaires couvre plus de styles que les seuls champions */
@@ -186,12 +219,13 @@
     if (!candL.length) { stEl.textContent = "Aucune unité disponible avec tes filtres."; return; }
     const lordA = withLord ? add(own.lord, 0) : -1, lordCost = withLord ? own.lord.cost : 0;
     const Bc = B ? Math.max(0, B - lordCost) : 0;                                   // budget des unités (le seigneur est payé d'abord)
-    /* Adversaires : le champion (meilleure armée) de chaque classe de factions du classement Elo des factions (data/comps_pool*.json), avec les effets non conditionnels de son seigneur,
-       comme dans le calcul de ce classement. Cadre de budget : 12 000 (PvP) ou illimité si « Sans budget ». */
+    /* Adversaires : le champion (meilleure armée) de chaque classe de factions du classement Elo des factions (data/comps_pool*.json), avec les effets de son seigneur non conditionnels
+       et ceux « contre la race » de la faction cherchée (le classement Elo lui-même n'applique que les premiers). Cadre de budget : 12 000 (PvP) ou illimité si « Sans budget ». */
     stEl.textContent = "Chargement du classement Elo…"; setProg(2, "Chargement du classement Elo…"); const my0 = ctl = {cancelled: false, workers: []};
     const opps = await loadPool(B); if (ctl !== my0) return; if (!opps) { ctl = null; setProg(null); stEl.textContent = "Classement Elo indisponible (data/comps_pool*.json)."; return; }
     const LF = (window.TWW3_EFFECTS || {}).lords || {}, STOF = {}; for (const [st, l] of Object.entries(LF)) STOF[l.unit] ??= st;
-    const armyOf = c => { const ids = c.filter(([id]) => UNIT_BY_ID[id]), lid = (ids.find(([id]) => UNIT_BY_ID[id].role === "lord") || [])[0], lf = lid && LF[STOF[lid]], eff = lf ? lf.effects.filter(e => e.stat && !e.cond) : [];
+    const mine = facTags(fk);
+    const armyOf = c => { const ids = c.filter(([id]) => UNIT_BY_ID[id]), lid = (ids.find(([id]) => UNIT_BY_ID[id].role === "lord") || [])[0], lf = lid && LF[STOF[lid]], eff = lf ? lf.effects.filter(e => e.stat && (!e.cond || (e.c && !e.c.includes("?") && e.c.some(g => mine.has(g))))) : [];
       return ids.map(([id, n]) => { const u = FX0.copy(UNIT_BY_ID[id], true), m = {};
         for (const x of eff) if (x.units == null || (x.units === "lord" ? id === lf.unit : x.units.includes(id))) addEffect(m, x, u);
         return [add(u, 0), n, Object.keys(m).length ? m : undefined]; }); };
@@ -199,7 +233,8 @@
     const fast = qEl.value === "fast", stride = fast ? 2 : 4, flat = []; opps.forEach((o, k) => o.arms.forEach((a, j) => flat.push({k, j, elo: a.elo, ty: a.ty, c: a.c})));
     const panelF = flat.map(f => armyOf(f.c)), sidx = stratify(flat.map((f, i) => i).filter(i => flat[i].j === 0 && flat[i].k % stride === 0)), panelL = sidx.map(i => panelF[i]);
     const ctxF = mkCtx(opps, flat), ctxS = mkCtx(opps, sidx.map(i => flat[i]));
-    let my = ctl = {cancelled: false, workers: []}, P0 = pool(UW, panelL, lordA); my.workers = P0.workers;
+    const ids = candL.concat(lordA);
+    let my = ctl = {cancelled: false, workers: []}, P0 = pool(UW, panelL, lordA, vsTables(own, UW, ids, panelL)); my.workers = P0.workers;
     goEl.textContent = "Arrêter"; const t0 = Date.now(), rnd = mulberry(Date.now() & 0xffff);
     const seen = new Map();   // clé -> {c, m (marges), s (note)}
     let totalBattles = 0, totalPruned = 0;
@@ -264,7 +299,7 @@
       }
       say(`Note finale : ${top.length} compositions contre les ${panelF.length} armées du panel complet…`);
       updProg(0.86, `Note finale (${top.length} × ${panelF.length} armées)…`);
-      P0.workers.forEach(w => w.terminate()); const P1 = pool(UW, panelF, lordA); my.workers = P1.workers;   // panel complet : nouveaux workers
+      P0.workers.forEach(w => w.terminate()); const P1 = pool(UW, panelF, lordA, vsTables(own, UW, ids, panelF)); my.workers = P1.workers;   // panel complet : nouveaux workers
       const {out: fin, played: p1} = await P1.evalAll(top.map(x => x.c), true, {onItem: (d, tot) => updProg(0.86 + 0.13 * d / Math.max(1, tot), `Note finale (${d}/${tot})`)}); if (my.cancelled) throw new Error("annulé");
       totalBattles += p1;
       const seenF = new Map(top.map((x, q) => [ckey(x.c), {c: x.c, m: fin[q], s: fin[q].reduce((a, b) => a + b, 0) / fin[q].length}]));
@@ -336,9 +371,10 @@
     if (!candL.length) { stEl.textContent = "Aucune unité disponible avec tes filtres."; return; }
     const lordA = withLord ? add(own.lord, 0) : -1, lordCost = withLord ? own.lord.cost : 0;
     const Bc = B ? Math.max(0, B - lordCost) : 0;
-    const targetSpec = T.units.filter(e => UNIT_BY_ID[e.id]).map(e => [add(FX0.copy(UNIT_BY_ID[e.id], true), 0), e.count, e.mods]);
+    const mine = facTags(fk);
+    const targetSpec = T.units.filter(e => UNIT_BY_ID[e.id]).map(e => [add(FX0.copy(UNIT_BY_ID[e.id], true), 0), e.count, targetMods(e, mine)]);
     if (!targetSpec.length) { stEl.textContent = "Armée cible vide."; return; }
-    let my = ctl = {cancelled: false, workers: []}, P0 = pool(UW, [targetSpec], lordA); my.workers = P0.workers;
+    let my = ctl = {cancelled: false, workers: []}, P0 = pool(UW, [targetSpec], lordA, vsTables(own, UW, candL.concat(lordA), [targetSpec])); my.workers = P0.workers;
     goEl.textContent = "Arrêter"; const t0 = Date.now(), rnd = mulberry(Date.now() & 0xffff);
     const seen = new Map();
     const score = async cs => { const todo = []; const ks = new Set();
@@ -397,7 +433,7 @@
   }
   window.startCounterSearch = (target, myFac) => {
     if (!target || !target.units || !target.units.length) return;
-    COUNTER = target;
+    COUNTER = prepareTarget(target);
     if (myFac && okFacKey(myFac) && myFac !== ALL && !isMulti(myFac)) { syncing = true; try { setFac(facEl, myFac); PREF.set("cp.fac", myFac); } finally { syncing = false; } }
     if (target.cost > 0) { const b = target.cost > 20500 ? 0 : Math.max(4000, Math.min(20500, Math.round(target.cost / 500) * 500)); bset(b); blab(); PREF.set("cp.bud", bget()); }
     drawCounterBanner();
@@ -407,7 +443,7 @@
   cntGoEl.onclick = () => {
     const t = window.getBattleArmy && window.getBattleArmy("B");
     if (!t || !t.units.length) { stEl.textContent = "Ajoute d'abord une armée B dans l'onglet « Combat d'armées »."; return; }
-    COUNTER = t; drawCounterBanner(); searchCounter();
+    COUNTER = prepareTarget(t); drawCounterBanner(); searchCounter();
   };
   async function sendToCombat(ci, foeFac, foeArmIdx) {
     if (!lastView || !lastView.res[ci] || !window.loadBattleArmy) return;
