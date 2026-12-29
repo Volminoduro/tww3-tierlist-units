@@ -73,6 +73,8 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
     return memo[key] ??= (P.filter(u => (e.u === null || setOf(e.u).has(u.id)) && (!ranged || u._b.r)).length / Math.max(1, P.length));
   };
   const effValue = effs => effs.reduce((a, e) => a + (e.c ? 0 : 1) * W[e.s] * (e.p && BASE[e.s] ? BASE[e.s] * e.v / 100 : e.v) * cover(e), 0);
+  /* Valeur des seuls effets « contre une race » (étiquettes « vs:… » toutes connues) : même barème, multiplié par le nombre d'étiquettes de race */
+  const vsValue = effs => effs.reduce((a, e) => { const n = e.c && !e.c.includes("?") ? e.c.filter(g => g.startsWith("vs:")).length : 0; return n ? a + n * effValue([{...e, c: undefined}]) : a; }, 0);
   const atLevel = (t, l) => (l > 0 ? t.L[l] || [] : []);
   /* Règles d'un arbre de compétences (seigneurs et héros, data/skills.js) :
      - les traits de personnalité (bg) sont tirés au hasard par le jeu : jamais achetables ;
@@ -87,6 +89,8 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
      Une option est soit un niveau de plus d'une compétence accessible, soit une compétence encore bloquée avec les prérequis qui lui manquent
      (chacun au niveau 1) : ainsi une ligne dont la première compétence n'apporte rien à la faction (malus ennemi, effet hors stats) est quand même
      ouverte si la suite en vaut la peine.
+     Quand plus aucune option n'améliore les stats permanentes, les points RESTANTS vont aux effets « contre une race » (utiles en Combat et dans les Compositions selon l'adversaire) :
+     ils ne prennent donc jamais la place d'un bonus permanent, et une option qui ferait baisser une stat permanente est écartée. Pas pour un héros (ses effets conditionnels ne sont pas appliqués).
      fac : faction dont on mesure la part d'unités touchées ; self : héros (seuls ses propres effets comptent). Renvoie les niveaux par nœud. */
   function allocateLv(st, points, fac, self) {
     ALLOC_FAC = fac; if (ALLOC_SELF !== !!self) { ALLOC_SELF = !!self; Object.keys(memo).forEach(k => delete memo[k]); }
@@ -102,19 +106,20 @@ const PROFILE = {on: false, fac: null, lord: "auto", level: 1, st: null, n: 0, a
       if (miss > 0) return false;
       take.add(i); return true;
     };
+    let val = effValue, vsPass = false;
     for (let left = points; left > 0;) {
       let best = null, br = 0;
       tree.forEach((t, i) => {
         if (skCanAdd(tree, lv, i)) {
-          const g = effValue(t.L[lv[i] + 1]) - effValue(atLevel(t, lv[i]));
-          if (g > br) { br = g; best = [i]; }
+          const g = val(t.L[lv[i] + 1]) - val(atLevel(t, lv[i]));
+          if (g > br && (!vsPass || effValue(t.L[lv[i] + 1]) >= effValue(atLevel(t, lv[i])))) { br = g; best = [i]; }
         } else if (lv[i] === 0 && t.L[1] && !t.bg) {
           const take = new Set(); if (!pathTo(i, take, new Set()) || take.size > left || take.size < 2) return;
-          const g = [...take].reduce((a, j) => a + effValue(tree[j].L[1]), 0) / take.size;
-          if (g > br) { br = g; best = [...take]; }
+          const g = [...take].reduce((a, j) => a + val(tree[j].L[1]), 0) / take.size;
+          if (g > br && (!vsPass || [...take].every(j => effValue(tree[j].L[1]) >= 0))) { br = g; best = [...take]; }
         }
       });
-      if (!best) break;
+      if (!best) { if (vsPass || self) break; vsPass = true; val = vsValue; continue; }
       best.forEach(i => { lv[i]++; }); left -= best.length;
     }
     return lv;
