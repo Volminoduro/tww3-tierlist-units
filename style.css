@@ -365,6 +365,10 @@ aside details.adv[open]>summary{border-bottom:1px solid var(--gold3)}aside detai
 #table td.tcell{text-align:center;font:700 16px var(--serif);color:#120d08;text-shadow:none;width:52px}
 #table th{white-space:nowrap}#table th .si{width:16px;height:16px;vertical-align:-3px;margin-right:5px;color:var(--gold2)}#table th.num,#table th:nth-child(n+4){text-align:right}
 #table td:nth-child(2),#table th:nth-child(2){padding:0;text-align:center}
+/* Colonne Unité du tableau : 26 % sur grand écran (au lieu de la largeur du plus long nom) ; Tier et Rôle gardent leur largeur, les barres se partagent le reste. Les largeurs sont figées en ligne par progressRows (app.js), d'où !important.
+   Sous 1250 px : tableau d'au moins 860 px (il défile à l'horizontale dans son cadre) et en-têtes sans icône, pour que les noms et les valeurs restent lisibles. */
+#table th[data-k="Unité"]{width:26%!important}#table th[data-k="Tier"]{width:52px!important}#table th[data-k="Rôle"]{width:85px!important}#table th:nth-child(n+4){width:auto!important}
+@media(max-width:1250px){#table table{min-width:860px}#table th .si{display:none}}
 
 /* Matrice / tableau : la carte entière (60×130) en miniature, pas un recadrage carré, pour reconnaître l'unité d'un coup d'œil */
 #matrix .mu .pt,#table .mu .pt{width:34px;height:74px;min-height:0;aspect-ratio:auto;align-self:center;flex:none}

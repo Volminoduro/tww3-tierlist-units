@@ -1,8 +1,10 @@
 # simulateur : état
 
 ## Fait
+- 2026-12-29 : onglet « Combat d'armées », hiérarchie d'affichage (sections, actions sous la liste, « Réglages avancés » replié).
+- 2026-12-29 : `node tools/simbench.js check` rejoue les unités du commit de la référence. Les 303 écarts venaient des données régénérées (cdf6f80), pas du code : 4950 valeurs identiques avec les données d'origine.
 
 ## En cours
 
 ## Prochaine action
-- Décider du contrôle en échec : `node tools/simbench.js check` donne 303 valeurs différentes sur 4950 (constaté le 2026-12-29). Cause probable : données régénérées (cdf6f80) après le dernier enregistrement de la référence (43965dc).
+- Choisir le prochain point dans `TODO.md` (points 5 à 7 : la plupart demandent des mesures en jeu).
