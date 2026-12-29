@@ -212,8 +212,9 @@ function progressRows(host,items,rowFn,freeze,key="tier"){
  const body=tb.tBodies[0];
  pace(n=>{ const e=Math.min(items.length,p+n); body.insertAdjacentHTML("beforeend",items.slice(p,e).map(rowFn).join("")); p=e; return p<items.length; },()=>tok===TOK[key]);
 }
+let CARDIO=null;   // observateur des cartes vides de la tier list (un par rendu)
 function render(){
- ++TOK.tier; syncView();
+ ++TOK.tier; if(CARDIO) CARDIO.disconnect(); syncView();
  // Seigneurs et héros : exclus de « Toutes » sauf si la case est cochée, mais toujours accessibles (et comptés) via leurs pastilles « Seigneurs » / « Héros »
  const incl=$("#heroes").checked, LH=x=>x.u.role==="lord"||x.u.role==="hero", shown=x=>role.size?role.has(x.u.role):(incl||!LH(x));
  const wantLH=incl||role.has("lord")||role.has("hero"), q=$("#q").value.toLowerCase();
@@ -237,8 +238,13 @@ function render(){
   const col={S:"--S",A:"--A",B:"--B",C:"--C",D:"--D",F:"--F"};
   const tcap=`<p class="tcap">Ordre dans un tier : score décroissant, métrique « ${({value:"efficacité (puissance ÷ coût)",power:"puissance brute",duels:"résultats de duels"})[$("#metric").value]} » (score en cible, taux de victoire en duels à côté sur chaque carte). Les unités à distance sont classées entre elles (échelle de tiers à part), sur leur efficacité (Avec coût) ou leur puissance brute (Sans coût) : leurs duels contre de la mêlée ne sont pas représentatifs, le simulateur ne modélisant ni ciblage, ni couvert, ni flanquement. Les unités de mêlée pouvant tirer restent classées en mêlée.</p>`;
   /* Rendu PROGRESSIF : la liste complète (≈ 1 100 cartes, 6,5 Mo de HTML, 150 000 nœuds en « Toutes les factions ») bloquait le navigateur ≈ 1 s. Les FIRST premières cartes sont posées tout de suite,
-     le reste arrive par lots adaptés à la machine (pace) ; un nouveau rendu annule les lots restants (jeton TOK). Les cartes hors écran ne coûtent ni mise en page ni peinture (content-visibility, style.css). */
-  const card=x=>`<div class="card${x.u.ror?" ror":""}" tabindex="0" data-t="${x.tier}" data-id="${x.u.id}"><button type="button" class="cpin${PIN===x.u.id?" on":""}" data-pin="${x.u.id}" title="Épingler : la prochaine unité ouverte lui sera comparée">${si("pin")}</button>${portrait(x.u,"tall")}<div class="ct"><b>${x.u.name}</b><div class="tags">${rortag(x.u)}${gtier(x.u)}</div><small>${cardInfo(x)}</small>${cardStats(x)}${fn(x.u)}</div></div>`;
+     le reste arrive par lots adaptés à la machine (pace) sous forme de cartes VIDES (nom seul : la recherche du navigateur et le clavier marchent), remplies à l'approche de l'écran (CARDIO) ; un nouveau
+     rendu annule les lots restants (jeton TOK). Hauteur d'une carte hors écran : estimée par content-visibility (style.css), comme avant. */
+  const inner=x=>`<button type="button" class="cpin${PIN===x.u.id?" on":""}" data-pin="${x.u.id}" title="Épingler : la prochaine unité ouverte lui sera comparée">${si("pin")}</button>${portrait(x.u,"tall")}<div class="ct"><b>${x.u.name}</b><div class="tags">${rortag(x.u)}${gtier(x.u)}</div><small>${cardInfo(x)}</small>${cardStats(x)}${fn(x.u)}</div>`;
+  const box=(x,h,w)=>`<div class="card${x.u.ror?" ror":""}"${w?" data-w":""} tabindex="0" data-t="${x.tier}" data-id="${x.u.id}">${h}</div>`, card=x=>box(x,inner(x)), shell=x=>box(x,`<div class="ct"><b>${x.u.name}</b></div>`,true);
+  const byId=new Map(us.map(x=>[x.u.id,x]));
+  if(CARDIO) CARDIO.disconnect();
+  CARDIO=new IntersectionObserver(es=>{for(const e of es) if(e.isIntersecting){const c=e.target,x=byId.get(c.dataset.id); CARDIO.unobserve(c); if(x&&c.hasAttribute("data-w")){c.removeAttribute("data-w"); c.innerHTML=inner(x);}}},{rootMargin:"900px 0px"});
   const rows=TIERS.map(([t])=>({t,l:us.filter(x=>x.tier===t).sort((a,b)=>b.rk-a.rk),p:0}));
   let left=TIER_FIRST;
   $("#tiers").innerHTML=tcap+rows.map(r=>{const n=Math.min(r.l.length,left); left-=n; r.p=n;
@@ -246,7 +252,7 @@ function render(){
   const tok=TOK.tier, els=$("#tiers").querySelectorAll(".row .cards"); let ri=0;
   if(rows.some(r=>r.p<r.l.length)) pace(c=>{
    for(let n=0;n<c&&ri<rows.length;){const r=rows[ri]; if(r.p>=r.l.length){ri++;continue;}
-    const e=Math.min(r.l.length,r.p+c-n); els[ri].insertAdjacentHTML("beforeend",r.l.slice(r.p,e).map(card).join("")); n+=e-r.p; r.p=e;}
+    const e=Math.min(r.l.length,r.p+c-n); els[ri].insertAdjacentHTML("beforeend",r.l.slice(r.p,e).map(shell).join("")); for(let k=r.p;k<e;k++) CARDIO.observe(els[ri].children[k]); n+=e-r.p; r.p=e;}
    return ri<rows.length; },()=>tok===TOK.tier);
  } else if(view==="matrix"){
   const mk=sortKey.startsWith("m:")?sortKey.slice(2):null;
