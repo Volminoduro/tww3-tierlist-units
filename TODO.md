@@ -15,7 +15,7 @@
 - Graphismes : cartes de la tier list en grille pleine largeur (bandeau de tier sur téléphone), focus clavier doré, cartes ouvrables au clavier (Entrée / Espace), transitions courtes, `prefers-reduced-motion`, Compositions (rang en médaillon, liseré par style).
 
 **Reste / idées non faites** (par ordre d'intérêt) :
-1. ~~Portraits en WebP~~ **fait** (#21) : 2 286 fichiers WebP (14 Mo) servis en premier. **À décider** : les 2 286 PNG (53 Mo) ne servent plus que de repli ; les retirer allégerait le dépôt, mais `tools/copy_icons.py` en régénère.
+1. ~~Portraits en WebP~~ **fait** (#21) : 2 286 fichiers WebP (14 Mo) servis en premier. **Décidé (2026-12-30)** : les 2 286 PNG (53 Mo) restent dans le dépôt, comme repli.
 2. ~~Tier list : cartes créées à la demande~~ **fait** (`CARDIO`, app.js) : cartes vides (nom seul) remplies à l'approche de l'écran. « Toutes les factions » : 67 900 → 5 700 nœuds, 361-402 → 119-134 ms de calcul par rendu, même hauteur de page.
 3. ~~`data/skills.js` chargé au démarrage~~ **fait** (#41) : chargé à la demande (`window.loadSkills`, profile.js).
 4. **Compositions** : évaluer d'abord sur une partie du panel (une armée de référence sur deux) et ne rejouer en entier que les meilleures diviserait ≈ par 2 le nombre de batailles ; à valider sur la qualité des résultats avant de l'adopter (la recherche est aléatoire, les notes ne sont pas reproductibles à l'unité).
